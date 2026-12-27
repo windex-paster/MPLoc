@@ -2786,14 +2786,10 @@ class MusicService : MediaLibraryService() {
                     views.setImageViewResource(R.id.widget_play_pause,
                         if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
 
-                    // Audio Output
-                    views.setImageViewResource(R.id.widget_output_icon, getOutputIconRes())
-                    views.setTextViewText(R.id.widget_output_text, getOutputName())
-
                     if (cachedRoundedArt != null) {
                         views.setImageViewBitmap(R.id.widget_cover, cachedRoundedArt)
                     } else {
-                        views.setImageViewResource(R.id.widget_cover, R.drawable.ic_lune_placeholder)
+                        views.setImageViewResource(R.id.widget_cover, R.drawable.mploc_artwork_fallback)
                     }
 
                     if (settingsManager.widgetUseSolidBackground) {
@@ -2811,7 +2807,7 @@ class MusicService : MediaLibraryService() {
                     views.setTextViewText(R.id.widget_title, getString(R.string.no_song_playing))
                     views.setTextViewText(R.id.widget_artist, "")
 
-                    views.setImageViewResource(R.id.widget_cover, R.drawable.ic_lune_placeholder)
+                    views.setImageViewResource(R.id.widget_cover, R.drawable.mploc_artwork_fallback)
                     if (settingsManager.widgetUseSolidBackground) {
                         val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
                         val solidColor = if (isNight) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
@@ -2841,31 +2837,5 @@ class MusicService : MediaLibraryService() {
 
     private fun getWidgetServicePendingIntent(action: String): PendingIntent {
         return LuneWidgetProvider.getServicePendingIntent(this, action)
-    }
-
-    private fun getOutputIconRes(): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            for (device in devices) {
-                when (device.type) {
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> return R.drawable.ic_bluetooth
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> return R.drawable.ic_headphones
-                }
-            }
-        }
-        return R.drawable.ic_speaker
-    }
-
-    private fun getOutputName(): String {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            for (device in devices) {
-                when (device.type) {
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> return getString(R.string.output_bluetooth)
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> return getString(R.string.output_headphones)
-                }
-            }
-        }
-        return getString(R.string.output_speaker)
     }
 }

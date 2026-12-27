@@ -99,8 +99,6 @@ class LuneWidgetProvider : AppWidgetProvider() {
                 val darkSubtext = android.graphics.Color.parseColor("#555555")
                 views.setTextColor(R.id.widget_title, darkText)
                 views.setTextColor(R.id.widget_artist, darkSubtext)
-                views.setTextColor(R.id.widget_output_text, darkText)
-                views.setInt(R.id.widget_output_icon, "setColorFilter", darkText)
                 views.setInt(R.id.widget_prev, "setColorFilter", darkText)
                 views.setInt(R.id.widget_play_pause, "setColorFilter", darkText)
                 views.setInt(R.id.widget_next, "setColorFilter", darkText)
@@ -109,8 +107,6 @@ class LuneWidgetProvider : AppWidgetProvider() {
                 val subtext = android.graphics.Color.parseColor("#D0D0D0")
                 views.setTextColor(R.id.widget_title, white)
                 views.setTextColor(R.id.widget_artist, subtext)
-                views.setTextColor(R.id.widget_output_text, white)
-                views.setInt(R.id.widget_output_icon, "setColorFilter", white)
                 views.setInt(R.id.widget_prev, "setColorFilter", white)
                 views.setInt(R.id.widget_play_pause, "setColorFilter", white)
                 views.setInt(R.id.widget_next, "setColorFilter", white)
@@ -204,13 +200,6 @@ class LuneWidgetProvider : AppWidgetProvider() {
         fun applyWidgetResponsiveLayout(context: Context, views: RemoteViews, options: android.os.Bundle) {
             val dims = getWidgetDimensions(context, options)
 
-            // Output pill badge: visible only in wide widgets (4+ columns)
-            if (dims.isTwoColumns || dims.isThreeColumns) {
-                views.setViewVisibility(R.id.widget_output_pill, android.view.View.GONE)
-            } else {
-                views.setViewVisibility(R.id.widget_output_pill, android.view.View.VISIBLE)
-            }
-
             // Song title & artist: visible in 2-row widgets (2x4, 2x3, 2x2)
             if (dims.isSingleRow) {
                 views.setViewVisibility(R.id.widget_title, android.view.View.GONE)
@@ -242,14 +231,6 @@ class LuneWidgetProvider : AppWidgetProvider() {
 
             val isSingleRow = if (rowSpan > 0) rowSpan == 1 else (minHeight in 1..94)
             val isTwoColumns = if (colSpan > 0) colSpan <= 2 else (minWidth in 1..169)
-            val isThreeColumns = if (colSpan > 0) colSpan == 3 else (minWidth in 170..245)
-
-            // Output pill badge: visible only in 4-column widgets (1x4, 2x4)
-            if (isTwoColumns || isThreeColumns) {
-                views.setViewVisibility(R.id.widget_output_pill, android.view.View.GONE)
-            } else {
-                views.setViewVisibility(R.id.widget_output_pill, android.view.View.VISIBLE)
-            }
 
             // Song title & artist: visible in 2-row widgets (2x4, 2x3, 2x2)
             if (isSingleRow) {
@@ -306,9 +287,6 @@ class LuneWidgetProvider : AppWidgetProvider() {
                 views.setImageViewResource(R.id.widget_play_pause,
                     if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
 
-                views.setImageViewResource(R.id.widget_output_icon, getOutputIconRes(context))
-                views.setTextViewText(R.id.widget_output_text, getOutputName(context))
-
                 val art = runBlocking(Dispatchers.IO) {
                     fetchAlbumArt(context, currentSong)
                 }
@@ -336,7 +314,7 @@ class LuneWidgetProvider : AppWidgetProvider() {
                         views.setViewVisibility(R.id.widget_blur_bg, android.view.View.VISIBLE)
                     }
                 } else {
-                    views.setImageViewResource(R.id.widget_cover, R.drawable.ic_lune_placeholder)
+                    views.setImageViewResource(R.id.widget_cover, R.drawable.mploc_artwork_fallback)
                     if (!settingsManager.widgetUseSolidBackground) {
                         views.setViewVisibility(R.id.widget_blur_bg, android.view.View.GONE)
                     }
@@ -347,7 +325,7 @@ class LuneWidgetProvider : AppWidgetProvider() {
 
 
                 views.setImageViewResource(R.id.widget_play_pause, R.drawable.ic_widget_play)
-                views.setImageViewResource(R.id.widget_cover, R.drawable.ic_lune_placeholder)
+                views.setImageViewResource(R.id.widget_cover, R.drawable.mploc_artwork_fallback)
                 if (!settingsManager.widgetUseSolidBackground) {
                     views.setViewVisibility(R.id.widget_blur_bg, android.view.View.GONE)
                 }
@@ -429,33 +407,6 @@ class LuneWidgetProvider : AppWidgetProvider() {
 
             return bitmap
         }
-
-        private fun getOutputIconRes(context: Context): Int {
-            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            for (device in devices) {
-                when (device.type) {
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> return R.drawable.ic_bluetooth
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> return R.drawable.ic_headphones
-                    else -> { /* Catch-all fallback block to suppress compiler warnings on unhandled constants */ }
-                }
-            }
-            return R.drawable.ic_speaker
-        }
-
-        private fun getOutputName(context: Context): String {
-            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            for (device in devices) {
-                when (device.type) {
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> return context.getString(R.string.output_bluetooth)
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> return context.getString(R.string.output_headphones)
-                    else -> { /* Catch-all fallback block to suppress compiler warnings on unhandled constants */ }
-                }
-            }
-            return context.getString(R.string.output_speaker)
-        }
-
 
         fun isColorLight(color: Int): Boolean {
             val darkness = 1 - (0.299 * android.graphics.Color.red(color) + 0.587 * android.graphics.Color.green(color) + 0.114 * android.graphics.Color.blue(color)) / 255

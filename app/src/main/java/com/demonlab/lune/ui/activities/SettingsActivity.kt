@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowRight
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -68,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
@@ -77,6 +79,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -92,12 +97,14 @@ import com.demonlab.lune.tools.PlaylistBackupManager
 import com.demonlab.lune.tools.MusicProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.demonlab.lune.R
 import com.demonlab.lune.tools.SettingsManager
 import com.demonlab.lune.tools.AppIconManager
@@ -1395,6 +1402,17 @@ fun SettingsScreen(
         }
     }
 
+    val useDarkSettings = isDarkTheme || isBlurActive
+    val settingsScreenBg = when {
+        isBlurActive -> Color.Transparent
+        isDarkTheme && useAmoledPitchBlack -> Color.Black
+        isDarkTheme -> Color(0xFF0A0A0A)
+        else -> Color(0xFFF3F3F5)
+    }
+    val settingsTitleColor = if (useDarkSettings) Color.White else Color(0xFF111113)
+    val settingsActionBg = if (useDarkSettings) Color(0xFF1B1B1B) else Color.White
+    val settingsSubColor = if (useDarkSettings) Color(0xFF8E8E93) else Color(0xFF6E6E73)
+
     com.demonlab.lune.ui.components.AppBlurBackdrop(
         hasBlurBackground = hasBlurBackground,
         isDarkTheme = isDarkTheme,
@@ -1402,7 +1420,7 @@ fun SettingsScreen(
     ) {
         Scaffold(
             modifier = if (!isSearchActive) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
-            containerColor = if (isBlurActive) Color.Transparent else MaterialTheme.colorScheme.surface,
+            containerColor = settingsScreenBg,
             topBar = {
                 AnimatedContent(
                     targetState = isSearchActive,
@@ -1426,16 +1444,16 @@ fun SettingsScreen(
                                             stringResource(R.string.search_settings),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
-                                            color = if (isBlurActive) Color.White.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = settingsSubColor
                                         )
                                     },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                     keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
                                     colors = TextFieldDefaults.colors(
-                                        focusedTextColor = if (isBlurActive) Color.White else MaterialTheme.colorScheme.onSurface,
-                                        unfocusedTextColor = if (isBlurActive) Color.White else MaterialTheme.colorScheme.onSurface,
-                                        cursorColor = if (isBlurActive) Color.White else MaterialTheme.colorScheme.primary,
+                                        focusedTextColor = settingsTitleColor,
+                                        unfocusedTextColor = settingsTitleColor,
+                                        cursorColor = settingsTitleColor,
                                         focusedIndicatorColor = Color.Transparent,
                                         unfocusedIndicatorColor = Color.Transparent,
                                         focusedContainerColor = Color.Transparent,
@@ -1453,15 +1471,15 @@ fun SettingsScreen(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (isBlurActive) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                        color = settingsActionBg,
                                         modifier = Modifier.size(40.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 Icons.AutoMirrored.Filled.ArrowBack,
                                                 contentDescription = stringResource(R.string.cd_back),
-                                                tint = if (isBlurActive) Color.White else MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(24.dp)
+                                                tint = settingsTitleColor,
+                                                modifier = Modifier.size(22.dp)
                                             )
                                         }
                                     }
@@ -1475,14 +1493,14 @@ fun SettingsScreen(
                                     ) {
                                         Surface(
                                             shape = CircleShape,
-                                            color = if (isBlurActive) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                            color = settingsActionBg,
                                             modifier = Modifier.size(40.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
                                                     Icons.Default.Close,
                                                     contentDescription = "Clear",
-                                                    tint = if (isBlurActive) Color.White else MaterialTheme.colorScheme.primary,
+                                                    tint = settingsTitleColor,
                                                     modifier = Modifier.size(20.dp)
                                                 )
                                             }
@@ -1491,9 +1509,9 @@ fun SettingsScreen(
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = if (isBlurActive) Color.Transparent else MaterialTheme.colorScheme.surface,
-                                scrolledContainerColor = if (isBlurActive) Color.Transparent else MaterialTheme.colorScheme.surface,
-                                titleContentColor = if (isBlurActive) Color.White else MaterialTheme.colorScheme.onSurface
+                                containerColor = settingsScreenBg,
+                                scrolledContainerColor = settingsScreenBg,
+                                titleContentColor = settingsTitleColor
                             )
                         )
                     } else {
@@ -1503,7 +1521,7 @@ fun SettingsScreen(
                                     stringResource(R.string.settings),
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.headlineLarge,
-                                    color = if (isBlurActive) Color.White else MaterialTheme.colorScheme.primary
+                                    color = settingsTitleColor
                                 )
                             },
                             navigationIcon = {
@@ -1513,15 +1531,15 @@ fun SettingsScreen(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (isBlurActive) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                        color = settingsActionBg,
                                         modifier = Modifier.size(40.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 Icons.AutoMirrored.Filled.ArrowBack,
                                                 contentDescription = stringResource(R.string.cd_back),
-                                                tint = if (isBlurActive) Color.White else MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(24.dp)
+                                                tint = settingsTitleColor,
+                                                modifier = Modifier.size(22.dp)
                                             )
                                         }
                                     }
@@ -1534,15 +1552,15 @@ fun SettingsScreen(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (isBlurActive) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                        color = settingsActionBg,
                                         modifier = Modifier.size(40.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 Icons.Default.Search,
                                                 contentDescription = stringResource(R.string.search_settings),
-                                                tint = if (isBlurActive) Color.White else MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(24.dp)
+                                                tint = settingsTitleColor,
+                                                modifier = Modifier.size(22.dp)
                                             )
                                         }
                                     }
@@ -1550,9 +1568,9 @@ fun SettingsScreen(
                             },
                             scrollBehavior = scrollBehavior,
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = if (isBlurActive) Color.Transparent else MaterialTheme.colorScheme.surface,
-                                scrolledContainerColor = if (isBlurActive) Color.Transparent else MaterialTheme.colorScheme.surface,
-                                titleContentColor = if (isBlurActive) Color.White else MaterialTheme.colorScheme.onSurface
+                                containerColor = settingsScreenBg,
+                                scrolledContainerColor = settingsScreenBg,
+                                titleContentColor = settingsTitleColor
                             )
                         )
                     }
@@ -1637,21 +1655,140 @@ fun SettingsScreen(
                     // 1. TEMA Y APARIENCIA
                     // ──────────────────────────────────────────────
                     SettingsSection(title = themeSectionTitle) {
-                        SettingsPreferenceItem(
-                            headlineText = stringResource(R.string.theme_mode_title),
-                            supportingText = when (themeMode) {
-                                1 -> stringResource(R.string.theme_light)
-                                2 -> stringResource(R.string.theme_dark)
-                                else -> stringResource(R.string.theme_auto)
-                            },
-                            icon = when (themeMode) {
-                                1 -> Icons.Default.LightMode
-                                2 -> Icons.Default.DarkMode
-                                else -> Icons.Outlined.BrightnessAuto
-                            },
-                            position = SectionPosition.FIRST,
-                            onClick = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) }
+                        val themeCardBg = when {
+                            hasBlurBackground && isDarkTheme -> Color(0xFF1B1B1B).copy(alpha = 0.88f)
+                            hasBlurBackground -> Color.Black.copy(alpha = 0.22f)
+                            isDarkTheme -> Color(0xFF1B1B1B)
+                            else -> Color.White
+                        }
+                        val themeDividerColor = if (useDarkSettings) Color(0xFF262626) else Color(0xFFEAEAEF)
+                        val themeIconBg = if (useDarkSettings) Color(0xFF262626) else Color(0xFFF0F0F4)
+                        val themeIconTint = if (useDarkSettings) Color(0xFFEAEAEF) else Color(0xFF1C1C1E)
+                        val themeOptions = listOf(
+                            Triple(1, stringResource(R.string.theme_light), Icons.Default.LightMode),
+                            Triple(2, stringResource(R.string.theme_dark), Icons.Default.DarkMode),
+                            Triple(0, stringResource(R.string.theme_auto), Icons.Outlined.BrightnessAuto)
                         )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                            color = themeCardBg,
+                            tonalElevation = 0.dp
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = themeIconBg,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = when (themeMode) {
+                                                    1 -> Icons.Default.LightMode
+                                                    2 -> Icons.Default.DarkMode
+                                                    else -> Icons.Outlined.BrightnessAuto
+                                                },
+                                                contentDescription = null,
+                                                tint = themeIconTint,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.theme_mode_title),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = settingsTitleColor
+                                        )
+                                        Text(
+                                            text = when (themeMode) {
+                                                1 -> stringResource(R.string.theme_light)
+                                                2 -> stringResource(R.string.theme_dark)
+                                                else -> stringResource(R.string.theme_auto)
+                                            },
+                                            fontSize = 13.sp,
+                                            lineHeight = 17.sp,
+                                            color = settingsSubColor
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowRight,
+                                        contentDescription = null,
+                                        tint = Color(0xFF6E6E73),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    themeOptions.forEach { (mode, label, icon) ->
+                                        val isSelected = themeMode == mode
+                                        val tileBg = if (isSelected) {
+                                            if (useDarkSettings) Color.White else Color(0xFF141416)
+                                        } else {
+                                            if (useDarkSettings) Color(0xFF262626) else Color(0xFFF0F0F4)
+                                        }
+                                        val tileContent = if (isSelected) {
+                                            if (useDarkSettings) Color.Black else Color.White
+                                        } else {
+                                            if (useDarkSettings) Color(0xFF9E9E9E) else Color(0xFF6E6E73)
+                                        }
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .bounceClick()
+                                                .clickable {
+                                                    themeMode = mode
+                                                    settingsManager.themeMode = mode
+                                                    onThemeModeChanged?.invoke(mode)
+                                                },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = tileBg
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = icon,
+                                                    contentDescription = null,
+                                                    tint = tileContent,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = tileContent,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(
+                                    thickness = 0.8.dp,
+                                    color = themeDividerColor
+                                )
+                            }
+                        }
 
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.font_customization),
@@ -1675,7 +1812,7 @@ fun SettingsScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     // ──────────────────────────────────────────────
                     // 2. REPRODUCTOR (NOW PLAYING)
@@ -1695,18 +1832,11 @@ fun SettingsScreen(
                             icon = Icons.Default.Movie,
                             position = SectionPosition.MIDDLE,
                             trailingContent = {
-                                BouncySwitch(
+                                SettingsMonochromeSwitch(
                                     checked = isCinematicPlayerEnabled,
                                     onCheckedChange = {
                                         isCinematicPlayerEnabled = it
                                         settingsManager.isCinematicPlayerEnabled = it
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (isCinematicPlayerEnabled) Icons.Default.Check else Icons.Default.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
                                     }
                                 )
                             }
@@ -1718,25 +1848,18 @@ fun SettingsScreen(
                             icon = Icons.Default.Gradient,
                             position = SectionPosition.LAST,
                             trailingContent = {
-                                BouncySwitch(
+                                SettingsMonochromeSwitch(
                                     checked = isPlayerGradientBackgroundEnabled,
                                     onCheckedChange = {
                                         isPlayerGradientBackgroundEnabled = it
                                         settingsManager.isPlayerGradientBackgroundEnabled = it
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (isPlayerGradientBackgroundEnabled) Icons.Default.Check else Icons.Default.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
                                     }
                                 )
                             }
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     // ──────────────────────────────────────────────
                     // 3. AUDIO Y REPRODUCCIÓN
@@ -1756,25 +1879,18 @@ fun SettingsScreen(
                             icon = Icons.Default.LightMode,
                             position = SectionPosition.LAST,
                             trailingContent = {
-                                BouncySwitch(
+                                SettingsMonochromeSwitch(
                                     checked = keepScreenOn,
                                     onCheckedChange = {
                                         keepScreenOn = it
                                         settingsManager.keepScreenOn = it
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (keepScreenOn) Icons.Default.Check else Icons.Default.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
                                     }
                                 )
                             }
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     // ──────────────────────────────────────────────
                     // 4. BIBLIOTECA Y ORGANIZACIÓN
@@ -1788,9 +1904,9 @@ fun SettingsScreen(
                             trailingContent = if (isScanningLibrary) {
                                 {
                                     CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
+                                        modifier = Modifier.size(22.dp),
                                         strokeWidth = 2.dp,
-                                        color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                                        color = settingsTitleColor
                                     )
                                 }
                             } else null,
@@ -1876,7 +1992,7 @@ fun SettingsScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     // ──────────────────────────────────────────────
                     // 5. COPIA DE SEGURIDAD Y DATOS
@@ -1889,7 +2005,7 @@ fun SettingsScreen(
                                     settingsManager.showBackupWarning = false
                                 }
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                         }
 
                         SettingsPreferenceItem(
@@ -1919,7 +2035,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Sync,
                             position = SectionPosition.LAST,
                             trailingContent = {
-                                BouncySwitch(
+                                SettingsMonochromeSwitch(
                                     checked = isAutoSyncEnabled && hasExportDestination,
                                     enabled = hasExportDestination,
                                     onCheckedChange = { enabled ->
@@ -1928,20 +2044,13 @@ fun SettingsScreen(
                                         if (enabled) {
                                             backupManager.triggerAutoSync()
                                         }
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (isAutoSyncEnabled && hasExportDestination) Icons.Default.Check else Icons.Default.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
                                     }
                                 )
                             }
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     // ──────────────────────────────────────────────
                     // 6. PRIVACIDAD E INTELIGENCIA ARTIFICIAL
@@ -1953,69 +2062,27 @@ fun SettingsScreen(
                             icon = Icons.Default.AutoAwesome,
                             position = SectionPosition.FIRST,
                             trailingContent = {
-                                BouncySwitch(
+                                SettingsMonochromeSwitch(
                                     checked = showAiSection,
                                     onCheckedChange = { enabled ->
                                         showAiSection = enabled
                                         settingsManager.showAiSection = enabled
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (showAiSection) Icons.Default.Check else Icons.Default.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
                                     }
                                 )
                             }
                         )
 
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 1.dp)
-                                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp, topStart = 4.dp, topEnd = 4.dp))
-                                .bounceClick()
-                                .clickable { showResetAiDialog = true },
-                            shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp, topStart = 4.dp, topEnd = 4.dp),
-                            color = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
-                        ) {
-                            ListItem(
-                                supportingContent = {
-                                    Text(
-                                        text = stringResource(R.string.reset_ai_habits_desc),
-                                        color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                leadingContent = {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                                        modifier = Modifier.size(40.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Default.DeleteForever,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.reset_ai_habits),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
+                        SettingsPreferenceItem(
+                            headlineText = stringResource(R.string.reset_ai_habits),
+                            supportingText = stringResource(R.string.reset_ai_habits_desc),
+                            icon = Icons.Default.DeleteForever,
+                            position = SectionPosition.LAST,
+                            isDestructive = true,
+                            onClick = { showResetAiDialog = true }
+                        )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     // ──────────────────────────────────────────────
                     // 7. SISTEMA
@@ -2027,18 +2094,11 @@ fun SettingsScreen(
                             icon = Icons.Default.PhoneAndroid,
                             position = SectionPosition.FIRST,
                             trailingContent = {
-                                BouncySwitch(
+                                SettingsMonochromeSwitch(
                                     checked = isHapticVibrationEnabled,
                                     onCheckedChange = {
                                         isHapticVibrationEnabled = it
                                         settingsManager.isHapticVibrationEnabled = it
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (isHapticVibrationEnabled) Icons.Default.Check else Icons.Default.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
                                     }
                                 )
                             }
@@ -2050,18 +2110,11 @@ fun SettingsScreen(
                             icon = Icons.Default.KeyboardArrowUp,
                             position = SectionPosition.MIDDLE,
                             trailingContent = {
-                                BouncySwitch(
+                                SettingsMonochromeSwitch(
                                     checked = isScrollToTopEnabled,
                                     onCheckedChange = {
                                         isScrollToTopEnabled = it
                                         settingsManager.isScrollToTopEnabled = it
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (isScrollToTopEnabled) Icons.Default.Check else Icons.Default.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
                                     }
                                 )
                             }
@@ -2096,7 +2149,7 @@ fun SettingsScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     // ──────────────────────────────────────────────
                     // 8. ABOUT
@@ -2143,6 +2196,71 @@ enum class SectionPosition {
 }
 
 @Composable
+fun SettingsMonochromeSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val settingsManager = remember { SettingsManager.getInstance(context) }
+    val isSystemDark = isSystemInDarkTheme()
+    val isDarkTheme = when (settingsManager.themeMode) {
+        1 -> false
+        2 -> true
+        else -> isSystemDark
+    }
+    val hasBlurBackground = settingsManager.isBlurEnabled && ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
+    val useDark = isDarkTheme || hasBlurBackground
+
+    val trackColor = when {
+        checked && useDark -> Color.White
+        checked -> Color(0xFF141416)
+        useDark -> Color(0xFF2E2E32)
+        else -> Color(0xFFDCDCE0)
+    }
+    val thumbColor = when {
+        checked && useDark -> Color.Black
+        checked -> Color.White
+        useDark -> Color(0xFF8E8E93)
+        else -> Color.White
+    }
+    val thumbSize by animateDpAsState(
+        targetValue = if (checked) 22.dp else 20.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "monoSwitchThumbSize"
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 25.dp else 4.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "monoSwitchThumbOffset"
+    )
+
+    Box(
+        modifier = modifier
+            .width(50.dp)
+            .height(28.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(CircleShape)
+            .background(trackColor)
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onCheckedChange(!checked) },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(thumbSize)
+                .clip(CircleShape)
+                .background(thumbColor)
+        )
+    }
+}
+
+@Composable
 fun SettingsSection(
     title: String,
     content: @Composable () -> Unit
@@ -2156,14 +2274,15 @@ fun SettingsSection(
         else -> isSystemDark
     }
     val hasBlurBackground = settingsManager.isBlurEnabled && ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
+    val useDark = isDarkTheme || hasBlurBackground
 
     Column {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
-            fontWeight = FontWeight.Bold
+            fontSize = 15.sp,
+            color = if (useDark) Color(0xFF9E9E9E) else Color(0xFF6E6E73),
+            modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
+            fontWeight = FontWeight.Medium
         )
         content()
     }
@@ -2176,7 +2295,8 @@ fun SettingsPreferenceItem(
     icon: ImageVector,
     position: SectionPosition,
     onClick: (() -> Unit)? = null,
-    trailingContent: @Composable (() -> Unit)? = null
+    trailingContent: @Composable (() -> Unit)? = null,
+    isDestructive: Boolean = false
 ) {
     val context = LocalContext.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
@@ -2187,35 +2307,55 @@ fun SettingsPreferenceItem(
         else -> isSystemDark
     }
     val hasBlurBackground = settingsManager.isBlurEnabled && ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
+    val useDark = isDarkTheme || hasBlurBackground
 
     val shape = when (position) {
-        SectionPosition.FIRST -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-        SectionPosition.MIDDLE -> RoundedCornerShape(4.dp)
-        SectionPosition.LAST -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
-        SectionPosition.SINGLE -> RoundedCornerShape(28.dp)
+        SectionPosition.FIRST -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+        SectionPosition.MIDDLE -> RoundedCornerShape(0.dp)
+        SectionPosition.LAST -> RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
+        SectionPosition.SINGLE -> RoundedCornerShape(22.dp)
     }
 
-    val cardBg = if (hasBlurBackground) {
-        if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val cardBg = when {
+        hasBlurBackground && isDarkTheme -> Color(0xFF1B1B1B).copy(alpha = 0.88f)
+        hasBlurBackground -> Color.Black.copy(alpha = 0.22f)
+        isDarkTheme -> Color(0xFF1B1B1B)
+        else -> Color.White
     }
+    val dividerColor = if (useDark) Color(0xFF262626) else Color(0xFFEAEAEF)
 
-    val iconBg = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-    val iconTint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-    val headlineColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
-    val supportingColor = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val iconBg = when {
+        isDestructive -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+        useDark -> Color(0xFF262626)
+        else -> Color(0xFFF0F0F4)
+    }
+    val iconTint = when {
+        isDestructive -> MaterialTheme.colorScheme.error
+        useDark -> Color(0xFFEAEAEF)
+        else -> Color(0xFF1C1C1E)
+    }
+    val headlineColor = when {
+        isDestructive -> MaterialTheme.colorScheme.error
+        useDark -> Color.White
+        else -> Color(0xFF111113)
+    }
+    val supportingColor = if (useDark) Color(0xFF8E8E93) else Color(0xFF6E6E73)
+    val showDivider = position == SectionPosition.FIRST || position == SectionPosition.MIDDLE
 
     val content = @Composable {
-        ListItem(
-            supportingContent = supportingText?.let { { Text(it, color = supportingColor) } },
-            leadingContent = {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(12.dp),
                     color = iconBg,
                     modifier = Modifier.size(40.dp)
                 ) {
-                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             icon,
                             contentDescription = null,
@@ -2224,13 +2364,43 @@ fun SettingsPreferenceItem(
                         )
                     }
                 }
-            },
-            trailingContent = trailingContent,
-            colors = ListItemDefaults.colors(
-                containerColor = Color.Transparent
-            )
-        ) {
-            Text(headlineText, fontWeight = FontWeight.Bold, color = headlineColor)
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = headlineText,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = headlineColor
+                    )
+                    if (!supportingText.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = supportingText,
+                            fontSize = 13.sp,
+                            lineHeight = 17.sp,
+                            color = supportingColor
+                        )
+                    }
+                }
+                if (trailingContent != null) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    trailingContent()
+                } else if (onClick != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowRight,
+                        contentDescription = null,
+                        tint = Color(0xFF6E6E73),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            if (showDivider) {
+                HorizontalDivider(
+                    thickness = 0.8.dp,
+                    color = dividerColor
+                )
+            }
         }
     }
 
@@ -2239,12 +2409,10 @@ fun SettingsPreferenceItem(
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 1.dp)
-                .bounceClick()
                 .clip(shape),
             shape = shape,
             color = cardBg,
-            tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+            tonalElevation = 0.dp
         ) {
             content()
         }
@@ -2252,11 +2420,10 @@ fun SettingsPreferenceItem(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 1.dp)
                 .clip(shape),
             shape = shape,
             color = cardBg,
-            tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+            tonalElevation = 0.dp
         ) {
             content()
         }
@@ -2274,24 +2441,19 @@ fun BackupWarningCard(onDismiss: () -> Unit) {
         else -> isSystemDark
     }
     val hasBlurBackground = settingsManager.isBlurEnabled && ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
+    val useDark = isDarkTheme || hasBlurBackground
 
-    val cardBg = if (hasBlurBackground) {
-        Color.Black.copy(alpha = 0.35f)
-    } else {
-        Color(0xFFFDE8E8)
-    }
-    val borderColor = if (hasBlurBackground) Color.White.copy(alpha = 0.20f) else Color(0xFFF8B4B4)
-    val titleColor = if (hasBlurBackground) Color.White else Color(0xFF9B1C1C)
-    val descColor = if (hasBlurBackground) Color.White.copy(alpha = 0.80f) else Color(0xFF9B1C1C).copy(alpha = 0.85f)
-    val iconTint = if (hasBlurBackground) Color(0xFFFF8A80) else Color(0xFF9B1C1C)
-    val btnBg = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else Color(0xFFFBD5D5)
-    val btnTint = if (hasBlurBackground) Color.White else Color(0xFF9B1C1C)
+    val cardBg = if (useDark) Color(0xFF1B1B1B) else Color(0xFFFDE8E8)
+    val borderColor = if (useDark) Color(0xFFFF6B6B).copy(alpha = 0.30f) else Color(0xFFF8B4B4)
+    val titleColor = if (useDark) Color(0xFFFF8A80) else Color(0xFF9B1C1C)
+    val descColor = if (useDark) Color(0xFF8E8E93) else Color(0xFF9B1C1C).copy(alpha = 0.85f)
+    val iconTint = if (useDark) Color(0xFFFF8A80) else Color(0xFF9B1C1C)
+    val btnBg = if (useDark) Color(0xFF262626) else Color(0xFFFBD5D5)
+    val btnTint = if (useDark) Color(0xFFEAEAEF) else Color(0xFF9B1C1C)
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
         color = cardBg,
         border = BorderStroke(1.dp, borderColor)
     ) {

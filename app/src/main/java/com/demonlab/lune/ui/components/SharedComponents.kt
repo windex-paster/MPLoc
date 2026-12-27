@@ -51,6 +51,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -288,33 +290,17 @@ private fun PlayingSongDiamondsIndicator(
     isPlaying: Boolean,
     tint: Color = MaterialTheme.colorScheme.primary
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "PlayingIndicatorRotation")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "LogoRotation"
-    )
-
     Box(
-        modifier = Modifier.size(60.dp),
+        modifier = Modifier
+            .size(48.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(Color.Black.copy(alpha = 0.55f)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.ic_logo_diamonds),
+            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.8f),
-            modifier = Modifier
-                .size(60.dp)
-                .then(if (isPlaying) Modifier.rotate(rotation) else Modifier)
-        )
-        Icon(
-            imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-            contentDescription = null,
-            tint = tint,
+            tint = Color.White,
             modifier = Modifier.size(24.dp)
         )
     }
@@ -1645,15 +1631,28 @@ fun BouncySwitch(
                 disabledUncheckedIconColor = Color.White.copy(alpha = 0.3f)
             )
         }
-    } else {
-        val prim = MaterialTheme.colorScheme.primary
-        SwitchDefaults.colors(
-            checkedIconColor = if (prim.luminance() > 0.45f) Color(0xFF141316) else Color.White,
-            checkedThumbColor = prim,
-            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-            uncheckedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.40f)
-        )
-    }
+        } else {
+            val prim = MaterialTheme.colorScheme.primary
+            if (isDarkTheme) {
+                SwitchDefaults.colors(
+                    checkedThumbColor = Color.Black,
+                    checkedTrackColor = Color.White,
+                    checkedBorderColor = Color.White,
+                    checkedIconColor = Color.White,
+                    uncheckedThumbColor = Color(0xFF8E8E93),
+                    uncheckedTrackColor = Color(0xFF2E2E32),
+                    uncheckedBorderColor = Color(0xFF3A3A3E),
+                    uncheckedIconColor = Color(0xFF1B1B1B)
+                )
+            } else {
+                SwitchDefaults.colors(
+                    checkedIconColor = if (prim.luminance() > 0.45f) Color(0xFF141316) else Color.White,
+                    checkedThumbColor = prim,
+                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.40f)
+                )
+            }
+        }
 
     LaunchedEffect(checked) {
         scale.snapTo(1f)
@@ -1730,10 +1729,10 @@ fun SongCoverImage(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize()
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_launcher_monochrome),
+                androidx.compose.foundation.Image(
+                    painter = painterResource(id = R.drawable.mploc_logo_transparent),
                     contentDescription = null,
-                    tint = iconColor,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(iconScale)
                 )
             }

@@ -225,36 +225,10 @@ fun ModernFullPlayer(
         playbackManager.checkPlaylistStatus()
     }
 
-    val bgAlpha = expansionFraction.coerceIn(0f, 1f)
-    val slideOffsetY = (1f - bgAlpha) * with(density) { 120.dp.toPx() }
-    var dragDownOffset by remember { mutableFloatStateOf(0f) }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                alpha = bgAlpha
-                translationY = slideOffsetY + dragDownOffset.coerceAtLeast(0f)
-            }
             .background(baseBg)
-            .pointerInput(selectedTab) {
-                if (selectedTab != 0) return@pointerInput
-                detectVerticalDragGestures(
-                    onDragEnd = {
-                        if (dragDownOffset > with(density) { 90.dp.toPx() }) {
-                            onMinimize()
-                        }
-                        dragDownOffset = 0f
-                    },
-                    onDragCancel = { dragDownOffset = 0f },
-                    onVerticalDrag = { change, dragAmount ->
-                        if (dragDownOffset + dragAmount > 0f) {
-                            change.consume()
-                            dragDownOffset = (dragDownOffset + dragAmount).coerceAtLeast(0f)
-                        }
-                    }
-                )
-            }
     ) {
         if (hasBlurBackground) {
             Crossfade(
@@ -460,7 +434,7 @@ fun ModernFullPlayer(
                                         }
                                     }
                                     .songSwipeGestures(
-                                        enabled = settingsManager.isGesturesEnabled && expansionFraction >= 0.95f,
+                                        enabled = settingsManager.isGesturesEnabled,
                                         onNext = onNext,
                                         onPrevious = onPrevious
                                     )

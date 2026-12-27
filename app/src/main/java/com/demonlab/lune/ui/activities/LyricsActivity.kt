@@ -513,18 +513,12 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 label = "TextBounce"
                             )
                             
-                            Box(modifier = Modifier.size(120.dp), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    painter = painterResource(id = com.demonlab.lune.R.drawable.ic_logo_diamonds),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                                    modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = rotation }
-                                )
-                                Icon(
-                                    painter = painterResource(id = com.demonlab.lune.R.drawable.ic_logo_note),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.fillMaxSize(0.6f)
+                            Box(modifier = Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                                androidx.compose.foundation.Image(
+                                    painter = painterResource(id = com.demonlab.lune.R.drawable.mploc_logo_transparent),
+                                    contentDescription = "MPLoc",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             }
                             

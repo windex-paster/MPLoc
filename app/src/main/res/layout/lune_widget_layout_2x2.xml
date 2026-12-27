@@ -38,7 +38,7 @@
                 android:layout_height="92dp"
                 android:adjustViewBounds="true"
                 android:scaleType="centerCrop"
-                android:src="@drawable/ic_lune_placeholder" />
+                android:src="@drawable/mploc_artwork_fallback" />
         </RelativeLayout>
 
         <!-- Song Title (Centered below cover) -->
@@ -112,22 +112,6 @@
                 android:src="@drawable/ic_widget_next"
                 android:tint="@android:color/white"
                 android:contentDescription="Next" />
-        </LinearLayout>
-
-        <!-- Dummy view for Output Badge to preserve ID lookups -->
-        <LinearLayout
-            android:id="@+id/widget_output_pill"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:visibility="gone">
-            <ImageView
-                android:id="@+id/widget_output_icon"
-                android:layout_width="0dp"
-                android:layout_height="0dp" />
-            <TextView
-                android:id="@+id/widget_output_text"
-                android:layout_width="0dp"
-                android:layout_height="0dp" />
         </LinearLayout>
 
     </LinearLayout>

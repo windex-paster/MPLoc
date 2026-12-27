@@ -299,15 +299,18 @@ fun AboutScreen() {
                         // MPLoc Logo
                         Surface(
                             shape = RoundedCornerShape(24.dp),
-                            color = Color.Black,
+                            color = Color(0xFF141416),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                             shadowElevation = 6.dp,
                             modifier = Modifier.size(96.dp)
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.mploc_logo_default),
+                                painter = painterResource(id = R.drawable.mploc_logo_transparent),
                                 contentDescription = "MPLoc",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(14.dp)
                             )
                         }
 

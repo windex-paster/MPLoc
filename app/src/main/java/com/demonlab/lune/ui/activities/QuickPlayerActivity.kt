@@ -344,11 +344,11 @@ private fun QuickPlayerDialogScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_logo_diamonds),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = activePrimary
+                                    androidx.compose.foundation.Image(
+                                        painter = painterResource(R.drawable.mploc_logo_transparent),
+                                        contentDescription = "MPLoc",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                     Text(
                                         text = stringResource(R.string.quick_player),

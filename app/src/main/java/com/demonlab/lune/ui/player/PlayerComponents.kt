@@ -28,6 +28,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -83,6 +85,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -206,7 +209,7 @@ fun AlbumStackedCarousel(
             ) {
                 Box {
                     AsyncImage(
-                        model = album.coverUrl ?: album.albumArtUri ?: R.drawable.ic_lune_placeholder,
+                        model = album.coverUrl ?: album.albumArtUri ?: R.drawable.mploc_artwork_fallback,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
@@ -1117,45 +1120,19 @@ fun FullPlayer(
         val isLandscape = if (isFloatingWindow) (maxWidth > maxHeight) else isDeviceLandscape
         val isCompact = isFloatingWindow
 
-        val bgAlpha = expansionFraction.coerceIn(0f, 1f)
         val density = LocalDensity.current
-        val screenWidthPx = with(density) { maxWidth.toPx() }
-        val screenHeightPx = with(density) { maxHeight.toPx() }
 
-        val topBarProgress = ((expansionFraction - 0.50f) / 0.45f).coerceIn(0f, 1f)
-        val topBarAlpha = topBarProgress
-        val topBarOffsetY = (1f - topBarProgress) * with(density) { 16.dp.toPx() }
-
-        // Staggered cascade for controls: Header -> Slider -> Play Controls -> Bottom Options
-        val headerProgress = ((expansionFraction - 0.58f) / 0.38f).coerceIn(0f, 1f)
-        val headerAlpha = headerProgress
-        val headerOffsetY = (1f - headerProgress) * with(density) { 26.dp.toPx() }
-
-        val sliderProgress = ((expansionFraction - 0.63f) / 0.34f).coerceIn(0f, 1f)
-        val sliderAlpha = sliderProgress
-        val sliderOffsetY = (1f - sliderProgress) * with(density) { 32.dp.toPx() }
-
-        val playControlsProgress = ((expansionFraction - 0.67f) / 0.30f).coerceIn(0f, 1f)
-        val playControlsAlpha = playControlsProgress
-        val playControlsOffsetY = (1f - playControlsProgress) * with(density) { 36.dp.toPx() }
-
-        val optionsProgress = ((expansionFraction - 0.70f) / 0.28f).coerceIn(0f, 1f)
-        val optionsAlpha = optionsProgress
-        val optionsOffsetY = (1f - optionsProgress) * with(density) { 40.dp.toPx() }
-
-        // Surface base background fading with expansionFraction
+        // Surface base background
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
-                .graphicsLayer { alpha = bgAlpha }
         )
 
         if (!isCinematic && hasBlurBackground) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = bgAlpha }
             ) {
                 Crossfade(
                     targetState = song.toArtwork(),
@@ -1196,7 +1173,6 @@ fun FullPlayer(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = bgAlpha }
             ) {
                 PlayerGradientBackground(
                     colors = coverPalette,
@@ -1212,7 +1188,6 @@ fun FullPlayer(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = bgAlpha }
             ) {
                 val cinematicTransform: @Composable (Modifier) -> Modifier = { mod ->
                 mod.clipToBounds().graphicsLayer {
@@ -1457,11 +1432,7 @@ fun FullPlayer(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = if (isFloatingWindow) 6.dp else if (isLandscape) 8.dp else 16.dp)
-                        .graphicsLayer {
-                            alpha = topBarAlpha
-                            translationY = -topBarOffsetY
-                        },
+                        .padding(bottom = if (isFloatingWindow) 6.dp else if (isLandscape) 8.dp else 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Add to Playlist button: Material 3 Expressive rounded square container
@@ -1574,172 +1545,46 @@ fun FullPlayer(
                     }
                 }
 
-                var fullCoverBounds by remember { mutableStateOf<Rect?>(null) }
-
-                val topInsetPx = WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(density)
-                val fallbackFullBounds = remember(screenWidthPx, screenHeightPx, isLandscape, topInsetPx) {
-                    if (isLandscape) {
-                        val fullDim = minOf(screenWidthPx / 2f, screenHeightPx - with(density) { 32.dp.toPx() })
-                        val fullLeft = with(density) { 48.dp.toPx() }
-                        val fullTop = (screenHeightPx - fullDim) / 2f
-                        Rect(fullLeft, fullTop, fullLeft + fullDim, fullTop + fullDim)
-                    } else {
-                        val fullW = screenWidthPx - with(density) { 48.dp.toPx() }
-                        val fullLeft = with(density) { 24.dp.toPx() }
-                        val fullTop = topInsetPx + with(density) { 70.dp.toPx() }
-                        Rect(fullLeft, fullTop, fullLeft + fullW, fullTop + fullW)
-                    }
-                }
-
-                val fallbackMiniBounds = remember(screenWidthPx, screenHeightPx) {
-                    val miniSize = with(density) { 40.dp.toPx() }
-                    val miniLeft = with(density) { 26.dp.toPx() }
-                    val miniBottom = screenHeightPx - with(density) { 104.dp.toPx() }
-                    Rect(miniLeft, miniBottom - miniSize, miniLeft + miniSize, miniBottom)
-                }
-
-                val activeMiniBounds = miniCoverBounds ?: fallbackMiniBounds
-                val activeFullBounds = fullCoverBounds ?: fallbackFullBounds
-
-                val isExpandingOrCollapsing = expansionFraction < 1f
-                val currentCoverScale: Float
-                val currentCoverTransX: Float
-                val currentCoverTransY: Float
-
-                if (isExpandingOrCollapsing && activeFullBounds.width > 0 && activeMiniBounds.width > 0) {
-                    val startScale = activeMiniBounds.width / activeFullBounds.width
-                    currentCoverScale = lerp(startScale, 1f, expansionFraction)
-
-                    val startCenterX = activeMiniBounds.center.x
-                    val startCenterY = activeMiniBounds.center.y
-                    val targetCenterX = activeFullBounds.center.x
-                    val targetCenterY = activeFullBounds.center.y
-
-                    val currentCenterX = lerp(startCenterX, targetCenterX, expansionFraction)
-                    val currentCenterY = lerp(startCenterY, targetCenterY, expansionFraction)
-
-                    currentCoverTransX = currentCenterX - targetCenterX
-                    currentCoverTransY = currentCenterY - targetCenterY
-                } else {
-                    currentCoverScale = 1f
-                    currentCoverTransX = 0f
-                    currentCoverTransY = 0f
-                }
-
                 val coverContent: @Composable (Modifier) -> Unit = { mod ->
                     if (isCinematic) {
-                        if (isExpandingOrCollapsing) {
-                            Box(
+                        if (isLyricsOnCoverEnabled && showCoverLyrics) {
+                            CoverLyricsView(
+                                song = song,
+                                playbackManager = playbackManager,
+                                isDarkTheme = true,
+                                hasBlurBackground = true,
+                                isGradientEnabled = isGradientEnabled,
+                                isAmoled = isAmoled,
+                                onOpenFullLyrics = onShowLyrics,
                                 modifier = mod
-                                    .zIndex(10f)
-                                    .onGloballyPositioned { coords ->
-                                        val bounds = coords.boundsInRoot()
-                                        if (bounds.width > 0 && bounds.height > 0) {
-                                            if (fullCoverBounds == null || expansionFraction >= 0.99f) {
-                                                fullCoverBounds = bounds
-                                            }
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer {
-                                            scaleX = currentCoverScale
-                                            scaleY = currentCoverScale
-                                            translationX = currentCoverTransX
-                                            translationY = currentCoverTransY
-                                            alpha = (1f - expansionFraction * 1.5f).coerceIn(0f, 1f)
-                                            shape = CircleShape
-                                            clip = true
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        modifier = Modifier.fillMaxSize(),
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        tonalElevation = 4.dp
-                                    ) {
-                                        SongCoverImage(
-                                            coverUrl = song.coverUrl ?: song.uri,
-                                            contentDescription = null,
-                                            modifier = Modifier.fillMaxSize(),
-                                            shape = CircleShape,
-                                            iconScale = 0.68f
-                                        )
-                                    }
-                                }
-                            }
+                            )
                         } else {
-                            if (isLyricsOnCoverEnabled && showCoverLyrics) {
-                                CoverLyricsView(
-                                    song = song,
-                                    playbackManager = playbackManager,
-                                    isDarkTheme = true,
-                                    hasBlurBackground = true,
-                                    isGradientEnabled = isGradientEnabled,
-                                    isAmoled = isAmoled,
-                                    onOpenFullLyrics = onShowLyrics,
-                                    modifier = mod
-                                )
-                            } else {
-                                Box(modifier = mod)
-                            }
+                            Box(modifier = mod)
                         }
                     } else {
-                        val baseRadiusPx = when (coverShape) {
-                            1 -> 0f
-                            2 -> activeFullBounds.width / 2f
-                            else -> with(density) { (if (isFloatingWindow) 18.dp else 28.dp).toPx() }
-                        }
-                        val currentRadiusPx = if (isExpandingOrCollapsing) {
-                            lerp(activeFullBounds.width / 2f, baseRadiusPx, expansionFraction)
-                        } else {
-                            baseRadiusPx
-                        }
-                        val activeShape = remember(currentRadiusPx) {
-                            RoundedCornerShape(with(density) { currentRadiusPx.toDp() })
+                        val activeShape = remember(coverShape, isFloatingWindow) {
+                            when (coverShape) {
+                                1 -> RoundedCornerShape(0.dp)
+                                2 -> CircleShape
+                                else -> RoundedCornerShape(if (isFloatingWindow) 18.dp else 28.dp)
+                            }
                         }
                         val isCoverLyricsActive = isLyricsOnCoverEnabled && showCoverLyrics
                         val glowProgress = favoriteGlowAnim.value
 
                         Box(
-                            modifier = mod
-                                .zIndex(if (isExpandingOrCollapsing) 10f else 0f)
-                                .onGloballyPositioned { coords ->
-                                    val bounds = coords.boundsInRoot()
-                                    if (bounds.width > 0 && bounds.height > 0) {
-                                        if (fullCoverBounds == null || expansionFraction >= 0.99f) {
-                                            fullCoverBounds = bounds
-                                        }
-                                    }
-                                },
+                            modifier = mod,
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        scaleX = currentCoverScale
-                                        scaleY = currentCoverScale
-                                        translationX = currentCoverTransX
-                                        translationY = currentCoverTransY
-                                        shape = if (isCoverLyricsActive) RoundedCornerShape(0.dp) else activeShape
-                                        clip = isExpandingOrCollapsing && !isCoverLyricsActive
+                                        scaleX = if (isCoverLyricsActive) 1f else coverBounceScale.value
+                                        scaleY = if (isCoverLyricsActive) 1f else coverBounceScale.value
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer {
-                                            scaleX = if (isCoverLyricsActive) 1f else coverBounceScale.value
-                                            scaleY = if (isCoverLyricsActive) 1f else coverBounceScale.value
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
                                     // Resplandor difuminado con degradé adaptado al Dynamic Color y forma de la carátula
                                     if (glowProgress > 0.001f && !isCoverLyricsActive) {
                                         Canvas(
@@ -1828,8 +1673,8 @@ fun FullPlayer(
                                                             .fillMaxSize()
                                                             .rotate(if (coverShape == 2 && coverSpin && isPlaying) spinRotation else 0f),
                                                         color = MaterialTheme.colorScheme.secondaryContainer,
-                                                        tonalElevation = if (isExpandingOrCollapsing) 4.dp else 8.dp,
-                                                        shadowElevation = if (isExpandingOrCollapsing) 0.dp else 6.dp
+                                                        tonalElevation = 8.dp,
+                                                        shadowElevation = 6.dp
                                                     ) {
                                                         SongCoverImage(
                                                             coverUrl = targetSong.coverUrl ?: targetSong.uri,
@@ -1847,7 +1692,6 @@ fun FullPlayer(
                             }
                         }
                     }
-                }
 
                 val isCoverLyricsActive = isLyricsOnCoverEnabled && showCoverLyrics
                 if (isFloatingWindow) {
@@ -1862,7 +1706,7 @@ fun FullPlayer(
                             .size(maxCoverDim)
                             .scale(if (isCoverLyricsActive) 1f else coverScale)
                             .songSwipeGestures(
-                                enabled = isGesturesEnabled && expansionFraction >= 0.95f && !isCoverLyricsActive,
+                                enabled = isGesturesEnabled && !isCoverLyricsActive,
                                 onNext = handleNext,
                                 onPrevious = handlePrevious
                             )
@@ -1875,7 +1719,7 @@ fun FullPlayer(
                             .aspectRatio(1f, matchHeightConstraintsFirst = true)
                             .scale(if (isCoverLyricsActive) 1f else coverScale)
                             .songSwipeGestures(
-                                enabled = isGesturesEnabled && expansionFraction >= 0.95f && !isCoverLyricsActive,
+                                enabled = isGesturesEnabled && !isCoverLyricsActive,
                                 onNext = handleNext,
                                 onPrevious = handlePrevious
                             )
@@ -1885,7 +1729,7 @@ fun FullPlayer(
                             .aspectRatio(1f)
                             .scale(if (isCoverLyricsActive) 1f else coverScale)
                             .songSwipeGestures(
-                                enabled = isGesturesEnabled && expansionFraction >= 0.95f && !isCoverLyricsActive,
+                                enabled = isGesturesEnabled && !isCoverLyricsActive,
                                 onNext = handleNext,
                                 onPrevious = handlePrevious
                             )
@@ -1904,11 +1748,7 @@ fun FullPlayer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = headerVertPadding)
-                    .graphicsLayer {
-                        alpha = headerAlpha
-                        translationY = headerOffsetY
-                    },
+                    .padding(horizontal = 4.dp, vertical = headerVertPadding),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2032,10 +1872,6 @@ fun FullPlayer(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = sliderAlpha
-                        translationY = sliderOffsetY
-                    }
             ) {
                 Box(
                     modifier = Modifier.fillMaxWidth(),
@@ -2215,11 +2051,7 @@ fun FullPlayer(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(playRowHeight)
-                    .graphicsLayer {
-                        alpha = playControlsAlpha
-                        translationY = playControlsOffsetY
-                    },
+                    .height(playRowHeight),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
@@ -2365,11 +2197,7 @@ fun FullPlayer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = if (isFloatingWindow) 2.dp else 8.dp)
-                    .graphicsLayer {
-                        alpha = optionsAlpha
-                        translationY = optionsOffsetY
-                    },
+                    .padding(horizontal = if (isFloatingWindow) 2.dp else 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (isFloatingWindow) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2432,70 +2260,55 @@ fun FullPlayer(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(swipeUpAction, onMinimize, expansionFraction >= 0.95f) {
-                    if (expansionFraction < 0.95f) return@pointerInput
+                .pointerInput(swipeUpAction, song.path) {
+                    if (swipeUpAction == 0) return@pointerInput
                     val threshold = if (isFloatingWindow) 60.dp.toPx() else 110.dp.toPx()
-                    var totalDragX = 0f
-                    var totalDragY = 0f
-                    var gestureConsumed = false
-                    detectDragGestures(
-                        onDragStart = {
-                            totalDragX = 0f
-                            totalDragY = 0f
-                            gestureConsumed = false
-                        },
-                        onDragEnd = {
-                            totalDragX = 0f
-                            totalDragY = 0f
-                            gestureConsumed = false
-                        },
-                        onDragCancel = {
-                            totalDragX = 0f
-                            totalDragY = 0f
-                            gestureConsumed = false
-                        },
-                        onDrag = { _, dragAmount ->
-                            if (!gestureConsumed) {
-                                totalDragX += dragAmount.x
-                                totalDragY += dragAmount.y
-                                val absY = abs(totalDragY)
-                                val absX = abs(totalDragX)
-                                if (absY > threshold && absY > absX * 1.8f) {
-                                    if (totalDragY > 0) {
-                                        onMinimize()
-                                    } else {
-                                        when (swipeUpAction) {
-                                            1 -> showQueueSheet = true
-                                            2 -> {
-                                                val eqIntent = android.content.Intent(context, com.demonlab.lune.ui.activities.EqualizerActivity::class.java)
-                                                context.startActivity(eqIntent)
-                                            }
-                                            3 -> showAddToPlaylistInPlayer = true
-                                            4 -> {
-                                                try {
-                                                    val file = File(song.path)
-                                                    if (file.exists()) {
-                                                        val contentUri = FileProvider.getUriForFile(
-                                                            context,
-                                                            "com.demonlab.lune.fileprovider",
-                                                            file
-                                                        )
-                                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                                            type = "audio/*"
-                                                            putExtra(Intent.EXTRA_STREAM, contentUri)
-                                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                        }
-                                                        context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.option_share)))
-                                                    }
-                                                } catch (_: Throwable) {}
-                                            }
-                                        }
+                    val touchSlop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var totalX = 0f
+                        var totalY = 0f
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed || change.isConsumed) break
+                            val delta = change.position - change.previousPosition
+                            totalX += delta.x
+                            totalY += delta.y
+                            // Never intercept downward drags; let the parent collapse sheet handle them smoothly
+                            if (totalY > touchSlop && abs(totalY) > abs(totalX)) break
+                            if (totalY < -threshold && abs(totalY) > abs(totalX) * 1.8f) {
+                                change.consume()
+                                when (swipeUpAction) {
+                                    1 -> showQueueSheet = true
+                                    2 -> {
+                                        val eqIntent = Intent(context, EqualizerActivity::class.java)
+                                        context.startActivity(eqIntent)
                                     }
-                                    gestureConsumed = true
+                                    3 -> showAddToPlaylistInPlayer = true
+                                    4 -> {
+                                        try {
+                                            val file = File(song.path)
+                                            if (file.exists()) {
+                                                val contentUri = FileProvider.getUriForFile(
+                                                    context,
+                                                    "com.demonlab.lune.fileprovider",
+                                                    file
+                                                )
+                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "audio/*"
+                                                    putExtra(Intent.EXTRA_STREAM, contentUri)
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }
+                                                context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.option_share)))
+                                            }
+                                        } catch (_: Throwable) {}
+                                    }
                                 }
+                                break
                             }
                         }
-                    )
+                    }
                 }
         ) {
             if (showWaveform) {
@@ -2504,7 +2317,7 @@ fun FullPlayer(
                         .align(Alignment.BottomCenter)
                         .height(if (isFloatingWindow) 48.dp else 80.dp)
                         .fillMaxWidth()
-                        .alpha(0.6f * optionsAlpha),
+                        .alpha(0.6f),
                     magnitudes = effectiveVisualizerData,
                     color = if (useBlurControls) Color.White else MaterialTheme.colorScheme.primary
                 )
@@ -3114,6 +2927,9 @@ fun DockedMiniPlayerContent(
     onNext: () -> Unit,
     onDismiss: () -> Unit,
     onCoverPositioned: ((Rect) -> Unit)? = null,
+    onExpandDragStart: (() -> Unit)? = null,
+    onExpandDragDelta: ((Float) -> Unit)? = null,
+    onExpandDragEnd: ((Float) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -3144,14 +2960,22 @@ fun DockedMiniPlayerContent(
     val dismissMaxPx = with(density) { 64.dp.toPx() }
     val axisLockPx = 8f
 
-    val offsetX = remember(song.id) { Animatable(0f) }
-    val offsetY = remember(song.id) { Animatable(0f) }
-    val dismissAlpha = remember(song.id) { Animatable(1f) }
-    var isDragging by remember(song.id) { mutableStateOf(false) }
-    var dragX by remember(song.id) { mutableFloatStateOf(0f) }
-    var dragY by remember(song.id) { mutableFloatStateOf(0f) }
-    var dragAlpha by remember(song.id) { mutableFloatStateOf(1f) }
-    var isDismissing by remember(song.id) { mutableStateOf(false) }
+    val offsetX = remember { Animatable(0f) }
+    val offsetY = remember { Animatable(0f) }
+    val dismissAlpha = remember { Animatable(1f) }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    var dragAlpha by remember { mutableFloatStateOf(1f) }
+    var isDismissing by remember { mutableStateOf(false) }
+
+    val currentOnExpand by rememberUpdatedState(onExpand)
+    val currentOnPrevious by rememberUpdatedState(onPrevious)
+    val currentOnNext by rememberUpdatedState(onNext)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentOnExpandDragStart by rememberUpdatedState(onExpandDragStart)
+    val currentOnExpandDragDelta by rememberUpdatedState(onExpandDragDelta)
+    val currentOnExpandDragEnd by rememberUpdatedState(onExpandDragEnd)
 
     LaunchedEffect(song.id) {
         offsetX.snapTo(0f)
@@ -3164,10 +2988,13 @@ fun DockedMiniPlayerContent(
         isDismissing = false
     }
 
-    val gestureModifier = Modifier.pointerInput(song.id) {
+    val gestureModifier = Modifier.pointerInput(Unit) {
+        val velocityTracker = VelocityTracker()
         var dragAxis = 0 // 0 = undecided, 1 = horizontal, 2 = vertical
+        var verticalMode = 0 // 0 = undecided, 1 = expand drag, 2 = dismiss drag
         var accumX = 0f
         var accumY = 0f
+        var expandTotalY = 0f
         var rawY = 0f
         var horizontalTriggered = false
         var hasVibratedDismiss = false
@@ -3180,18 +3007,31 @@ fun DockedMiniPlayerContent(
                 dragY = 0f
                 dragAlpha = 1f
                 dragAxis = 0
+                verticalMode = 0
                 accumX = 0f
                 accumY = 0f
+                expandTotalY = 0f
                 rawY = 0f
                 horizontalTriggered = false
                 hasVibratedDismiss = false
+                velocityTracker.resetTracking()
             },
             onDragEnd = {
                 if (isDismissing) return@detectDragGestures
+                if (verticalMode == 1) {
+                    val velocityY = velocityTracker.calculateVelocity().y
+                    isDragging = false
+                    verticalMode = 0
+                    dragAxis = 0
+                    currentOnExpandDragEnd?.invoke(velocityY)
+                    return@detectDragGestures
+                }
                 val endX = dragX
                 val endY = dragY
                 val endAlpha = dragAlpha
                 isDragging = false
+                verticalMode = 0
+                dragAxis = 0
                 coroutineScope.launch {
                     offsetX.snapTo(endX)
                     offsetY.snapTo(endY)
@@ -3200,10 +3040,10 @@ fun DockedMiniPlayerContent(
                         isDismissing = true
                         launch { offsetY.animateTo(dismissMaxPx, tween(140)) }
                         dismissAlpha.animateTo(0f, tween(140))
-                        onDismiss()
+                        currentOnDismiss()
                     } else {
-                        if (endY <= -18f) {
-                            onExpand()
+                        if (endY <= -18f && currentOnExpandDragStart == null) {
+                            currentOnExpand()
                         }
                         launch {
                             offsetX.animateTo(
@@ -3223,10 +3063,19 @@ fun DockedMiniPlayerContent(
             },
             onDragCancel = {
                 if (isDismissing) return@detectDragGestures
+                if (verticalMode == 1) {
+                    isDragging = false
+                    verticalMode = 0
+                    dragAxis = 0
+                    currentOnExpandDragEnd?.invoke(0f)
+                    return@detectDragGestures
+                }
                 val endX = dragX
                 val endY = dragY
                 val endAlpha = dragAlpha
                 isDragging = false
+                verticalMode = 0
+                dragAxis = 0
                 coroutineScope.launch {
                     offsetX.snapTo(endX)
                     offsetY.snapTo(endY)
@@ -3261,24 +3110,43 @@ fun DockedMiniPlayerContent(
                         dragX = (dragX + dragAmount.x * 0.45f).coerceIn(-65f, 65f)
                         if (!horizontalTriggered && abs(dragX) >= 40f) {
                             horizontalTriggered = true
-                            if (dragX < 0f) onNext() else onPrevious()
+                            if (dragX < 0f) currentOnNext() else currentOnPrevious()
                         }
                     }
                     2 -> {
-                        change.consume()
-                        rawY += dragAmount.y
-                        if (rawY >= 0f) {
-                            dragY = rawY.coerceIn(0f, dismissMaxPx)
-                            dragAlpha = (1f - (dragY / dismissThresholdPx) * 0.7f).coerceIn(0.25f, 1f)
-                            if (dragY >= dismissThresholdPx && !hasVibratedDismiss) {
-                                hasVibratedDismiss = true
-                                if (settingsManager.isHapticVibrationEnabled) {
-                                    vibrator?.triggerLightVibration()
-                                }
+                        if (verticalMode == 0) {
+                            verticalMode = if (accumY < 0f && currentOnExpandDragStart != null) 1 else 2
+                            if (verticalMode == 1) {
+                                change.consume()
+                                currentOnExpandDragStart?.invoke()
+                                velocityTracker.resetTracking()
+                                velocityTracker.addPosition(change.previousUptimeMillis, Offset.Zero)
+                                expandTotalY = accumY
+                                velocityTracker.addPosition(change.uptimeMillis, Offset(0f, expandTotalY))
+                                currentOnExpandDragDelta?.invoke(accumY)
+                                return@detectDragGestures
                             }
+                        }
+                        change.consume()
+                        if (verticalMode == 1) {
+                            expandTotalY += dragAmount.y
+                            velocityTracker.addPosition(change.uptimeMillis, Offset(0f, expandTotalY))
+                            currentOnExpandDragDelta?.invoke(dragAmount.y)
                         } else {
-                            dragY = (rawY * 0.25f).coerceAtLeast(-24f)
-                            dragAlpha = 1f
+                            rawY += dragAmount.y
+                            if (rawY >= 0f) {
+                                dragY = rawY.coerceIn(0f, dismissMaxPx)
+                                dragAlpha = (1f - (dragY / dismissThresholdPx) * 0.7f).coerceIn(0.25f, 1f)
+                                if (dragY >= dismissThresholdPx && !hasVibratedDismiss) {
+                                    hasVibratedDismiss = true
+                                    if (settingsManager.isHapticVibrationEnabled) {
+                                        vibrator?.triggerLightVibration()
+                                    }
+                                }
+                            } else {
+                                dragY = (rawY * 0.25f).coerceAtLeast(-24f)
+                                dragAlpha = 1f
+                            }
                         }
                     }
                 }

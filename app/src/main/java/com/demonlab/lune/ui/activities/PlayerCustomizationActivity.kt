@@ -242,7 +242,8 @@ fun PlayerCustomizationScreen(
                         Spacer(modifier = Modifier.height(18.dp))
 
                         // Live Cover Preview
-                        val mockCoverPainter = painterResource(R.drawable.mploc_logo_default)
+                        val mockCoverPainter = painterResource(R.drawable.mploc_logo_transparent)
+                        val mockVinylPainter = painterResource(R.drawable.mploc_artwork_fallback)
                         Box(
                             modifier = Modifier
                                 .size(180.dp)
@@ -251,7 +252,7 @@ fun PlayerCustomizationScreen(
                         ) {
                             if (coverShape == 2 && coverVinylEffect) {
                                 VinylRecordCover(
-                                    painter = mockCoverPainter,
+                                    painter = mockVinylPainter,
                                     rotation = if (coverSpin) rotation else 0f,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -266,14 +267,16 @@ fun PlayerCustomizationScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .rotate(if (coverShape == 2 && coverSpin) rotation else 0f),
-                                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primaryContainer,
-                                    tonalElevation = if (hasBlurBackground) 0.dp else 8.dp
+                                    color = Color(0xFF111114),
+                                    tonalElevation = 0.dp
                                 ) {
                                     Image(
                                         painter = mockCoverPainter,
                                         contentDescription = null,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(28.dp),
+                                        contentScale = ContentScale.Fit
                                     )
                                 }
                             }

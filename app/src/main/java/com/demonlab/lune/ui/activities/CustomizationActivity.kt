@@ -954,7 +954,6 @@ fun AppIconDialog(
         IconOptionData(
             key = AppIconManager.ICON_DEFAULT,
             nameRes = R.string.app_icon_default,
-            msgRes = R.string.app_icon_msg_default,
             bgColor = Color(0xFF000000),
             fgDrawableRes = R.drawable.mploc_logo_default,
             accentColor = Color(0xFFB36BFF)
@@ -962,7 +961,6 @@ fun AppIconDialog(
         IconOptionData(
             key = AppIconManager.ICON_DYNAMIC,
             nameRes = R.string.app_icon_dynamic,
-            msgRes = R.string.app_icon_msg_dynamic,
             bgColor = Color(0xFF000000),
             fgDrawableRes = R.drawable.mploc_logo_green,
             accentColor = Color(0xFF39FF5A)
@@ -970,7 +968,6 @@ fun AppIconDialog(
         IconOptionData(
             key = AppIconManager.ICON_MONO_WHITE,
             nameRes = R.string.app_icon_mono_white,
-            msgRes = R.string.app_icon_msg_mono_white,
             bgColor = Color.White,
             fgDrawableRes = R.drawable.mploc_logo_white,
             accentColor = Color(0xFF78909C)
@@ -978,7 +975,6 @@ fun AppIconDialog(
         IconOptionData(
             key = AppIconManager.ICON_MONO_BLACK,
             nameRes = R.string.app_icon_mono_black,
-            msgRes = R.string.app_icon_msg_mono_black,
             bgColor = Color(0xFF000000),
             fgDrawableRes = R.drawable.mploc_logo_black,
             accentColor = Color(0xFFB0BEC5)
@@ -1086,7 +1082,7 @@ fun AppIconDialog(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 16.dp, horizontal = 12.dp),
+                                            .padding(vertical = 16.dp, horizontal = 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Box(
@@ -1149,10 +1145,13 @@ fun AppIconDialog(
 
                                         Text(
                                             text = stringResource(item.nameRes),
-                                            style = MaterialTheme.typography.labelMedium,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             color = if (isSelected) blurColors.primaryTint else blurColors.textColor,
-                                            textAlign = TextAlign.Center
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -1164,55 +1163,6 @@ fun AppIconDialog(
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
-
-                    // Animated Funny Message Bubble
-                    AnimatedContent(
-                        targetState = selectedIconKey,
-                        transitionSpec = {
-                            (slideInVertically(spring(dampingRatio = Spring.DampingRatioLowBouncy)) { it / 3 } + fadeIn(tween(220)))
-                                .togetherWith(slideOutVertically { -it / 3 } + fadeOut(tween(140)))
-                        },
-                        label = "funnyMessageTransition"
-                    ) { key ->
-                        val currentOption = iconOptions.firstOrNull { it.key == key } ?: iconOptions.first()
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = blurColors.itemContainerColor,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = currentOption.accentColor.copy(alpha = 0.16f),
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Default.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = currentOption.accentColor,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = stringResource(currentOption.msgRes),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = blurColors.textColor,
-                                    lineHeight = 18.sp
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
 
                     // Dialog Actions (Cancel / Apply)
                     Row(
@@ -1258,7 +1208,6 @@ fun AppIconDialog(
 private data class IconOptionData(
     val key: String,
     val nameRes: Int,
-    val msgRes: Int,
     val bgColor: Color,
     val fgDrawableRes: Int,
     val accentColor: Color

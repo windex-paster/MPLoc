@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -170,6 +171,25 @@ fun WidgetCustomizationScreen(
         context.sendBroadcast(broadcastIntent)
     }
 
+    val useDarkUi = isDarkTheme || hasBlurBackground
+    val screenBg = when {
+        hasBlurBackground && currentSong != null -> Color.Transparent
+        isDarkTheme && settingsManager.useAmoledPitchBlack -> Color.Black
+        isDarkTheme -> Color(0xFF0A0A0A)
+        else -> Color(0xFFF3F3F5)
+    }
+    val cardContainerBg = when {
+        hasBlurBackground && isDarkTheme -> Color(0xFF1B1B1B).copy(alpha = 0.88f)
+        hasBlurBackground -> Color.Black.copy(alpha = 0.22f)
+        isDarkTheme -> Color(0xFF1B1B1B)
+        else -> Color.White
+    }
+    val dividerLineColor = if (useDarkUi) Color(0xFF262626) else Color(0xFFEAEAEF)
+    val iconBoxBg = if (useDarkUi) Color(0xFF262626) else Color(0xFFF0F0F4)
+    val iconBoxTint = if (useDarkUi) Color(0xFFEAEAEF) else Color(0xFF1C1C1E)
+    val titleTextColor = if (useDarkUi) Color.White else Color(0xFF111113)
+    val subtitleTextColor = if (useDarkUi) Color(0xFF8E8E93) else Color(0xFF6E6E73)
+
     AppBlurBackdrop(
         hasBlurBackground = hasBlurBackground,
         isDarkTheme = isDarkTheme,
@@ -177,7 +197,7 @@ fun WidgetCustomizationScreen(
     ) {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            containerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
+            containerColor = screenBg,
             topBar = {
                 LargeTopAppBar(
                     title = {
@@ -185,7 +205,7 @@ fun WidgetCustomizationScreen(
                             stringResource(R.string.widget_customization),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.headlineLarge,
-                            color = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary
+                            color = titleTextColor
                         )
                     },
                     navigationIcon = {
@@ -195,15 +215,15 @@ fun WidgetCustomizationScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                color = if (useDarkUi) Color(0xFF1B1B1B) else Color.White,
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
-                                        tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
+                                        tint = titleTextColor,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }
@@ -211,9 +231,9 @@ fun WidgetCustomizationScreen(
                     },
                     scrollBehavior = scrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
-                        titleContentColor = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.onSurface
+                        containerColor = screenBg,
+                        scrolledContainerColor = screenBg,
+                        titleContentColor = titleTextColor
                     )
                 )
             }
@@ -230,9 +250,9 @@ fun WidgetCustomizationScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 8.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    color = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    border = BorderStroke(1.dp, if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+                    shape = RoundedCornerShape(22.dp),
+                    color = cardContainerBg,
+                    border = if (useDarkUi) BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)) else null
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
@@ -321,6 +341,7 @@ fun WidgetCustomizationScreen(
                                 Image(
                                     painter = mockCover,
                                     contentDescription = null,
+                                    contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .blur((widgetBackgroundBlur * 0.4f).dp)
@@ -342,14 +363,12 @@ fun WidgetCustomizationScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(10.dp),
+                                    .padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Cover Art Container
+                                // Cover Art Container (true 1:1 square)
                                 Box(
-                                    modifier = Modifier
-                                        .size(120.dp)
-                                        .padding(end = 10.dp),
+                                    modifier = Modifier.size(112.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (widgetCircularCover && widgetVinylCover) {
@@ -370,13 +389,16 @@ fun WidgetCustomizationScreen(
                                             Surface(
                                                 shape = CircleShape,
                                                 modifier = Modifier.fillMaxSize(0.55f),
-                                                color = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primaryContainer,
+                                                color = Color(0xFF111114),
                                                 border = BorderStroke(2.dp, Color(0xFF252525))
                                             ) {
                                                 Image(
-                                                    painter = painterResource(R.drawable.mploc_logo_default),
+                                                    painter = painterResource(R.drawable.mploc_logo_transparent),
                                                     contentDescription = null,
-                                                    modifier = Modifier.fillMaxSize()
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(6.dp)
                                                 )
                                             }
 
@@ -391,69 +413,47 @@ fun WidgetCustomizationScreen(
                                     } else if (widgetCircularCover) {
                                         Surface(
                                             shape = CircleShape,
-                                            color = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primaryContainer,
+                                            color = Color(0xFF111114),
                                             modifier = Modifier.fillMaxSize(),
-                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
+                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
                                         ) {
                                             Image(
-                                                painter = painterResource(R.drawable.mploc_logo_default),
+                                                painter = painterResource(R.drawable.mploc_logo_transparent),
                                                 contentDescription = null,
-                                                modifier = Modifier.fillMaxSize()
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(16.dp)
                                             )
                                         }
                                     } else {
                                         Surface(
                                             shape = RoundedCornerShape(20.dp),
-                                            color = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primaryContainer,
+                                            color = Color(0xFF111114),
                                             modifier = Modifier.fillMaxSize()
                                         ) {
                                             Image(
-                                                painter = painterResource(R.drawable.mploc_logo_default),
+                                                painter = painterResource(R.drawable.mploc_logo_transparent),
                                                 contentDescription = null,
-                                                modifier = Modifier.fillMaxSize()
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(16.dp)
                                             )
                                         }
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.width(12.dp))
 
                                 // Right side info & controls
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
-                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    verticalArrangement = Arrangement.Center,
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    // Top output badge
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.End
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (isLightPreview) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.15f)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.Speaker,
-                                                    contentDescription = null,
-                                                    tint = previewControlTint,
-                                                    modifier = Modifier.size(12.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text(
-                                                    text = "Speaker",
-                                                    color = previewTextColor,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-                                    }
-
                                     // Title and Artist
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
@@ -472,6 +472,8 @@ fun WidgetCustomizationScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
 
                                     // Controls row
                                     Row(
@@ -535,131 +537,165 @@ fun WidgetCustomizationScreen(
 
                 // Sub-options when Solid Background is disabled: Blur Slider & Darkness Slider
                 if (!widgetUseSolidBackground) {
+                    val activeSliderColor = if (useDarkUi) Color.White else Color(0xFF141416)
+                    val inactiveSliderColor = if (useDarkUi) Color(0xFF2E2E32) else Color(0xFFDCDCE0)
                     // Option 2: Background Blur Slider (MIDDLE)
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 1.dp),
-                        shape = RoundedCornerShape(4.dp),
-                        color = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(0.dp),
+                        color = cardContainerBg,
+                        tonalElevation = 0.dp
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Default.BlurOn,
-                                        contentDescription = null,
-                                        tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.widget_blur),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.widget_blur_desc),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = iconBoxBg,
+                                            modifier = Modifier.size(40.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    Icons.Default.BlurOn,
+                                                    contentDescription = null,
+                                                    tint = iconBoxTint,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(14.dp))
+                                        Column {
+                                            Text(
+                                                text = stringResource(R.string.widget_blur),
+                                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = titleTextColor
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.widget_blur_desc),
+                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
+                                                color = subtitleTextColor
+                                            )
+                                        }
                                     }
+                                    Text(
+                                        text = "${widgetBackgroundBlur}%",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = titleTextColor,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
-                                Text(
-                                    text = "${widgetBackgroundBlur}%",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(10.dp))
 
-                            Slider(
-                                value = widgetBackgroundBlur.toFloat(),
-                                onValueChange = {
-                                    widgetBackgroundBlur = it.toInt()
-                                    settingsManager.widgetBackgroundBlur = it.toInt()
-                                    notifyWidgetUpdate()
-                                },
-                                valueRange = 10f..100f,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = if (hasBlurBackground) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant,
-                                    activeTickColor = if (hasBlurBackground) Color.Black.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onPrimary,
-                                    inactiveTickColor = if (hasBlurBackground) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                Slider(
+                                    value = widgetBackgroundBlur.toFloat(),
+                                    onValueChange = {
+                                        widgetBackgroundBlur = it.toInt()
+                                        settingsManager.widgetBackgroundBlur = it.toInt()
+                                        notifyWidgetUpdate()
+                                    },
+                                    valueRange = 10f..100f,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = activeSliderColor,
+                                        activeTrackColor = activeSliderColor,
+                                        inactiveTrackColor = inactiveSliderColor,
+                                        activeTickColor = Color.Transparent,
+                                        inactiveTickColor = Color.Transparent
+                                    )
                                 )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("10%", style = MaterialTheme.typography.bodySmall, color = subtitleTextColor, maxLines = 1, softWrap = false)
+                                    Text("50%", style = MaterialTheme.typography.bodySmall, color = subtitleTextColor, maxLines = 1, softWrap = false)
+                                    Text("100%", style = MaterialTheme.typography.bodySmall, color = subtitleTextColor, maxLines = 1, softWrap = false)
+                                }
+                            }
+                            HorizontalDivider(
+                                thickness = 0.8.dp,
+                                color = dividerLineColor
                             )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("10%", style = MaterialTheme.typography.bodySmall, color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("50%", style = MaterialTheme.typography.bodySmall, color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("100%", style = MaterialTheme.typography.bodySmall, color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
                         }
                     }
 
                     // Option 3: Background Darkness Slider (LAST)
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 1.dp),
-                        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
-                        color = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+                        color = cardContainerBg,
+                        tonalElevation = 0.dp
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Default.Opacity,
-                                        contentDescription = null,
-                                        tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = iconBoxBg,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Default.Opacity,
+                                                contentDescription = null,
+                                                tint = iconBoxTint,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(14.dp))
                                     Column {
                                         Text(
                                             text = stringResource(R.string.widget_darkness),
-                                            style = MaterialTheme.typography.titleMedium,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                                            color = titleTextColor
                                         )
                                         Text(
                                             text = stringResource(R.string.widget_darkness_desc),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
+                                            color = subtitleTextColor
                                         )
                                     }
                                 }
                                 Text(
                                     text = "${(widgetBackgroundDarkness * 100).toInt()}%",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
                                     fontWeight = FontWeight.Bold,
-                                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                                    color = titleTextColor,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                             Spacer(modifier = Modifier.height(10.dp))
@@ -674,11 +710,11 @@ fun WidgetCustomizationScreen(
                                 valueRange = 0.10f..0.90f,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = SliderDefaults.colors(
-                                    thumbColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = if (hasBlurBackground) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant,
-                                    activeTickColor = if (hasBlurBackground) Color.Black.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onPrimary,
-                                    inactiveTickColor = if (hasBlurBackground) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    thumbColor = activeSliderColor,
+                                    activeTrackColor = activeSliderColor,
+                                    inactiveTrackColor = inactiveSliderColor,
+                                    activeTickColor = Color.Transparent,
+                                    inactiveTickColor = Color.Transparent
                                 )
                             )
 
@@ -686,9 +722,9 @@ fun WidgetCustomizationScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("10%", style = MaterialTheme.typography.bodySmall, color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("50%", style = MaterialTheme.typography.bodySmall, color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("90%", style = MaterialTheme.typography.bodySmall, color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("10%", style = MaterialTheme.typography.bodySmall, color = subtitleTextColor, maxLines = 1, softWrap = false)
+                                Text("50%", style = MaterialTheme.typography.bodySmall, color = subtitleTextColor, maxLines = 1, softWrap = false)
+                                Text("90%", style = MaterialTheme.typography.bodySmall, color = subtitleTextColor, maxLines = 1, softWrap = false)
                             }
                         }
                     }

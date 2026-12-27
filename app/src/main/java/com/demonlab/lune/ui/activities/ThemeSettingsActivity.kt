@@ -115,6 +115,21 @@ fun ThemeSettingsScreen(
     val hasBlurBackground = isBlurEnabled && ((isDarkTheme && isBlurDarkMode) || (!isDarkTheme && isBlurLightMode))
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
+    val useDarkUi = isDarkTheme || hasBlurBackground
+    val screenBg = when {
+        hasBlurBackground && currentSong != null -> Color.Transparent
+        isDarkTheme && settingsManager.useAmoledPitchBlack -> Color.Black
+        isDarkTheme -> Color(0xFF0A0A0A)
+        else -> Color(0xFFF3F3F5)
+    }
+    val cardBg = when {
+        hasBlurBackground && isDarkTheme -> Color(0xFF1B1B1B).copy(alpha = 0.88f)
+        hasBlurBackground -> Color.Black.copy(alpha = 0.22f)
+        isDarkTheme -> Color(0xFF1B1B1B)
+        else -> Color.White
+    }
+    val titleColor = if (useDarkUi) Color.White else Color(0xFF111113)
+
     AppBlurBackdrop(
         hasBlurBackground = hasBlurBackground,
         isDarkTheme = isDarkTheme,
@@ -122,7 +137,7 @@ fun ThemeSettingsScreen(
     ) {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            containerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
+            containerColor = screenBg,
             topBar = {
                 LargeTopAppBar(
                     title = {
@@ -130,7 +145,7 @@ fun ThemeSettingsScreen(
                             stringResource(R.string.theme),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.headlineLarge,
-                            color = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary
+                            color = titleColor
                         )
                     },
                     navigationIcon = {
@@ -140,15 +155,15 @@ fun ThemeSettingsScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                color = if (useDarkUi) Color(0xFF1B1B1B) else Color.White,
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
-                                        tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
+                                        tint = titleColor,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }
@@ -156,9 +171,9 @@ fun ThemeSettingsScreen(
                     },
                     scrollBehavior = scrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
-                        titleContentColor = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.onSurface
+                        containerColor = screenBg,
+                        scrolledContainerColor = screenBg,
+                        titleContentColor = titleColor
                     )
                 )
             }
@@ -173,27 +188,35 @@ fun ThemeSettingsScreen(
                 // 1. Modo del Tema (Claro / Oscuro / Sistema)
                 SettingsSection(title = stringResource(R.string.theme_mode_title)) {
                     val options = listOf(
-                        Triple(0, stringResource(R.string.theme_auto), Icons.Outlined.BrightnessAuto),
                         Triple(1, stringResource(R.string.theme_light), Icons.Default.LightMode),
-                        Triple(2, stringResource(R.string.theme_dark), Icons.Default.DarkMode)
+                        Triple(2, stringResource(R.string.theme_dark), Icons.Default.DarkMode),
+                        Triple(0, stringResource(R.string.theme_auto), Icons.Outlined.BrightnessAuto)
                     )
 
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 1.dp),
-                        shape = RoundedCornerShape(28.dp),
-                        color = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        color = cardBg,
+                        tonalElevation = 0.dp
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(14.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             options.forEach { (mode, label, icon) ->
                                 val isSelected = themeMode == mode
+                                val tileBg = if (isSelected) {
+                                    if (useDarkUi) Color.White else Color(0xFF141416)
+                                } else {
+                                    if (useDarkUi) Color(0xFF262626) else Color(0xFFF0F0F4)
+                                }
+                                val tileContent = if (isSelected) {
+                                    if (useDarkUi) Color.Black else Color.White
+                                } else {
+                                    if (useDarkUi) Color(0xFF9E9E9E) else Color(0xFF6E6E73)
+                                }
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
@@ -202,46 +225,26 @@ fun ThemeSettingsScreen(
                                             settingsManager.themeMode = mode
                                             onThemeModeChanged(mode)
                                         },
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = if (isSelected) {
-                                        if (hasBlurBackground) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        if (hasBlurBackground) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-                                    },
-                                    border = BorderStroke(
-                                        width = if (isSelected) 2.dp else 1.dp,
-                                        color = if (isSelected) {
-                                            if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                        } else {
-                                            if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
-                                        }
-                                    )
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = tileBg
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(vertical = 16.dp, horizontal = 6.dp),
+                                        modifier = Modifier.padding(vertical = 14.dp, horizontal = 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center
                                     ) {
                                         Icon(
                                             imageVector = icon,
                                             contentDescription = null,
-                                            tint = if (isSelected) {
-                                                if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                            } else {
-                                                if (hasBlurBackground) Color.White.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.size(28.dp)
+                                            tint = tileContent,
+                                            modifier = Modifier.size(22.dp)
                                         )
-                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Spacer(modifier = Modifier.height(6.dp))
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) {
-                                                if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
+                                            color = tileContent,
                                             maxLines = 1
                                         )
                                     }

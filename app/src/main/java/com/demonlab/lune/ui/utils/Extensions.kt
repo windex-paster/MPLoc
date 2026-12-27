@@ -8,7 +8,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -164,7 +164,7 @@ fun Modifier.songSwipeGestures(
         }
         .pointerInput(Unit) {
             var gestureConsumed = false
-            detectDragGestures(
+            detectHorizontalDragGestures(
                 onDragStart = {
                     isDragging = true
                     dragTranslationX = 0f
@@ -210,13 +210,12 @@ fun Modifier.songSwipeGestures(
                         }
                     }
                 },
-                onDrag = { change, dragAmount ->
-                    dragTranslationX = (dragTranslationX + dragAmount.x * 0.35f).coerceIn(-75f, 75f)
+                onHorizontalDrag = { change, dragAmount ->
+                    dragTranslationX = (dragTranslationX + dragAmount * 0.35f).coerceIn(-75f, 75f)
                     val absX = kotlin.math.abs(dragTranslationX)
-                    val absY = kotlin.math.abs(dragAmount.y)
                     dragScale = (1f - (absX / 1600f)).coerceIn(0.96f, 1f)
 
-                    if (!gestureConsumed && absX > 45 && absX > absY * 1.2f) {
+                    if (!gestureConsumed && absX > 45f) {
                         change.consume()
                         gestureConsumed = true
                         if (dragTranslationX < 0) onNext() else onPrevious()

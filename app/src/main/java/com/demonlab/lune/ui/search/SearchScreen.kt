@@ -605,7 +605,7 @@ fun SearchScreen(
                                     supportingContent = { Text(album.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = blurColors.textSecondaryColor) },
                                     leadingContent = {
                                         AsyncImage(
-                                            model = album.songs.firstOrNull()?.let { it.coverUrl ?: it.uri } ?: R.drawable.ic_launcher_foreground,
+                                            model = album.songs.firstOrNull()?.let { it.coverUrl ?: it.uri } ?: R.drawable.mploc_artwork_fallback,
                                             contentDescription = null,
                                             modifier = Modifier
                                                 .size(50.dp)
@@ -668,7 +668,7 @@ fun SearchScreen(
                                     supportingContent = { Text("${album.songs.size} canciones", color = blurColors.textSecondaryColor) },
                                     leadingContent = {
                                         AsyncImage(
-                                            model = album.songs.firstOrNull()?.let { it.coverUrl ?: it.uri } ?: R.drawable.ic_launcher_foreground,
+                                            model = album.songs.firstOrNull()?.let { it.coverUrl ?: it.uri } ?: R.drawable.mploc_artwork_fallback,
                                             contentDescription = null,
                                             modifier = Modifier
                                                 .size(50.dp)

@@ -114,19 +114,11 @@ fun WelcomeStep(onStartClick: () -> Unit) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(200.dp)
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                    contentDescription = null,
-                    tint = diamondsColor,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(rotationZ = rotation)
-                )
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_logo_note),
-                    contentDescription = null,
-                    tint = noteColor,
-                    modifier = Modifier.fillMaxSize(0.9f)
+                androidx.compose.foundation.Image(
+                    painter = painterResource(id = R.drawable.mploc_logo_transparent),
+                    contentDescription = "MPLoc",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(0.75f)
                 )
             }
 
@@ -226,14 +218,11 @@ fun PermissionStep(onNext: () -> Unit) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(200.dp)
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                    contentDescription = null,
-                    tint = diamondsColor,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(rotationZ = rotation)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = diamondsColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(136.dp)
+                ) {}
                 Icon(
                     imageVector = Icons.Default.Mic,
                     contentDescription = null,
@@ -363,14 +352,11 @@ fun BluetoothPermissionStep(onNext: () -> Unit) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(200.dp)
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                    contentDescription = null,
-                    tint = diamondsColor,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(rotationZ = rotation)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = diamondsColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(136.dp)
+                ) {}
                 Icon(
                     imageVector = Icons.Default.Bluetooth,
                     contentDescription = null,
@@ -500,14 +486,11 @@ fun NotificationPermissionStep(onNext: () -> Unit) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(200.dp)
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                    contentDescription = null,
-                    tint = diamondsColor,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(rotationZ = rotation)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = diamondsColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(136.dp)
+                ) {}
                 Icon(
                     imageVector = Icons.Default.Notifications,
                     contentDescription = null,
@@ -626,14 +609,11 @@ fun MusicPermissionStep(onNext: () -> Unit) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(200.dp)
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                    contentDescription = null,
-                    tint = diamondsColor,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(rotationZ = rotation)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = diamondsColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(136.dp)
+                ) {}
                 Icon(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = null,
@@ -769,14 +749,11 @@ fun ManageFilesPermissionStep(onNext: () -> Unit) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(200.dp)
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                    contentDescription = null,
-                    tint = diamondsColor,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(rotationZ = rotation)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = diamondsColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(136.dp)
+                ) {}
                 Icon(
                     imageVector = Icons.Default.Folder,
                     contentDescription = null,
@@ -882,14 +859,11 @@ fun FolderVisibilityStep(onNext: () -> Unit) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(200.dp)
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                    contentDescription = null,
-                    tint = diamondsColor,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(rotationZ = rotation)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = diamondsColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(136.dp)
+                ) {}
                 Icon(
                     imageVector = Icons.Default.Visibility,
                     contentDescription = null,
@@ -1048,19 +1022,11 @@ fun FeaturesStep(onFinish: () -> Unit) {
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(150.dp)
                     ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                            contentDescription = null,
-                            tint = diamondsColor,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer(rotationZ = rotation)
-                        )
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_logo_note),
-                            contentDescription = null,
-                            tint = noteColor,
-                            modifier = Modifier.fillMaxSize(0.9f)
+                        androidx.compose.foundation.Image(
+                            painter = painterResource(id = R.drawable.mploc_logo_transparent),
+                            contentDescription = "MPLoc",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(0.75f)
                         )
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -1254,14 +1220,11 @@ fun PermissionsReminderStep(onNext: () -> Unit) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(200.dp)
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                    contentDescription = null,
-                    tint = diamondsColor,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(rotationZ = rotation)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = diamondsColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(136.dp)
+                ) {}
                 Icon(
                     imageVector = androidx.compose.material.icons.Icons.Default.Security,
                     contentDescription = null,
@@ -1339,14 +1302,11 @@ fun SupportStep(onNext: () -> Unit) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(200.dp)
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                    contentDescription = null,
-                    tint = diamondsColor,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(rotationZ = rotation)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = diamondsColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(136.dp)
+                ) {}
                 Icon(
                     imageVector = Icons.Default.Favorite,
                     contentDescription = null,
