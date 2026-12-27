@@ -39,15 +39,17 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             cat <<EOF > keystore.properties
           storeFile=keystore.jks
           storePassword=$STORE_PASSWORD
           keyAlias=$KEY_ALIAS
           keyPassword=$KEY_PASSWORD
           EOF
+            echo "Using configured persistent release keystore (alias: $KEY_ALIAS)"
+            keytool -list -keystore keystore.jks -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD | grep -E "Alias name|SHA-256|SHA256" || true
           elif [ ! -f keystore.jks ]; then
-            echo "No release keystore configured; generating test keystore so APK is always signed..."
+            echo "WARNING: No release keystore configured; generating ephemeral test keystore (APKs signed with it cannot update in-place across builds)..."
             keytool -genkeypair -v -keystore keystore.jks -alias lune_test -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Lune, OU=Lune, O=Lune, C=US"
             cp keystore.jks app/keystore.jks
             cat <<EOF > keystore.properties
