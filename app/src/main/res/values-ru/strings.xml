@@ -682,7 +682,7 @@
     <string name="output_this_phone">Этот телефон</string>
     <string name="output_phone_speaker">Динамик телефона</string>
     <string name="output_wired">Проводные</string>
-    <string name="queue_now_playing">СЕЙЧАС ИГРАЕТ</string>
+    <string name="modern_queue_now_playing">СЕЙЧАС ИГРАЕТ</string>
     <string name="queue_tracks_header">ТРЕКИ В ОЧЕРЕДИ</string>
     <string name="queue_tracks_count">%1$d треков</string>
 </resources>

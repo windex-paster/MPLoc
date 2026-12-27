@@ -1161,7 +1161,7 @@ private fun ModernQueueTab(
         // Item 0: СЕЙЧАС ИГРАЕТ + Card
         item {
             Text(
-                text = stringResource(R.string.queue_now_playing),
+                text = stringResource(R.string.modern_queue_now_playing),
                 color = textSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,

@@ -684,7 +684,7 @@
     <string name="output_this_phone">This phone</string>
     <string name="output_phone_speaker">Phone speaker</string>
     <string name="output_wired">Wired</string>
-    <string name="queue_now_playing">NOW PLAYING</string>
+    <string name="modern_queue_now_playing">NOW PLAYING</string>
     <string name="queue_tracks_header">TRACKS IN QUEUE</string>
     <string name="queue_tracks_count">%1$d tracks</string>
 </resources>
