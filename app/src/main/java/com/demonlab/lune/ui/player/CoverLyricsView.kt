@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.player
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -209,7 +210,7 @@ fun CoverLyricsView(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Lyrics,
+                                imageVector = SolarIcons.Lyrics,
                                 contentDescription = null,
                                 tint = activeTextColor,
                                 modifier = Modifier.size(28.dp)
@@ -240,7 +241,7 @@ fun CoverLyricsView(
                             contentColor = if (isLightMode) MaterialTheme.colorScheme.onPrimaryContainer else Color.White
                         )
                     ) {
-                        Icon(Icons.Default.OpenInFull, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(SolarIcons.OpenInFull, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.open_full_lyrics),
@@ -315,7 +316,7 @@ fun CoverLyricsView(
                             contentAlignment = currentContentAlignment
                         ) {
                             Icon(
-                                imageVector = Icons.Default.MusicNote,
+                                imageVector = SolarIcons.MusicNote,
                                 contentDescription = null,
                                 tint = lineColor,
                                 modifier = Modifier.size(24.dp)
@@ -399,7 +400,7 @@ fun CoverLyricsView(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = if (textAlignIndex == 0) Icons.AutoMirrored.Filled.FormatAlignLeft else Icons.Default.FormatAlignCenter,
+                        imageVector = if (textAlignIndex == 0) SolarIcons.AlignLeft else SolarIcons.AlignCenter,
                         contentDescription = stringResource(R.string.align_lyrics),
                         modifier = Modifier.size(16.dp)
                     )
@@ -419,7 +420,7 @@ fun CoverLyricsView(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.OpenInFull,
+                        imageVector = SolarIcons.OpenInFull,
                         contentDescription = stringResource(R.string.open_full_lyrics),
                         modifier = Modifier.size(16.dp)
                     )

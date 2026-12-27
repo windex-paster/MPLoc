@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.components
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
@@ -298,7 +299,7 @@ private fun PlayingSongDiamondsIndicator(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            imageVector = if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
             contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(24.dp)
@@ -444,7 +445,7 @@ fun SongItem(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                imageVector = if (song.isFavorite) SolarIcons.Heart else SolarIcons.HeartBorder,
                                 contentDescription = stringResource(R.string.option_favorite),
                                 tint = favTint,
                                 modifier = Modifier.size(18.dp)
@@ -463,7 +464,7 @@ fun SongItem(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Outlined.MoreVert,
+                                    imageVector = SolarIcons.MoreVert,
                                     contentDescription = stringResource(R.string.player_options),
                                     tint = optionsTint,
                                     modifier = Modifier.size(18.dp)
@@ -579,7 +580,7 @@ fun SongGridItem(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                imageVector = if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(24.dp)
@@ -649,7 +650,7 @@ fun SongGridItem(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            imageVector = if (song.isFavorite) SolarIcons.Heart else SolarIcons.HeartBorder,
                             contentDescription = stringResource(R.string.option_favorite),
                             tint = if (song.isFavorite) (if (hasBlurBackground) Color.White else activePrimary) else Color.White,
                             modifier = Modifier.size(17.dp)
@@ -688,7 +689,7 @@ fun SongGridItem(
                     modifier = Modifier.size(28.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.MoreVert,
+                        imageVector = SolarIcons.MoreVert,
                         contentDescription = stringResource(R.string.player_options),
                         tint = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
@@ -750,7 +751,7 @@ fun AlbumsListHeader(
     }
 
     val displayTitle = title ?: if (isAlbumView) stringResource(R.string.tab_albums_real) else stringResource(R.string.tab_artists)
-    val displayIcon = icon ?: if (isAlbumView) Icons.Default.Album else Icons.Default.Person
+    val displayIcon = icon ?: if (isAlbumView) SolarIcons.Album else SolarIcons.Person
 
     val activePrimary = com.demonlab.lune.ui.theme.getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
     val iconContainerBg = if (hasBlurBackground) {
@@ -834,7 +835,7 @@ fun AlbumsListHeader(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = if (isSortActive) Icons.Default.Schedule else Icons.Default.SortByAlpha,
+                        imageVector = if (isSortActive) SolarIcons.Clock else SolarIcons.SortAlpha,
                         contentDescription = stringResource(R.string.sort_options_title),
                         tint = if (isSortActive) actionBtnActiveTint else actionBtnTint,
                         modifier = Modifier.size(20.dp)
@@ -852,7 +853,7 @@ fun AlbumsListHeader(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        if (isAlbumView) Icons.Default.Person else Icons.Default.Album,
+                        if (isAlbumView) SolarIcons.Person else SolarIcons.Album,
                         contentDescription = null,
                         tint = if (isAlbumView) actionBtnActiveTint else actionBtnTint,
                         modifier = Modifier.size(20.dp)
@@ -869,7 +870,7 @@ fun AlbumsListHeader(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    if (viewStyle == 0) Icons.Default.ViewCarousel else Icons.Default.GridView,
+                    if (viewStyle == 0) SolarIcons.ViewCarousel else SolarIcons.GridView,
                     contentDescription = "Toggle View Style",
                     tint = actionBtnTint,
                     modifier = Modifier.size(20.dp)
@@ -1015,7 +1016,7 @@ fun SongsListHeader(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (isGridLayout) Icons.AutoMirrored.Filled.List else Icons.Default.GridView,
+                            imageVector = if (isGridLayout) SolarIcons.List else SolarIcons.GridView,
                             contentDescription = "Toggle Layout",
                             tint = if (isGridLayout) actionBtnActiveTint else actionBtnInactiveTint,
                             modifier = Modifier.size(20.dp)
@@ -1050,7 +1051,7 @@ fun SongsListHeader(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (isPillPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                imageVector = if (isPillPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                 contentDescription = if (isPillPlaying) stringResource(R.string.play_state_pause) else stringResource(R.string.play_state_play),
                                 tint = pillContentColor,
                                 modifier = Modifier.size(20.dp)
@@ -1089,7 +1090,7 @@ fun SongsListHeader(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = if (isSortActive) Icons.Default.Schedule else Icons.Default.SortByAlpha,
+                        imageVector = if (isSortActive) SolarIcons.Clock else SolarIcons.SortAlpha,
                         contentDescription = stringResource(R.string.sort_options_title),
                         tint = if (isSortActive) actionBtnActiveTint else actionBtnInactiveTint,
                         modifier = Modifier.size(20.dp)
@@ -1112,7 +1113,7 @@ fun SongsListHeader(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (isGridLayout) Icons.AutoMirrored.Filled.List else Icons.Default.GridView,
+                            imageVector = if (isGridLayout) SolarIcons.List else SolarIcons.GridView,
                             contentDescription = "Toggle Layout",
                             tint = if (isGridLayout) actionBtnActiveTint else actionBtnInactiveTint,
                             modifier = Modifier.size(20.dp)
@@ -1147,7 +1148,7 @@ fun SongsListHeader(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (isPillPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                imageVector = if (isPillPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                 contentDescription = if (isPillPlaying) stringResource(R.string.play_state_pause) else stringResource(R.string.play_state_play),
                                 tint = pillContentColor,
                                 modifier = Modifier.size(20.dp)
@@ -1186,7 +1187,7 @@ fun SongsListHeader(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = if (isSortActive) Icons.Default.Schedule else Icons.Default.SortByAlpha,
+                        imageVector = if (isSortActive) SolarIcons.Clock else SolarIcons.SortAlpha,
                         contentDescription = stringResource(R.string.sort_options_title),
                         tint = if (isSortActive) actionBtnActiveTint else actionBtnInactiveTint,
                         modifier = Modifier.size(20.dp)
@@ -1208,7 +1209,7 @@ fun SongsListHeader(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.Shuffle,
+                        imageVector = SolarIcons.Shuffle,
                         contentDescription = stringResource(R.string.option_shuffle),
                         tint = if (isShuffleActive) actionBtnActiveTint else actionBtnInactiveTint,
                         modifier = Modifier.size(20.dp)
@@ -1279,7 +1280,7 @@ fun FolderFilterContent(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (!isHidden) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (!isHidden) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -1465,7 +1466,7 @@ fun ScrollToCurrentButton(
                 modifier = Modifier.padding(horizontal = if (isExpanded && !label.isNullOrEmpty()) 20.dp else 16.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.MusicNote,
+                    imageVector = SolarIcons.MusicNote,
                     contentDescription = null,
                     modifier = Modifier.size(24.dp)
                 )
@@ -1926,7 +1927,7 @@ fun ScrollToTopPill(
                         .bounceClick()
                 ) {
                     Icon(
-                        imageVector = Icons.Default.KeyboardArrowUp,
+                        imageVector = SolarIcons.ChevronUp,
                         contentDescription = stringResource(R.string.scroll_to_top_button),
                         tint = contentColor,
                         modifier = Modifier.size(26.dp)

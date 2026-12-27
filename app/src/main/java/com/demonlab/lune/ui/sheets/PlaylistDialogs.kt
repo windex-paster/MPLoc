@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.sheets
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -211,7 +212,7 @@ fun AddSongsToPlaylistDialog(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Default.Search,
+                                        SolarIcons.Search,
                                         contentDescription = null,
                                         tint = if (blurColors.hasBlur) blurColors.textColor else blurColors.primaryTint,
                                         modifier = Modifier.size(20.dp)
@@ -223,7 +224,7 @@ fun AddSongsToPlaylistDialog(
                             {
                                 IconButton(onClick = { searchQuery = "" }, modifier = Modifier.bounceClick()) {
                                     Icon(
-                                        Icons.Default.Clear,
+                                        SolarIcons.Close,
                                         contentDescription = null,
                                         tint = if (blurColors.hasBlur) blurColors.textColor else blurColors.textSecondaryColor,
                                         modifier = Modifier.size(20.dp)
@@ -260,7 +261,7 @@ fun AddSongsToPlaylistDialog(
                                     ),
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.Default.Folder,
+                                            imageVector = SolarIcons.Folder,
                                             contentDescription = null,
                                             tint = if (blurColors.hasBlur) blurColors.textColor else Color.Unspecified,
                                             modifier = Modifier.size(16.dp)
@@ -287,7 +288,7 @@ fun AddSongsToPlaylistDialog(
                                     ),
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.Default.Album,
+                                            imageVector = SolarIcons.Album,
                                             contentDescription = null,
                                             tint = if (blurColors.hasBlur) blurColors.textColor else Color.Unspecified,
                                             modifier = Modifier.size(16.dp)
@@ -326,7 +327,7 @@ fun AddSongsToPlaylistDialog(
                                         ),
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Default.LibraryMusic,
+                                                imageVector = SolarIcons.LibraryMusic,
                                                 contentDescription = null,
                                                 tint = if (blurColors.hasBlur) blurColors.textColor else Color.Unspecified,
                                                 modifier = Modifier.size(16.dp)
@@ -354,7 +355,7 @@ fun AddSongsToPlaylistDialog(
                                         ),
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Default.Folder,
+                                                imageVector = SolarIcons.Folder,
                                                 contentDescription = null,
                                                 tint = if (blurColors.hasBlur) blurColors.textColor else Color.Unspecified,
                                                 modifier = Modifier.size(16.dp)
@@ -382,7 +383,7 @@ fun AddSongsToPlaylistDialog(
                                         ),
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Default.LibraryMusic,
+                                                imageVector = SolarIcons.LibraryMusic,
                                                 contentDescription = null,
                                                 tint = if (blurColors.hasBlur) blurColors.textColor else Color.Unspecified,
                                                 modifier = Modifier.size(16.dp)
@@ -412,7 +413,7 @@ fun AddSongsToPlaylistDialog(
                                         ),
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Album,
+                                                imageVector = if (isSelected) SolarIcons.CheckCircle else SolarIcons.Album,
                                                 contentDescription = null,
                                                 tint = if (blurColors.hasBlur) blurColors.textColor else Color.Unspecified,
                                                 modifier = Modifier.size(16.dp)
@@ -455,7 +456,7 @@ fun AddSongsToPlaylistDialog(
                                             if (isSelected) {
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Icon(
-                                                    imageVector = if (isSortAscending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                                                    imageVector = if (isSortAscending) SolarIcons.ArrowUp else SolarIcons.ArrowDown,
                                                     contentDescription = null,
                                                     modifier = Modifier.size(14.dp)
                                                 )
@@ -501,7 +502,7 @@ fun AddSongsToPlaylistDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = if (isAllSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                    imageVector = if (isAllSelected) SolarIcons.CheckCircle else SolarIcons.CircleOutline,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
                                     tint = if (blurColors.hasBlur) blurColors.textColor else (if (isAllSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -702,7 +703,7 @@ fun AddToPlaylistDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                Icons.Default.Add, 
+                                SolarIcons.Add, 
                                 null, 
                                 tint = if (blurColors.hasBlur) blurColors.textColor else MaterialTheme.colorScheme.onPrimaryContainer
                             )
@@ -789,7 +790,7 @@ fun AddToPlaylistDialog(
                                             modifier = Modifier.size(32.dp).bounceClick()
                                         ) {
                                             Icon(
-                                                Icons.Default.Close, 
+                                                SolarIcons.Close, 
                                                 contentDescription = null, 
                                                 tint = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(18.dp)

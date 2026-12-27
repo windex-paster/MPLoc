@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.screens.ai
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -207,7 +208,7 @@ fun AiMixesScreen(
                 AiActionCard(
                     title = stringResource(R.string.ai_discovery_title),
                     subtitle = stringResource(R.string.ai_discovery_desc),
-                    icon = Icons.Default.Explore,
+                    icon = SolarIcons.Explore,
                     gradient = listOf(Color(0xFF0D9488), Color(0xFF10B981)),
                     modifier = Modifier.weight(1f),
                     hasBlur = hasBlurBackground,
@@ -236,7 +237,7 @@ fun AiMixesScreen(
                 AiActionCard(
                     title = stringResource(R.string.ai_smart_radio_title),
                     subtitle = stringResource(R.string.ai_smart_radio_desc),
-                    icon = Icons.Default.AutoAwesome,
+                    icon = SolarIcons.Sparkles,
                     gradient = listOf(Color(0xFFEC4899), Color(0xFFF43F5E)),
                     modifier = Modifier.weight(1f),
                     hasBlur = hasBlurBackground,
@@ -367,7 +368,7 @@ private fun AiExpressiveCollageBanner(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.AutoAwesome,
+                                imageVector = SolarIcons.Sparkles,
                                 contentDescription = null,
                                 tint = if (hasBlur) Color.White else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(14.dp)
@@ -469,7 +470,7 @@ private fun AiExpressiveCollageBanner(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Default.MusicNote,
+                                    imageVector = SolarIcons.MusicNote,
                                     contentDescription = null,
                                     tint = if (hasBlur) Color.White else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(24.dp)
@@ -527,7 +528,7 @@ private fun AiExpressiveCollageBanner(
                     .fillMaxWidth()
                     .bounceClick()
             ) {
-                Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(SolarIcons.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.ai_start_smart_shuffle),
@@ -673,7 +674,7 @@ private fun AiMixCard(
                         .bounceClick()
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PlayArrow,
+                        imageVector = SolarIcons.PlayBold,
                         contentDescription = null,
                         modifier = Modifier.size(28.dp)
                     )
@@ -725,7 +726,7 @@ private fun AiMixCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.MusicNote,
+                            imageVector = SolarIcons.MusicNote,
                             contentDescription = null,
                             tint = if (hasBlur) Color.White.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
                             modifier = Modifier.size(16.dp)

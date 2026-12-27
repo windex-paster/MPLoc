@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.screens
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Vibrator
 import androidx.activity.compose.BackHandler
@@ -410,7 +411,7 @@ fun PlaylistDetailView(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.MoreVert,
+                                        imageVector = SolarIcons.MoreVert,
                                         contentDescription = stringResource(R.string.player_options),
                                         tint = actionBtnInactiveTint,
                                         modifier = Modifier.size(22.dp)
@@ -444,7 +445,7 @@ fun PlaylistDetailView(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = if (isPillPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                imageVector = if (isPillPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                                 contentDescription = if (isPillPlaying) stringResource(R.string.play_state_pause) else stringResource(R.string.play_state_play),
                                                 tint = pillContentColor,
                                                 modifier = Modifier.size(20.dp)
@@ -484,7 +485,7 @@ fun PlaylistDetailView(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = if (isSortActive) Icons.Default.Schedule else Icons.Default.SortByAlpha,
+                                        imageVector = if (isSortActive) SolarIcons.Clock else SolarIcons.SortAlpha,
                                         contentDescription = stringResource(R.string.sort_options_title),
                                         tint = if (isSortActive) actionBtnActiveTint else actionBtnInactiveTint,
                                         modifier = Modifier.size(20.dp)
@@ -589,7 +590,7 @@ fun PlaylistDetailView(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = SolarIcons.ArrowBack,
                             contentDescription = stringResource(R.string.cancel),
                             tint = topBtnTint,
                             modifier = Modifier.size(20.dp)
@@ -609,7 +610,7 @@ fun PlaylistDetailView(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.Edit,
+                            imageVector = SolarIcons.Edit,
                             contentDescription = stringResource(R.string.edit_playlist),
                             tint = topBtnTint,
                             modifier = Modifier.size(20.dp)
@@ -1110,7 +1111,7 @@ fun AlbumDetailView(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = if (isPillPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                imageVector = if (isPillPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                                 contentDescription = if (isPillPlaying) stringResource(R.string.play_state_pause) else stringResource(R.string.play_state_play),
                                                 tint = pillContentColor,
                                                 modifier = Modifier.size(20.dp)
@@ -1150,7 +1151,7 @@ fun AlbumDetailView(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = if (isSortActive) Icons.Default.Schedule else Icons.Default.SortByAlpha,
+                                        imageVector = if (isSortActive) SolarIcons.Clock else SolarIcons.SortAlpha,
                                         contentDescription = stringResource(R.string.sort_options_title),
                                         tint = if (isSortActive) actionBtnActiveTint else actionBtnInactiveTint,
                                         modifier = Modifier.size(20.dp)
@@ -1193,7 +1194,7 @@ fun AlbumDetailView(
                                         label = stringResource(R.string.filter_all_songs),
                                         count = songs.size,
                                         isSelected = isSelected,
-                                        leadingIcon = Icons.Default.MusicNote,
+                                        leadingIcon = SolarIcons.MusicNote,
                                         hasBlurBackground = hasBlurBackground,
                                         isDarkTheme = effectiveDarkTheme,
                                         useCustomControlsColor = useCustomControlsColor,
@@ -1239,7 +1240,7 @@ fun AlbumDetailView(
                                             label = stringResource(R.string.artist_filter_singles),
                                             count = singlesCount,
                                             isSelected = isSelected,
-                                            leadingIcon = Icons.Default.Album,
+                                            leadingIcon = SolarIcons.Album,
                                             hasBlurBackground = hasBlurBackground,
                                             isDarkTheme = effectiveDarkTheme,
                                             useCustomControlsColor = useCustomControlsColor,
@@ -1381,7 +1382,7 @@ fun AlbumDetailView(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = SolarIcons.ArrowBack,
                             contentDescription = stringResource(R.string.cancel),
                             tint = topBtnTint,
                             modifier = Modifier.size(20.dp)
@@ -1401,7 +1402,7 @@ fun AlbumDetailView(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.Edit,
+                            imageVector = SolarIcons.Edit,
                             contentDescription = stringResource(R.string.edit_covers),
                             tint = topBtnTint,
                             modifier = Modifier.size(20.dp)
@@ -1852,7 +1853,7 @@ fun FolderDetailView(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = if (isPillPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                imageVector = if (isPillPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                                 contentDescription = if (isPillPlaying) stringResource(R.string.play_state_pause) else stringResource(R.string.play_state_play),
                                                 tint = pillContentColor,
                                                 modifier = Modifier.size(20.dp)
@@ -1892,7 +1893,7 @@ fun FolderDetailView(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = if (isSortActive) Icons.Default.Schedule else Icons.Default.SortByAlpha,
+                                        imageVector = if (isSortActive) SolarIcons.Clock else SolarIcons.SortAlpha,
                                         contentDescription = stringResource(R.string.sort_options_title),
                                         tint = if (isSortActive) actionBtnActiveTint else actionBtnInactiveTint,
                                         modifier = Modifier.size(20.dp)
@@ -2037,7 +2038,7 @@ fun FolderDetailView(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = SolarIcons.ArrowBack,
                             contentDescription = stringResource(R.string.cancel),
                             tint = topBtnTint,
                             modifier = Modifier.size(20.dp)
@@ -2057,7 +2058,7 @@ fun FolderDetailView(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.Edit,
+                            imageVector = SolarIcons.Edit,
                             contentDescription = stringResource(R.string.edit_covers),
                             tint = topBtnTint,
                             modifier = Modifier.size(20.dp)

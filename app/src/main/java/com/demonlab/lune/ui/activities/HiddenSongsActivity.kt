@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Bundle
 import android.widget.Toast
@@ -126,7 +127,7 @@ fun HiddenSongsScreen(onBack: () -> Unit) {
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = if (hasBlurBackground) blurColors.textColor else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -145,7 +146,7 @@ fun HiddenSongsScreen(onBack: () -> Unit) {
                                 modifier = Modifier.bounceClick()
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Restore,
+                                    imageVector = SolarIcons.Restore,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                     tint = if (hasBlurBackground) blurColors.primaryTint else MaterialTheme.colorScheme.primary
@@ -186,7 +187,7 @@ fun HiddenSongsScreen(onBack: () -> Unit) {
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Default.VisibilityOff,
+                                    imageVector = SolarIcons.VisibilityOff,
                                     contentDescription = null,
                                     modifier = Modifier.size(40.dp),
                                     tint = if (hasBlurBackground) blurColors.textSecondaryColor else MaterialTheme.colorScheme.onSurfaceVariant
@@ -264,7 +265,7 @@ fun HiddenSongsScreen(onBack: () -> Unit) {
                                         modifier = Modifier.bounceClick()
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Restore,
+                                            imageVector = SolarIcons.Restore,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp)
                                         )

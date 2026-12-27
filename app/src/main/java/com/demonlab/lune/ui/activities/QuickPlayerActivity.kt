@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.content.Intent
 import android.net.Uri
@@ -375,7 +376,7 @@ private fun QuickPlayerDialogScreen(
                                         modifier = Modifier.size(36.dp).bounceClick()
                                     ) {
                                         Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                            imageVector = SolarIcons.OpenInNew,
                                             contentDescription = stringResource(R.string.open_in_lune),
                                             tint = blurColors.textSecondaryColor,
                                             modifier = Modifier.size(20.dp)
@@ -388,7 +389,7 @@ private fun QuickPlayerDialogScreen(
                                         modifier = Modifier.size(36.dp).bounceClick()
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Close,
+                                            imageVector = SolarIcons.Close,
                                             contentDescription = stringResource(R.string.close),
                                             tint = blurColors.textSecondaryColor,
                                             modifier = Modifier.size(20.dp)
@@ -624,8 +625,8 @@ private fun QuickPlayerDialogScreen(
                                     modifier = Modifier.size(42.dp).bounceClick()
                                 ) {
                                     val repeatIcon = when (playbackManager.repeatMode) {
-                                        1 -> Icons.Default.RepeatOne
-                                        else -> Icons.Default.Repeat
+                                        1 -> SolarIcons.RepeatOne
+                                        else -> SolarIcons.Repeat
                                     }
                                     val repeatTint = if (playbackManager.repeatMode != 0) activePrimary else blurColors.textSecondaryColor
                                     Icon(
@@ -661,7 +662,7 @@ private fun QuickPlayerDialogScreen(
                                             )
                                         } else {
                                             Icon(
-                                                imageVector = Icons.Default.Replay10,
+                                                imageVector = SolarIcons.Replay10,
                                                 contentDescription = null,
                                                 tint = controlIconTint,
                                                 modifier = Modifier.size(24.dp)
@@ -719,7 +720,7 @@ private fun QuickPlayerDialogScreen(
                                             )
                                         } else {
                                             Icon(
-                                                imageVector = Icons.Default.Forward10,
+                                                imageVector = SolarIcons.Forward10,
                                                 contentDescription = null,
                                                 tint = controlIconTint,
                                                 modifier = Modifier.size(24.dp)
@@ -737,7 +738,7 @@ private fun QuickPlayerDialogScreen(
                                 ) {
                                     val isFav = song?.isFavorite ?: false
                                     Icon(
-                                        imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        imageVector = if (isFav) SolarIcons.Heart else SolarIcons.HeartBorder,
                                         contentDescription = null,
                                         tint = if (isFav) Color.Red else blurColors.textSecondaryColor,
                                         modifier = Modifier.size(24.dp)

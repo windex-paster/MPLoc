@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -230,7 +231,7 @@ fun AboutScreen() {
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -256,7 +257,7 @@ fun AboutScreen() {
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Default.Info,
+                                        SolarIcons.Info,
                                         contentDescription = "System Settings",
                                         tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(22.dp)
@@ -343,7 +344,7 @@ fun AboutScreen() {
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Info,
+                                        imageVector = SolarIcons.Info,
                                         contentDescription = null,
                                         modifier = Modifier.size(14.dp),
                                         tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
@@ -368,7 +369,7 @@ fun AboutScreen() {
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Code,
+                                        imageVector = SolarIcons.Code,
                                         contentDescription = null,
                                         modifier = Modifier.size(14.dp),
                                         tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSecondaryContainer
@@ -406,7 +407,7 @@ fun AboutScreen() {
                                 )
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Send,
+                                    imageVector = SolarIcons.Send,
                                     contentDescription = stringResource(R.string.about_telegram),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -484,7 +485,7 @@ fun AboutScreen() {
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.Person,
+                                        imageVector = SolarIcons.Person,
                                         contentDescription = null,
                                         tint = iconTint,
                                         modifier = Modifier.size(24.dp)
@@ -507,7 +508,7 @@ fun AboutScreen() {
                                 )
                             }
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                imageVector = SolarIcons.OpenInNew,
                                 contentDescription = null,
                                 tint = supportingColor,
                                 modifier = Modifier.size(20.dp)
@@ -542,7 +543,7 @@ fun AboutScreen() {
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
+                                        imageVector = SolarIcons.Sparkles,
                                         contentDescription = null,
                                         tint = iconTint,
                                         modifier = Modifier.size(24.dp)
@@ -565,7 +566,7 @@ fun AboutScreen() {
                                 )
                             }
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                imageVector = SolarIcons.OpenInNew,
                                 contentDescription = null,
                                 tint = supportingColor,
                                 modifier = Modifier.size(20.dp)
@@ -583,49 +584,49 @@ fun AboutScreen() {
                             name = "Coil",
                             description = stringResource(R.string.coil_desc).substringBefore("\n"),
                             license = "Apache 2.0",
-                            icon = Icons.Default.Image,
+                            icon = SolarIcons.Image,
                             url = "https://github.com/coil-kt/coil"
                         ),
                         OpenSourceLibrary(
                             name = "Gson",
                             description = stringResource(R.string.gson_desc).substringBefore("\n"),
                             license = "Apache 2.0",
-                            icon = Icons.Default.DataObject,
+                            icon = SolarIcons.DataObject,
                             url = "https://github.com/google/gson"
                         ),
                         OpenSourceLibrary(
                             name = "Room",
                             description = stringResource(R.string.room_desc).substringBefore("\n"),
                             license = "Apache 2.0",
-                            icon = Icons.Default.Storage,
+                            icon = SolarIcons.Storage,
                             url = "https://developer.android.com/training/data-storage/room"
                         ),
                         OpenSourceLibrary(
                             name = "Jaudiotagger",
                             description = stringResource(R.string.jaudiotagger_desc).substringBefore("\n"),
                             license = "LGPL 2.1",
-                            icon = Icons.Default.Audiotrack,
+                            icon = SolarIcons.MusicNotes,
                             url = "https://www.jthink.net/jaudiotagger/"
                         ),
                         OpenSourceLibrary(
                             name = "Jetpack Compose",
                             description = stringResource(R.string.compose_desc).substringBefore("\n"),
                             license = "Apache 2.0",
-                            icon = Icons.Default.Widgets,
+                            icon = SolarIcons.Widgets,
                             url = "https://developer.android.com/jetpack/compose"
                         ),
                         OpenSourceLibrary(
                             name = "Quicksand Font",
                             description = stringResource(R.string.quicksand_desc).substringBefore("\n"),
                             license = "OFL 1.1",
-                            icon = Icons.Default.FontDownload,
+                            icon = SolarIcons.TextFormat,
                             url = "https://fonts.google.com/specimen/Quicksand"
                         ),
                         OpenSourceLibrary(
                             name = "WavPack",
                             description = stringResource(R.string.wavpack_desc).substringBefore("\n"),
                             license = "BSD 3-Clause",
-                            icon = Icons.Default.Audiotrack,
+                            icon = SolarIcons.MusicNotes,
                             url = "https://github.com/dbry/WavPack",
                             onClick = { showWavPackLicense = true }
                         )
@@ -762,7 +763,7 @@ fun DonateDialog(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.Favorite,
+                                imageVector = SolarIcons.Heart,
                                 contentDescription = null,
                                 tint = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(28.dp)
@@ -823,7 +824,7 @@ fun DonateDialog(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Filled.LocalCafe,
+                                        imageVector = SolarIcons.LocalCafe,
                                         contentDescription = null,
                                         tint = blurColors.primaryTint,
                                         modifier = Modifier.size(22.dp)
@@ -848,7 +849,7 @@ fun DonateDialog(
                             }
 
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                imageVector = SolarIcons.OpenInNew,
                                 contentDescription = null,
                                 tint = blurColors.textSecondaryColor,
                                 modifier = Modifier.size(20.dp)
@@ -892,7 +893,7 @@ fun DonateDialog(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Filled.MonetizationOn,
+                                            imageVector = SolarIcons.Monetization,
                                             contentDescription = null,
                                             tint = blurColors.primaryTint,
                                             modifier = Modifier.size(22.dp)
@@ -917,7 +918,7 @@ fun DonateDialog(
                                 }
 
                                 Icon(
-                                    imageVector = if (showMonero) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                    imageVector = if (showMonero) SolarIcons.ChevronUp else SolarIcons.ChevronDown,
                                     contentDescription = null,
                                     tint = blurColors.textSecondaryColor,
                                     modifier = Modifier.size(24.dp)
@@ -969,7 +970,7 @@ fun DonateDialog(
                                                 modifier = Modifier.bounceClick()
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Filled.ContentCopy,
+                                                    imageVector = SolarIcons.Copy,
                                                     contentDescription = stringResource(R.string.copied),
                                                     tint = blurColors.primaryTint
                                                 )

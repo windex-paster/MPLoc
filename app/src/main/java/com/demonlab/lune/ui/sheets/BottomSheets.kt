@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.sheets
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -223,7 +224,7 @@ fun SongOptionsBottomSheet(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            Icons.AutoMirrored.Filled.QueueMusic,
+                                            SolarIcons.QueueMusic,
                                             contentDescription = null,
                                             tint = iconTint,
                                             modifier = Modifier.size(20.dp)
@@ -261,7 +262,7 @@ fun SongOptionsBottomSheet(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.PlaylistAdd,
+                                        SolarIcons.PlaylistAdd,
                                         contentDescription = null,
                                         tint = iconTint,
                                         modifier = Modifier.size(20.dp)
@@ -296,7 +297,7 @@ fun SongOptionsBottomSheet(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Default.Edit,
+                                        SolarIcons.Edit,
                                         contentDescription = null,
                                         tint = iconTint,
                                         modifier = Modifier.size(20.dp)
@@ -331,7 +332,7 @@ fun SongOptionsBottomSheet(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Default.VisibilityOff,
+                                        SolarIcons.VisibilityOff,
                                         contentDescription = null,
                                         tint = iconTint,
                                         modifier = Modifier.size(20.dp)
@@ -376,7 +377,7 @@ fun SongOptionsBottomSheet(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Default.Delete,
+                                        SolarIcons.Delete,
                                         contentDescription = null,
                                         tint = deleteIconTint,
                                         modifier = Modifier.size(20.dp)
@@ -492,7 +493,7 @@ fun SortBottomSheet(
                         .background(blurColors.itemContainerColor, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
+                        imageVector = SolarIcons.Refresh,
                         contentDescription = stringResource(R.string.restore_defaults),
                         tint = blurColors.primaryTint,
                         modifier = Modifier.size(24.dp)
@@ -528,7 +529,7 @@ fun SortBottomSheet(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isSortAscending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                                    imageVector = if (isSortAscending) SolarIcons.ArrowUp else SolarIcons.ArrowDown,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -567,7 +568,7 @@ fun SortBottomSheet(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isCaseSensitive) Icons.Default.TextFields else Icons.Default.TextFormat,
+                                    imageVector = if (isCaseSensitive) SolarIcons.TextFields else SolarIcons.TextFormat,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -608,7 +609,7 @@ fun SortBottomSheet(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (isSelected) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         tint = if (isSelected) (if (blurColors.hasBlur) (if (blurColors.isDark) Color.Black else Color.White) else MaterialTheme.colorScheme.onPrimary) else Color.Transparent,
                                         modifier = Modifier.size(16.dp)
@@ -691,7 +692,7 @@ fun EqBottomSheet(
                         modifier = Modifier.bounceClick()
                     ) {
                         Icon(
-                            Icons.Default.PowerSettingsNew,
+                            SolarIcons.Power,
                             contentDescription = stringResource(R.string.cd_activate_eq),
                             tint = if (playbackManager.isEqEnabled) blurColors.primaryTint else blurColors.textSecondaryColor
                         )
@@ -812,7 +813,7 @@ fun EqBottomSheet(
                         onCheckedChange = { playbackManager.toggleBassBoost() },
                         thumbContent = {
                             Icon(
-                                imageVector = if (playbackManager.isBassBoostEnabled) Icons.Default.Check else Icons.Default.Close,
+                                imageVector = if (playbackManager.isBassBoostEnabled) SolarIcons.Check else SolarIcons.Close,
                                 contentDescription = null,
                                 modifier = Modifier.size(SwitchDefaults.IconSize)
                             )
@@ -837,7 +838,7 @@ fun EqBottomSheet(
                         onCheckedChange = { playbackManager.toggleSpatialAudio() },
                         thumbContent = {
                             Icon(
-                                imageVector = if (playbackManager.isSpatialAudioEnabled) Icons.Default.Check else Icons.Default.Close,
+                                imageVector = if (playbackManager.isSpatialAudioEnabled) SolarIcons.Check else SolarIcons.Close,
                                 contentDescription = null,
                                 modifier = Modifier.size(SwitchDefaults.IconSize)
                             )
@@ -856,7 +857,7 @@ fun EqBottomSheet(
                         contentColor = blurColors.textColor
                     )
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, tint = blurColors.primaryTint)
+                    Icon(SolarIcons.Refresh, contentDescription = null, tint = blurColors.primaryTint)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.restore_defaults), color = blurColors.textColor)
                 }
@@ -1074,7 +1075,7 @@ fun QueueBottomSheet(
                                     modifier = Modifier.size(32.dp).bounceClick()
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        imageVector = SolarIcons.ChevronDown,
                                         contentDescription = null,
                                         tint = blurColors.textSecondaryColor,
                                         modifier = Modifier
@@ -1191,7 +1192,7 @@ fun QueueBottomSheet(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        Icons.Default.Delete,
+                                        SolarIcons.Delete,
                                         contentDescription = null,
                                         tint = if (blurColors.hasBlur) Color.White else MaterialTheme.colorScheme.onErrorContainer,
                                         modifier = Modifier.size(20.dp)
@@ -1214,7 +1215,7 @@ fun QueueBottomSheet(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        Icons.Default.SkipNext,
+                                        SolarIcons.SkipNextBold,
                                         contentDescription = null,
                                         tint = if (blurColors.hasBlur) (if (blurColors.isDark) Color.Black else Color.White) else MaterialTheme.colorScheme.onTertiaryContainer,
                                         modifier = Modifier.size(20.dp)
@@ -1363,10 +1364,10 @@ fun PlayerOptionsBottomSheet(
             }
 
             val volumeIcon = when {
-                sliderValue == 0f -> Icons.AutoMirrored.Filled.VolumeOff
-                playbackManager.currentOutputIcon == Icons.Default.Headphones -> Icons.Default.Headphones
-                sliderValue < 0.5f -> Icons.AutoMirrored.Filled.VolumeDown
-                else -> Icons.AutoMirrored.Filled.VolumeUp
+                sliderValue == 0f -> SolarIcons.VolumeOff
+                playbackManager.currentOutputIcon == SolarIcons.Headphones -> SolarIcons.Headphones
+                sliderValue < 0.5f -> SolarIcons.VolumeDown
+                else -> SolarIcons.VolumeUp
             }
 
             Column(
@@ -1514,7 +1515,7 @@ fun PlayerOptionsBottomSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (isTimerActive) Icons.Default.Bedtime else Icons.Default.BedtimeOff,
+                            imageVector = if (isTimerActive) SolarIcons.Bedtime else SolarIcons.BedtimeOff,
                             contentDescription = stringResource(R.string.option_timer),
                             tint = if (isTimerActive) {
                                 if (blurColors.hasBlur) (if (blurColors.isDark) Color.White else blurColors.primaryTint) else MaterialTheme.colorScheme.primary
@@ -1642,7 +1643,7 @@ fun PlayerOptionsBottomSheet(
                     // 1. Filter Short Audios (Excluir audios cortos)
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         OptionButton(
-                            icon = Icons.Default.FilterAlt,
+                            icon = SolarIcons.Filter,
                             label = if (settingsManager.isFilterDurationEnabled && settingsManager.filterMinDurationSeconds > 0) {
                                 "${settingsManager.filterMinDurationSeconds}s"
                             } else {
@@ -1658,7 +1659,7 @@ fun PlayerOptionsBottomSheet(
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         val secShort = stringResource(R.string.sleep_timer_sec_short)
                         OptionButton(
-                            icon = Icons.Default.Tune,
+                            icon = SolarIcons.Tune,
                             label = if (playbackManager.isCrossfade && playbackManager.crossfadeDurationSeconds > 0) {
                                 "${playbackManager.crossfadeDurationSeconds} $secShort"
                             } else {
@@ -1673,7 +1674,7 @@ fun PlayerOptionsBottomSheet(
                     // 3. Automix
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         OptionButton(
-                            icon = Icons.Default.AutoAwesome,
+                            icon = SolarIcons.Sparkles,
                             label = stringResource(R.string.option_automix),
                             active = playbackManager.isAutomix,
                             onClick = { playbackManager.toggleAutomix() }
@@ -1683,7 +1684,7 @@ fun PlayerOptionsBottomSheet(
                     // 4. Waveform Visualizer
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         OptionButton(
-                            icon = Icons.Default.Audiotrack,
+                            icon = SolarIcons.MusicNotes,
                             label = stringResource(R.string.option_visualizer),
                             active = playbackManager.isFullPlayerVisualizerEnabled || playbackManager.isMiniPlayerVisualizerEnabled,
                             onClick = onShowVisualizerSettings
@@ -1693,7 +1694,7 @@ fun PlayerOptionsBottomSheet(
                     // 5. Share
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         OptionButton(
-                            icon = Icons.Default.Share,
+                            icon = SolarIcons.Share,
                             label = stringResource(R.string.option_share),
                             active = false,
                             onClick = {
@@ -1790,7 +1791,7 @@ fun VisualizerSettingsBottomSheet(
                             onCheckedChange = { toggleVisualizer(true) },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (playbackManager.isFullPlayerVisualizerEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (playbackManager.isFullPlayerVisualizerEnabled) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -1810,7 +1811,7 @@ fun VisualizerSettingsBottomSheet(
                             onCheckedChange = { toggleVisualizer(false) },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (playbackManager.isMiniPlayerVisualizerEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (playbackManager.isMiniPlayerVisualizerEnabled) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -1919,7 +1920,7 @@ fun EditSongBottomSheet(
                         modifier = Modifier.bounceClick()
                     ) {
                         Icon(
-                            Icons.Default.Refresh, 
+                            SolarIcons.Refresh, 
                             contentDescription = stringResource(R.string.cd_restore),
                             tint = blurColors.primaryTint
                         )
@@ -1957,7 +1958,7 @@ fun EditSongBottomSheet(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Default.Edit,
+                                SolarIcons.Edit,
                                 contentDescription = stringResource(R.string.cd_change_cover),
                                 tint = if (blurColors.hasBlur && blurColors.isDark) Color.Black else MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(24.dp)
@@ -2040,7 +2041,7 @@ fun EditSongBottomSheet(
                     )
                 ) {
                     Icon(
-                        Icons.Default.Save,
+                        SolarIcons.Save,
                         contentDescription = null,
                         tint = saveButtonText
                     )
@@ -2102,7 +2103,7 @@ fun CustomSleepTimerDialog(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Bedtime,
+                                imageVector = SolarIcons.Bedtime,
                                 contentDescription = null,
                                 tint = blurColors.primaryTint,
                                 modifier = Modifier.size(26.dp)
@@ -2195,7 +2196,7 @@ fun CustomSleepTimerDialog(
                             modifier = Modifier.size(44.dp).bounceClick(),
                             shape = CircleShape
                         ) {
-                            Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.cd_timer_decrease))
+                            Icon(SolarIcons.Remove, contentDescription = stringResource(R.string.cd_timer_decrease))
                         }
 
                         Slider(
@@ -2219,7 +2220,7 @@ fun CustomSleepTimerDialog(
                             modifier = Modifier.size(44.dp).bounceClick(),
                             shape = CircleShape
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.cd_timer_increase))
+                            Icon(SolarIcons.Add, contentDescription = stringResource(R.string.cd_timer_increase))
                         }
                     }
 
@@ -2323,7 +2324,7 @@ fun FilterDurationDialog(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.FilterAlt,
+                                imageVector = SolarIcons.Filter,
                                 contentDescription = null,
                                 tint = blurColors.primaryTint,
                                 modifier = Modifier.size(26.dp)
@@ -2438,7 +2439,7 @@ fun FilterDurationDialog(
                             shape = CircleShape,
                             colors = tonalBtnColors
                         ) {
-                            Icon(Icons.Default.Remove, contentDescription = null)
+                            Icon(SolarIcons.Remove, contentDescription = null)
                         }
 
                         Slider(
@@ -2469,7 +2470,7 @@ fun FilterDurationDialog(
                             shape = CircleShape,
                             colors = tonalBtnColors
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
+                            Icon(SolarIcons.Add, contentDescription = null)
                         }
                     }
 
@@ -2573,8 +2574,8 @@ fun CustomRepeatDialog(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = when (selectedMode) {
-                                    1 -> Icons.Default.RepeatOne
-                                    else -> Icons.Default.Repeat
+                                    1 -> SolarIcons.RepeatOne
+                                    else -> SolarIcons.Repeat
                                 },
                                 contentDescription = null,
                                 tint = blurColors.primaryTint,
@@ -2596,9 +2597,9 @@ fun CustomRepeatDialog(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     val options = listOf(
-                        Triple(0, stringResource(R.string.option_repeat_off), Icons.Default.Repeat),
-                        Triple(1, stringResource(R.string.option_repeat_one), Icons.Default.RepeatOne),
-                        Triple(2, stringResource(R.string.option_repeat_all), Icons.Default.Repeat)
+                        Triple(0, stringResource(R.string.option_repeat_off), SolarIcons.Repeat),
+                        Triple(1, stringResource(R.string.option_repeat_one), SolarIcons.RepeatOne),
+                        Triple(2, stringResource(R.string.option_repeat_all), SolarIcons.Repeat)
                     )
 
                     Column(
@@ -2795,7 +2796,7 @@ fun AudioDetailsBottomSheet(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (isHiRes || isHiFi) Icons.Default.GraphicEq else Icons.Default.MusicNote,
+                                imageVector = if (isHiRes || isHiFi) SolarIcons.EqualizerSquare else SolarIcons.MusicNote,
                                 contentDescription = null,
                                 tint = qualityColor,
                                 modifier = Modifier.size(28.dp)
@@ -2921,7 +2922,7 @@ private fun AudioDetailItem(
             if (isCopyable) {
                 Spacer(modifier = Modifier.width(6.dp))
                 Icon(
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = SolarIcons.Copy,
                     contentDescription = null,
                     tint = blurColors.textSecondaryColor,
                     modifier = Modifier.size(16.dp)
@@ -3055,7 +3056,7 @@ fun GoToArtistOrAlbumBottomSheet(
                             } else {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.Person,
+                                        imageVector = SolarIcons.Person,
                                         contentDescription = null,
                                         tint = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(22.dp)
@@ -3084,7 +3085,7 @@ fun GoToArtistOrAlbumBottomSheet(
                         }
 
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                            imageVector = SolarIcons.ChevronRight,
                             contentDescription = null,
                             tint = blurColors.textSecondaryColor,
                             modifier = Modifier.size(16.dp)
@@ -3127,7 +3128,7 @@ fun GoToArtistOrAlbumBottomSheet(
                             } else {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.Album,
+                                        imageVector = SolarIcons.Album,
                                         contentDescription = null,
                                         tint = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(22.dp)
@@ -3156,7 +3157,7 @@ fun GoToArtistOrAlbumBottomSheet(
                         }
 
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                            imageVector = SolarIcons.ChevronRight,
                             contentDescription = null,
                             tint = blurColors.textSecondaryColor,
                             modifier = Modifier.size(16.dp)

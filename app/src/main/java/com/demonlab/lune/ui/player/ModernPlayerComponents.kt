@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.player
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.app.Activity
 import android.content.Intent
@@ -327,7 +328,7 @@ fun ModernFullPlayer(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        imageVector = SolarIcons.ChevronDown,
                         contentDescription = stringResource(R.string.cd_back),
                         tint = textPrimary,
                         modifier = Modifier.size(28.dp)
@@ -415,7 +416,7 @@ fun ModernFullPlayer(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.FilterAlt,
+                        imageVector = SolarIcons.Filter,
                         contentDescription = stringResource(R.string.option_filter_short_audios),
                         tint = if (settingsManager.isFilterDurationEnabled) textPrimary else mutedIconTint,
                         modifier = Modifier.size(22.dp)
@@ -464,6 +465,7 @@ fun ModernFullPlayer(
                             previousSong = prevSwipeSong,
                             nextSong = nextSwipeSong,
                             enabled = settingsManager.isGesturesEnabled,
+                            coverScale = coverScale.coerceIn(0.75f, 1.0f),
                             onSwipeNext = onNext,
                             onSwipePrevious = handleCoverSwipePrevious,
                             modifier = Modifier
@@ -473,7 +475,6 @@ fun ModernFullPlayer(
                         ) { targetSong, isCurrent, itemMod ->
                             Box(
                                 modifier = itemMod
-                                    .scale(coverScale.coerceIn(0.75f, 1.0f))
                                     .then(
                                         if (isCurrent && onCoverPositioned != null) {
                                             Modifier.onGloballyPositioned { coords ->
@@ -572,7 +573,7 @@ fun ModernFullPlayer(
                                         .bounceClick()
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.BookmarkBorder,
+                                        imageVector = SolarIcons.BookmarkBorder,
                                         contentDescription = stringResource(R.string.add_to_playlist),
                                         tint = mutedIconTint,
                                         modifier = Modifier.size(23.dp)
@@ -603,12 +604,10 @@ fun ModernFullPlayer(
                                         .bounceClick()
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.Reply,
+                                        imageVector = SolarIcons.Reply,
                                         contentDescription = stringResource(R.string.option_share),
                                         tint = mutedIconTint,
-                                        modifier = Modifier
-                                            .size(23.dp)
-                                            .scale(scaleX = -1f, scaleY = 1f)
+                                        modifier = Modifier.size(23.dp)
                                     )
                                 }
 
@@ -627,7 +626,7 @@ fun ModernFullPlayer(
                                         .bounceClick()
                                 ) {
                                     Icon(
-                                        imageVector = if (song.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                        imageVector = if (song.isFavorite) SolarIcons.Heart else SolarIcons.HeartBorder,
                                         contentDescription = stringResource(R.string.option_favorite),
                                         tint = if (song.isFavorite) activeAccent else mutedIconTint,
                                         modifier = Modifier.size(23.dp)
@@ -647,7 +646,7 @@ fun ModernFullPlayer(
                                         .bounceClick()
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.CompareArrows,
+                                        imageVector = SolarIcons.Crossfade,
                                         contentDescription = stringResource(R.string.option_crossfade),
                                         tint = if (playbackManager.isCrossfade && playbackManager.crossfadeDurationSeconds > 0) activeAccent else mutedIconTint,
                                         modifier = Modifier.size(23.dp)
@@ -737,7 +736,7 @@ fun ModernFullPlayer(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = Icons.Rounded.Shuffle,
+                                                imageVector = SolarIcons.Shuffle,
                                                 contentDescription = stringResource(R.string.option_shuffle),
                                                 tint = Color(0xFF141416),
                                                 modifier = Modifier.size(19.dp)
@@ -746,7 +745,7 @@ fun ModernFullPlayer(
                                     }
                                 } else {
                                     Icon(
-                                        imageVector = Icons.Rounded.Shuffle,
+                                        imageVector = SolarIcons.Shuffle,
                                         contentDescription = stringResource(R.string.option_shuffle),
                                         tint = mutedIconTint,
                                         modifier = Modifier.size(23.dp)
@@ -763,7 +762,7 @@ fun ModernFullPlayer(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.SkipPrevious,
+                                    imageVector = SolarIcons.SkipPreviousBold,
                                     contentDescription = "Previous",
                                     tint = skipIconTint,
                                     modifier = Modifier.size(38.dp)
@@ -780,7 +779,7 @@ fun ModernFullPlayer(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        imageVector = if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                         contentDescription = stringResource(R.string.cd_play_pause),
                                         tint = playIconTint,
                                         modifier = Modifier.size(38.dp)
@@ -797,7 +796,7 @@ fun ModernFullPlayer(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.SkipNext,
+                                    imageVector = SolarIcons.SkipNextBold,
                                     contentDescription = "Next",
                                     tint = skipIconTint,
                                     modifier = Modifier.size(38.dp)
@@ -823,7 +822,7 @@ fun ModernFullPlayer(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = if (playbackManager.repeatMode == 1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                                                imageVector = if (playbackManager.repeatMode == 1) SolarIcons.RepeatOne else SolarIcons.Repeat,
                                                 contentDescription = stringResource(R.string.option_repeat),
                                                 tint = Color(0xFF141416),
                                                 modifier = Modifier.size(19.dp)
@@ -832,7 +831,7 @@ fun ModernFullPlayer(
                                     }
                                 } else {
                                     Icon(
-                                        imageVector = Icons.Rounded.Repeat,
+                                        imageVector = SolarIcons.Repeat,
                                         contentDescription = stringResource(R.string.option_repeat),
                                         tint = mutedIconTint,
                                         modifier = Modifier.size(23.dp)
@@ -880,7 +879,7 @@ fun ModernFullPlayer(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             ModernQuickCard(
-                                icon = Icons.Rounded.Speed,
+                                icon = SolarIcons.Stopwatch,
                                 value = speedCardValue,
                                 label = stringResource(R.string.player_speed),
                                 isActive = isSpeedActive,
@@ -892,7 +891,7 @@ fun ModernFullPlayer(
                                 modifier = Modifier.weight(1f)
                             )
                             ModernQuickCard(
-                                icon = Icons.Rounded.GraphicEq,
+                                icon = SolarIcons.EqualizerSquare,
                                 value = eqCardValue,
                                 label = stringResource(R.string.player_equalizer),
                                 isActive = playbackManager.isEqEnabled,
@@ -906,7 +905,7 @@ fun ModernFullPlayer(
                                 modifier = Modifier.weight(1f)
                             )
                             ModernQuickCard(
-                                icon = Icons.Rounded.HourglassEmpty,
+                                icon = SolarIcons.Hourglass,
                                 value = timerCardValue,
                                 label = stringResource(R.string.player_sleep_timer),
                                 isActive = isTimerActive,
@@ -967,7 +966,7 @@ fun ModernFullPlayer(
                                     fontWeight = FontWeight.Medium
                                 )
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    imageVector = SolarIcons.ChevronRight,
                                     contentDescription = null,
                                     tint = textSecondary,
                                     modifier = Modifier.size(18.dp)
@@ -1260,7 +1259,7 @@ private fun ModernQueueTab(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    imageVector = if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                     contentDescription = stringResource(R.string.cd_play_pause),
                                     tint = playBtnIcon,
                                     modifier = Modifier.size(28.dp)
@@ -1382,7 +1381,7 @@ private fun ModernQueueTab(
                         Spacer(modifier = Modifier.height(2.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Rounded.MusicNote,
+                                imageVector = SolarIcons.MusicNote,
                                 contentDescription = null,
                                 tint = textSecondary,
                                 modifier = Modifier.size(12.dp)
@@ -1399,7 +1398,7 @@ private fun ModernQueueTab(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
-                        imageVector = Icons.Rounded.DragHandle,
+                        imageVector = SolarIcons.DragHandle,
                         contentDescription = null,
                         tint = mutedIconTint,
                         modifier = Modifier
@@ -1494,7 +1493,7 @@ fun AudioOutputBottomSheet(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = if (device.isSpeaker) Icons.Rounded.Smartphone else Icons.Rounded.Headphones,
+                                    imageVector = if (device.isSpeaker) SolarIcons.Smartphone else SolarIcons.Headphones,
                                     contentDescription = null,
                                     tint = textPrimary,
                                     modifier = Modifier.size(22.dp)
@@ -1527,7 +1526,7 @@ fun AudioOutputBottomSheet(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Check,
+                                        imageVector = SolarIcons.Check,
                                         contentDescription = null,
                                         tint = Color(0xFF141416),
                                         modifier = Modifier.size(16.dp)
@@ -1586,7 +1585,7 @@ fun SleepTimerBottomSheet(
             ) {
                 IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = SolarIcons.ArrowBack,
                         contentDescription = stringResource(R.string.cd_back),
                         tint = textPrimary
                     )
@@ -1726,7 +1725,7 @@ fun SleepTimerBottomSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.MusicNote,
+                            imageVector = SolarIcons.MusicNote,
                             contentDescription = null,
                             tint = textPrimary,
                             modifier = Modifier.size(20.dp)
@@ -1741,7 +1740,7 @@ fun SleepTimerBottomSheet(
                         )
                         if (playbackManager.sleepTimerEndOfTrack) {
                             Icon(
-                                imageVector = Icons.Rounded.Check,
+                                imageVector = SolarIcons.Check,
                                 contentDescription = null,
                                 tint = textPrimary,
                                 modifier = Modifier.size(20.dp)
@@ -1763,7 +1762,7 @@ fun SleepTimerBottomSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Edit,
+                            imageVector = SolarIcons.Edit,
                             contentDescription = null,
                             tint = textPrimary,
                             modifier = Modifier.size(20.dp)
@@ -1777,7 +1776,7 @@ fun SleepTimerBottomSheet(
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
-                            imageVector = if (showCustomPicker) Icons.Rounded.ExpandMore else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            imageVector = if (showCustomPicker) SolarIcons.ChevronDown else SolarIcons.ChevronRight,
                             contentDescription = null,
                             tint = textSecondary,
                             modifier = Modifier.size(20.dp)
@@ -2027,7 +2026,7 @@ fun SpeedAndEffectsBottomSheet(
             ) {
                 IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = SolarIcons.ArrowBack,
                         contentDescription = stringResource(R.string.cd_back),
                         tint = textPrimary
                     )
@@ -2524,6 +2523,7 @@ fun SwipeableAlbumCoverCarousel(
     previousSong: Song?,
     nextSong: Song?,
     enabled: Boolean,
+    coverScale: Float = 1f,
     onSwipeNext: () -> Unit,
     onSwipePrevious: () -> Unit,
     modifier: Modifier = Modifier,
@@ -2531,9 +2531,12 @@ fun SwipeableAlbumCoverCarousel(
 ) {
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
-    val animOffsetX = remember { Animatable(0f) }
+    // Signed progress: 0f = centered current track, -1f = fully transitioned to next, +1f = fully transitioned to previous
+    val animProgress = remember { Animatable(0f) }
+    val rubberBandX = remember { Animatable(0f) }
     var isDragging by remember { mutableStateOf(false) }
-    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var dragProgress by remember { mutableFloatStateOf(0f) }
+    var dragRubberX by remember { mutableFloatStateOf(0f) }
     var isCommitting by remember { mutableStateOf(false) }
 
     val currentPrevSong by rememberUpdatedState(previousSong)
@@ -2544,29 +2547,30 @@ fun SwipeableAlbumCoverCarousel(
 
     LaunchedEffect(currentSong.id) {
         if (!isDragging && !isCommitting) {
-            animOffsetX.snapTo(0f)
-            dragOffsetX = 0f
+            animProgress.snapTo(0f)
+            dragProgress = 0f
+            rubberBandX.snapTo(0f)
+            dragRubberX = 0f
         }
     }
 
     BoxWithConstraints(
         modifier = modifier
-            .fillMaxWidth()
-            .clipToBounds(),
+            .fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
-        val coverGapPx = with(density) { 18.dp.toPx() }
         val maxW = with(density) { maxWidth.toPx() }
         val maxH = with(density) { maxHeight.toPx() }
         val maxCoverCapPx = with(density) { 360.dp.toPx() }
-        val coverDimPx = minOf(maxW, maxH, maxCoverCapPx).coerceAtLeast(1f)
+        val coverDimPx = (minOf(maxW, maxH, maxCoverCapPx) * coverScale.coerceIn(0.65f, 1.0f)).coerceAtLeast(1f)
         val coverDimDp = with(density) { coverDimPx.toDp() }
-        val slotSpacingPx = coverDimPx + coverGapPx
+        val maxGapDp = 12.dp
+        val maxRubberPx = with(density) { 22.dp.toPx() }
         val flingVelocityPx = with(density) { 420.dp.toPx() }
-        val currentSlotSpacingPx by rememberUpdatedState(slotSpacingPx)
+        val currentCoverDimPx by rememberUpdatedState(coverDimPx)
 
-        val liveOffsetX = if (isDragging) dragOffsetX else animOffsetX.value
-        val progressFraction = (abs(liveOffsetX) / slotSpacingPx).coerceIn(0f, 1f)
+        val liveProgress = (if (isDragging) dragProgress else animProgress.value).coerceIn(-1f, 1f)
+        val liveRubberX = if (isDragging) dragRubberX else rubberBandX.value
 
         val dragModifier = Modifier.pointerInput(Unit) {
             val velocityTracker = VelocityTracker()
@@ -2576,42 +2580,66 @@ fun SwipeableAlbumCoverCarousel(
             detectHorizontalDragGestures(
                 onDragStart = {
                     if (!currentEnabled || isCommitting) return@detectHorizontalDragGestures
-                    coroutineScope.launch { animOffsetX.stop() }
+                    coroutineScope.launch {
+                        animProgress.stop()
+                        rubberBandX.stop()
+                    }
+                    val dim = currentCoverDimPx.coerceAtLeast(1f)
                     isDragging = true
-                    rawTotalX = animOffsetX.value
-                    dragOffsetX = rawTotalX
+                    rawTotalX = animProgress.value * dim
+                    dragProgress = animProgress.value
+                    dragRubberX = rubberBandX.value
                     seeded = false
                     velocityTracker.resetTracking()
                 },
                 onDragEnd = {
                     if (!isDragging) return@detectHorizontalDragGestures
                     val velocityX = velocityTracker.calculateVelocity().x
-                    val startX = dragOffsetX
-                    val spacing = currentSlotSpacingPx
+                    val startP = dragProgress
+                    val startRubber = dragRubberX
+                    val dim = currentCoverDimPx.coerceAtLeast(1f)
                     isDragging = false
 
                     val commitNext = currentNextSong != null &&
-                        (velocityX < -flingVelocityPx || startX < -spacing * 0.28f)
+                        (velocityX < -flingVelocityPx || startP < -0.32f)
                     val commitPrev = currentPrevSong != null &&
-                        (velocityX > flingVelocityPx || startX > spacing * 0.28f)
+                        (velocityX > flingVelocityPx || startP > 0.32f)
 
                     coroutineScope.launch {
-                        animOffsetX.snapTo(startX)
+                        if (abs(startRubber) > 0.5f) {
+                            launch {
+                                rubberBandX.snapTo(startRubber)
+                                rubberBandX.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = 420f
+                                    )
+                                )
+                                dragRubberX = 0f
+                            }
+                        } else {
+                            rubberBandX.snapTo(0f)
+                            dragRubberX = 0f
+                        }
+
+                        animProgress.snapTo(startP)
+                        val velProgress = (velocityX / dim).coerceIn(-12f, 12f)
                         when {
                             commitNext -> {
                                 isCommitting = true
                                 try {
-                                    animOffsetX.animateTo(
-                                        targetValue = -spacing,
-                                        initialVelocity = velocityX.coerceIn(-4500f, 0f),
+                                    animProgress.animateTo(
+                                        targetValue = -1f,
+                                        initialVelocity = velProgress.coerceAtMost(0f),
                                         animationSpec = spring(
                                             dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = 460f
+                                            stiffness = 420f
                                         )
                                     )
                                     currentOnNext()
-                                    animOffsetX.snapTo(0f)
-                                    dragOffsetX = 0f
+                                    animProgress.snapTo(0f)
+                                    dragProgress = 0f
                                 } finally {
                                     isCommitting = false
                                 }
@@ -2619,49 +2647,49 @@ fun SwipeableAlbumCoverCarousel(
                             commitPrev -> {
                                 isCommitting = true
                                 try {
-                                    animOffsetX.animateTo(
-                                        targetValue = spacing,
-                                        initialVelocity = velocityX.coerceIn(0f, 4500f),
+                                    animProgress.animateTo(
+                                        targetValue = 1f,
+                                        initialVelocity = velProgress.coerceAtLeast(0f),
                                         animationSpec = spring(
                                             dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = 460f
+                                            stiffness = 420f
                                         )
                                     )
                                     currentOnPrevious()
-                                    animOffsetX.snapTo(0f)
-                                    dragOffsetX = 0f
+                                    animProgress.snapTo(0f)
+                                    dragProgress = 0f
                                 } finally {
                                     isCommitting = false
                                 }
                             }
                             else -> {
-                                animOffsetX.animateTo(
+                                animProgress.animateTo(
                                     targetValue = 0f,
-                                    initialVelocity = velocityX.coerceIn(-3000f, 3000f),
+                                    initialVelocity = velProgress,
                                     animationSpec = spring(
                                         dampingRatio = Spring.DampingRatioNoBouncy,
                                         stiffness = 420f
                                     )
                                 )
-                                dragOffsetX = 0f
+                                dragProgress = 0f
                             }
                         }
                     }
                 },
                 onDragCancel = {
                     if (!isDragging) return@detectHorizontalDragGestures
-                    val startX = dragOffsetX
+                    val startP = dragProgress
+                    val startRubber = dragRubberX
                     isDragging = false
                     coroutineScope.launch {
-                        animOffsetX.snapTo(startX)
-                        animOffsetX.animateTo(
-                            targetValue = 0f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = 420f
-                            )
-                        )
-                        dragOffsetX = 0f
+                        launch {
+                            rubberBandX.snapTo(startRubber)
+                            rubberBandX.animateTo(0f, spring(Spring.DampingRatioNoBouncy, 420f))
+                            dragRubberX = 0f
+                        }
+                        animProgress.snapTo(startP)
+                        animProgress.animateTo(0f, spring(Spring.DampingRatioNoBouncy, 420f))
+                        dragProgress = 0f
                     }
                 },
                 onHorizontalDrag = { change, dragAmount ->
@@ -2673,74 +2701,117 @@ fun SwipeableAlbumCoverCarousel(
                     }
                     rawTotalX += dragAmount
                     velocityTracker.addPosition(change.uptimeMillis, Offset(rawTotalX, 0f))
-                    val spacing = currentSlotSpacingPx
-                    dragOffsetX = when {
-                        rawTotalX < 0f && currentNextSong == null -> (rawTotalX * 0.25f).coerceAtLeast(-spacing * 0.22f)
-                        rawTotalX > 0f && currentPrevSong == null -> (rawTotalX * 0.25f).coerceAtMost(spacing * 0.22f)
-                        else -> rawTotalX.coerceIn(-spacing, spacing)
+                    val dim = currentCoverDimPx.coerceAtLeast(1f)
+                    when {
+                        rawTotalX < 0f && currentNextSong == null -> {
+                            dragProgress = 0f
+                            dragRubberX = (rawTotalX * 0.20f).coerceAtLeast(-maxRubberPx)
+                        }
+                        rawTotalX > 0f && currentPrevSong == null -> {
+                            dragProgress = 0f
+                            dragRubberX = (rawTotalX * 0.20f).coerceAtMost(maxRubberPx)
+                        }
+                        else -> {
+                            dragRubberX = 0f
+                            dragProgress = (rawTotalX / dim).coerceIn(-1f, 1f)
+                        }
                     }
                 }
             )
         }
 
+        // Fixed single cover frame where outgoing cover shrinks horizontally and incoming cover expands horizontally
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .size(coverDimDp)
+                .graphicsLayer { translationX = liveRubberX }
                 .then(dragModifier),
             contentAlignment = Alignment.Center
         ) {
-            // Previous song cover peeking from left when dragging right
-            if (previousSong != null && liveOffsetX > 0.5f) {
-                val incomingScale = 0.92f + 0.08f * progressFraction
-                val incomingAlpha = (0.65f + 0.35f * progressFraction).coerceIn(0f, 1f)
-                key(previousSong.id) {
-                    Box(
-                        modifier = Modifier
-                            .size(coverDimDp)
-                            .graphicsLayer {
-                                translationX = liveOffsetX - slotSpacingPx
-                                scaleX = incomingScale
-                                scaleY = incomingScale
-                                alpha = incomingAlpha
-                            }
-                    ) {
-                        coverContent(previousSong, false, Modifier.fillMaxSize())
-                    }
-                }
-            }
-
-            // Next song cover peeking from right when dragging left
-            if (nextSong != null && liveOffsetX < -0.5f) {
-                val incomingScale = 0.92f + 0.08f * progressFraction
-                val incomingAlpha = (0.65f + 0.35f * progressFraction).coerceIn(0f, 1f)
-                key(nextSong.id) {
-                    Box(
-                        modifier = Modifier
-                            .size(coverDimDp)
-                            .graphicsLayer {
-                                translationX = liveOffsetX + slotSpacingPx
-                                scaleX = incomingScale
-                                scaleY = incomingScale
-                                alpha = incomingAlpha
-                            }
-                    ) {
-                        coverContent(nextSong, false, Modifier.fillMaxSize())
-                    }
-                }
-            }
-
-            // Current song cover
-            val currentScale = 1f - 0.06f * progressFraction
-            Box(
-                modifier = Modifier
-                    .size(coverDimDp)
-                    .graphicsLayer {
-                        translationX = liveOffsetX
-                        scaleX = currentScale
-                        scaleY = currentScale
-                    }
-            ) {
+            val absP = abs(liveProgress)
+            if (absP < 0.002f) {
                 coverContent(currentSong, true, Modifier.fillMaxSize())
+            } else {
+                val gapFactor = minOf(absP * 7f, (1f - absP) * 7f).coerceIn(0f, 1f)
+                val gapDp = maxGapDp * gapFactor
+                val availableDp = (coverDimDp - gapDp).coerceAtLeast(0.dp)
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (liveProgress < 0f && nextSong != null) {
+                        // Swiping LEFT: Left panel = current (shrinking), Right panel = next (expanding)
+                        val leftW = availableDp * (1f - absP)
+                        val rightW = availableDp * absP
+                        val outAlpha = (1f - 0.28f * absP).coerceIn(0.65f, 1f)
+                        val inAlpha = (0.78f + 0.22f * absP).coerceIn(0.75f, 1f)
+
+                        if (leftW > 1.dp) {
+                            Box(
+                                modifier = Modifier
+                                    .width(leftW)
+                                    .fillMaxHeight()
+                                    .clipToBounds()
+                                    .graphicsLayer { alpha = outAlpha }
+                            ) {
+                                coverContent(currentSong, true, Modifier.fillMaxSize())
+                            }
+                        }
+                        if (gapDp > 0.5.dp && leftW > 1.dp && rightW > 1.dp) {
+                            Spacer(modifier = Modifier.width(gapDp))
+                        }
+                        if (rightW > 1.dp) {
+                            key(nextSong.id) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(rightW)
+                                        .fillMaxHeight()
+                                        .clipToBounds()
+                                        .graphicsLayer { alpha = inAlpha }
+                                ) {
+                                    coverContent(nextSong, false, Modifier.fillMaxSize())
+                                }
+                            }
+                        }
+                    } else if (liveProgress > 0f && previousSong != null) {
+                        // Swiping RIGHT: Left panel = previous (expanding), Right panel = current (shrinking)
+                        val leftW = availableDp * absP
+                        val rightW = availableDp * (1f - absP)
+                        val inAlpha = (0.78f + 0.22f * absP).coerceIn(0.75f, 1f)
+                        val outAlpha = (1f - 0.28f * absP).coerceIn(0.65f, 1f)
+
+                        if (leftW > 1.dp) {
+                            key(previousSong.id) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(leftW)
+                                        .fillMaxHeight()
+                                        .clipToBounds()
+                                        .graphicsLayer { alpha = inAlpha }
+                                ) {
+                                    coverContent(previousSong, false, Modifier.fillMaxSize())
+                                }
+                            }
+                        }
+                        if (gapDp > 0.5.dp && leftW > 1.dp && rightW > 1.dp) {
+                            Spacer(modifier = Modifier.width(gapDp))
+                        }
+                        if (rightW > 1.dp) {
+                            Box(
+                                modifier = Modifier
+                                    .width(rightW)
+                                    .fillMaxHeight()
+                                    .clipToBounds()
+                                    .graphicsLayer { alpha = outAlpha }
+                            ) {
+                                coverContent(currentSong, true, Modifier.fillMaxSize())
+                            }
+                        }
+                    } else {
+                        coverContent(currentSong, true, Modifier.fillMaxSize())
+                    }
+                }
             }
         }
     }
@@ -2826,7 +2897,7 @@ private fun ModernLyricsTab(
                     modifier = Modifier.size(36.dp).bounceClick()
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
+                        imageVector = SolarIcons.SkipPreviousBold,
                         contentDescription = "Previous",
                         tint = textPrimary,
                         modifier = Modifier.size(24.dp)
@@ -2840,7 +2911,7 @@ private fun ModernLyricsTab(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            imageVector = if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                             contentDescription = stringResource(R.string.cd_play_pause),
                             tint = playBtnIcon,
                             modifier = Modifier.size(24.dp)
@@ -2852,7 +2923,7 @@ private fun ModernLyricsTab(
                     modifier = Modifier.size(36.dp).bounceClick()
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipNext,
+                        imageVector = SolarIcons.SkipNextBold,
                         contentDescription = "Next",
                         tint = textPrimary,
                         modifier = Modifier.size(24.dp)

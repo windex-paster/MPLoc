@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 import android.Manifest
 import android.content.ContentUris
 import android.content.Intent
@@ -1394,7 +1395,7 @@ fun MainScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.KeyboardArrowUp,
+                                        imageVector = SolarIcons.ChevronUp,
                                         contentDescription = if (showSectionHeaders) stringResource(R.string.hide_headers) else stringResource(R.string.show_headers),
                                         tint = actionBtnTint,
                                         modifier = Modifier
@@ -1417,9 +1418,9 @@ fun MainScreen(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = when (themeMode) {
-                                            1 -> Icons.Outlined.LightMode
-                                            2 -> Icons.Outlined.DarkMode
-                                            else -> Icons.Outlined.BrightnessAuto
+                                            1 -> SolarIcons.LightMode
+                                            2 -> SolarIcons.DarkMode
+                                            else -> SolarIcons.BrightnessAuto
                                         },
                                         contentDescription = when (themeMode) {
                                             1 -> stringResource(R.string.theme_light)
@@ -1446,7 +1447,7 @@ fun MainScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Settings,
+                                        imageVector = SolarIcons.Settings,
                                         contentDescription = stringResource(R.string.settings),
                                         tint = actionBtnTint,
                                         modifier = Modifier.size(22.dp)
@@ -1740,7 +1741,7 @@ fun MainScreen(
                                             controlsColorPalette = controlsColorPalette,
                                             onToggleAlbumView = null,
                                             title = sTabGenres,
-                                            icon = Icons.Default.Category
+                                            icon = SolarIcons.Category
                                         )
                                     }
                                 }
@@ -1847,7 +1848,7 @@ fun MainScreen(
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
                                                     Icon(
-                                                        Icons.Default.Folder,
+                                                        SolarIcons.Folder,
                                                         contentDescription = null,
                                                         tint = folderIconTint,
                                                         modifier = Modifier.size(20.dp)
@@ -1870,7 +1871,7 @@ fun MainScreen(
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
-                                                        imageVector = if (isFolderSortActive) Icons.Default.Schedule else Icons.Default.SortByAlpha,
+                                                        imageVector = if (isFolderSortActive) SolarIcons.Clock else SolarIcons.SortAlpha,
                                                         contentDescription = stringResource(R.string.sort_options_title),
                                                         tint = if (isFolderSortActive) folderActionActiveTint else folderActionInactiveTint,
                                                         modifier = Modifier.size(20.dp)
@@ -1889,7 +1890,7 @@ fun MainScreen(
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
-                                                        if (folderHierarchyMode) Icons.AutoMirrored.Filled.List else Icons.Default.Folder,
+                                                        if (folderHierarchyMode) SolarIcons.List else SolarIcons.Folder,
                                                         contentDescription = null,
                                                         tint = if (folderHierarchyMode) folderActionActiveTint else folderActionInactiveTint,
                                                         modifier = Modifier.size(20.dp)
@@ -1905,7 +1906,7 @@ fun MainScreen(
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
-                                                        Icons.Default.FilterList,
+                                                        SolarIcons.Sort,
                                                         contentDescription = null,
                                                         tint = folderActionInactiveTint,
                                                         modifier = Modifier.size(20.dp)
@@ -1983,7 +1984,7 @@ fun MainScreen(
                                                 supportingContent = {
                                                     if (!entry.isVirtual) {
                                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                                            Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(14.dp), tint = folderSubColor)
+                                                            Icon(SolarIcons.MusicNote, null, modifier = Modifier.size(14.dp), tint = folderSubColor)
                                                             Spacer(modifier = Modifier.width(4.dp))
                                                             Text("$songCount", style = MaterialTheme.typography.bodySmall, color = folderSubColor)
                                                         }
@@ -1998,7 +1999,7 @@ fun MainScreen(
                                                         ) {
                                                             Box(contentAlignment = Alignment.Center) {
                                                                 Icon(
-                                                                    Icons.Default.Folder,
+                                                                    SolarIcons.Folder,
                                                                     contentDescription = null,
                                                                     tint = folderIconTint,
                                                                     modifier = Modifier.size(24.dp)
@@ -2035,7 +2036,7 @@ fun MainScreen(
                                                                 }
                                                             }) {
                                                                 Icon(
-                                                                    if (entry.name in expandedFolders) Icons.Default.ArrowDropDown else Icons.AutoMirrored.Filled.ArrowRight,
+                                                                    if (entry.name in expandedFolders) SolarIcons.ChevronDown else SolarIcons.ChevronRight,
                                                                     contentDescription = null,
                                                                     tint = folderSubColor
                                                                 )
@@ -2065,7 +2066,7 @@ fun MainScreen(
                                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                                 supportingContent = {
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(14.dp), tint = folderSubColor)
+                                                        Icon(SolarIcons.MusicNote, null, modifier = Modifier.size(14.dp), tint = folderSubColor)
                                                         Spacer(modifier = Modifier.width(4.dp))
                                                         Text("$songCount", style = MaterialTheme.typography.bodySmall, color = folderSubColor)
                                                     }
@@ -2085,7 +2086,7 @@ fun MainScreen(
                                                                 )
                                                             } else {
                                                                 Box(contentAlignment = Alignment.Center) {
-                                                                    Icon(Icons.Default.Folder, contentDescription = null, tint = folderIconTint, modifier = Modifier.size(24.dp))
+                                                                    Icon(SolarIcons.Folder, contentDescription = null, tint = folderIconTint, modifier = Modifier.size(24.dp))
                                                                 }
                                                             }
                                                         }
@@ -2118,7 +2119,7 @@ fun MainScreen(
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(
-                                        Icons.Default.MusicNote,
+                                        SolarIcons.MusicNote,
                                         contentDescription = null,
                                         modifier = Modifier.size(64.dp),
                                         tint = MaterialTheme.colorScheme.primary
@@ -3438,16 +3439,16 @@ fun MainScreen(
                                     Box(contentAlignment = Alignment.Center) {
                                         val iconTint = if (isSelected) selectedIconTint else unselectedIconTint
                                         when (folder) {
-                                            "HOME", "RESUME" -> Icon(Icons.Default.Home, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "MIXES" -> Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "ALL" -> Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "ALBUMS" -> Icon(Icons.Default.Album, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "ARTISTS" -> Icon(Icons.Default.Person, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "GENRES" -> Icon(Icons.Default.Category, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "PLAYLISTS" -> Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "FOLDERS" -> Icon(Icons.Default.Folder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "FAVORITES" -> Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            else -> Icon(Icons.Default.Folder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            "HOME", "RESUME" -> Icon(SolarIcons.Home, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            "MIXES" -> Icon(SolarIcons.Sparkles, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            "ALL" -> Icon(SolarIcons.LibraryMusic, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            "ALBUMS" -> Icon(SolarIcons.Album, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            "ARTISTS" -> Icon(SolarIcons.Person, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            "GENRES" -> Icon(SolarIcons.Category, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            "PLAYLISTS" -> Icon(SolarIcons.QueueMusic, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            "FOLDERS" -> Icon(SolarIcons.Folder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            "FAVORITES" -> Icon(SolarIcons.HeartBorder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            else -> Icon(SolarIcons.Folder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
                                         }
                                     }
                                 }
@@ -3474,7 +3475,7 @@ fun MainScreen(
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
-                                        imageVector = if (isDefaultSection) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
+                                        imageVector = if (isDefaultSection) SolarIcons.Bookmark else SolarIcons.BookmarkBorder,
                                         contentDescription = if (isDefaultSection) "Restaurar estado predeterminado" else "Definir como sección favorita al abrir",
                                         tint = if (isDefaultSection) sheetAccent else unselectedBookmarkTint,
                                         modifier = Modifier.size(22.dp)
@@ -3483,7 +3484,7 @@ fun MainScreen(
                                 if (isSelected) {
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Icon(
-                                        imageVector = Icons.Default.Check,
+                                        imageVector = SolarIcons.Check,
                                         contentDescription = null,
                                         tint = sheetAccent,
                                         modifier = Modifier.size(22.dp)
@@ -3612,16 +3613,16 @@ fun UnifiedHeaderPill(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 when (selectedFolder) {
-                    "HOME", "RESUME" -> Icon(Icons.Default.Home, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
-                    "MIXES" -> Icon(Icons.Default.AutoAwesome, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
-                    "ALL" -> Icon(Icons.Default.LibraryMusic, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
-                    "ALBUMS" -> Icon(Icons.Default.Album, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
-                    "ARTISTS" -> Icon(Icons.Default.Person, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
-                    "GENRES" -> Icon(Icons.Default.Category, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
-                    "PLAYLISTS" -> Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
-                    "FOLDERS" -> Icon(Icons.Default.Folder, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
-                    "FAVORITES" -> Icon(Icons.Default.FavoriteBorder, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
-                    else -> Icon(Icons.Default.Folder, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "HOME", "RESUME" -> Icon(SolarIcons.Home, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "MIXES" -> Icon(SolarIcons.Sparkles, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "ALL" -> Icon(SolarIcons.LibraryMusic, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "ALBUMS" -> Icon(SolarIcons.Album, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "ARTISTS" -> Icon(SolarIcons.Person, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "GENRES" -> Icon(SolarIcons.Category, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "PLAYLISTS" -> Icon(SolarIcons.QueueMusic, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "FOLDERS" -> Icon(SolarIcons.Folder, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "FAVORITES" -> Icon(SolarIcons.HeartBorder, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    else -> Icon(SolarIcons.Folder, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -3662,7 +3663,7 @@ fun UnifiedHeaderPill(
                 }
                 Spacer(modifier = Modifier.width(3.dp))
                 Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
+                    imageVector = SolarIcons.ChevronDown,
                     contentDescription = null,
                     tint = centerTextColor.copy(alpha = 0.7f),
                     modifier = Modifier.size(16.dp)
@@ -3693,7 +3694,7 @@ fun UnifiedHeaderPill(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Default.Search,
+                    imageVector = SolarIcons.Search,
                     contentDescription = stringResource(R.string.search),
                     tint = navIconTint,
                     modifier = Modifier.size(21.dp)

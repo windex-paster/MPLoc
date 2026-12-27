@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -185,7 +186,7 @@ fun PlayerCustomizationScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -468,7 +469,7 @@ fun PlayerCustomizationScreen(
                                         modifier = Modifier.padding(horizontal = 8.dp)
                                     ) {
                                         Icon(
-                                            imageVector = if (mockIsPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                            imageVector = if (mockIsPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                             contentDescription = null,
                                             tint = previewPlayTint,
                                             modifier = Modifier.size(36.dp)
@@ -553,8 +554,8 @@ fun PlayerCustomizationScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             val styles = listOf(
-                                0 to (stringResource(R.string.player_style_classic) to Icons.Default.MusicNote),
-                                1 to (stringResource(R.string.player_style_modern) to Icons.Default.Dashboard)
+                                0 to (stringResource(R.string.player_style_classic) to SolarIcons.MusicNote),
+                                1 to (stringResource(R.string.player_style_modern) to SolarIcons.Category)
                             )
                             styles.forEach { (idx, data) ->
                                 val (label, icon) = data
@@ -758,7 +759,7 @@ fun PlayerCustomizationScreen(
                             SettingsPreferenceItem(
                                 headlineText = stringResource(R.string.cover_spin),
                                 supportingText = stringResource(R.string.cover_spin_desc),
-                                icon = Icons.Default.Refresh,
+                                icon = SolarIcons.Refresh,
                                 position = SectionPosition.FIRST,
                                 trailingContent = {
                                     BouncySwitch(
@@ -769,7 +770,7 @@ fun PlayerCustomizationScreen(
                                         },
                                         thumbContent = {
                                             Icon(
-                                                imageVector = if (coverSpin) Icons.Default.Check else Icons.Default.Close,
+                                                imageVector = if (coverSpin) SolarIcons.Check else SolarIcons.Close,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(SwitchDefaults.IconSize)
                                             )
@@ -781,7 +782,7 @@ fun PlayerCustomizationScreen(
                             SettingsPreferenceItem(
                                 headlineText = stringResource(R.string.cover_vinyl),
                                 supportingText = stringResource(R.string.cover_vinyl_desc),
-                                icon = Icons.Default.Album,
+                                icon = SolarIcons.Album,
                                 position = SectionPosition.LAST,
                                 trailingContent = {
                                     BouncySwitch(
@@ -792,7 +793,7 @@ fun PlayerCustomizationScreen(
                                         },
                                         thumbContent = {
                                             Icon(
-                                                imageVector = if (coverVinylEffect) Icons.Default.Check else Icons.Default.Close,
+                                                imageVector = if (coverVinylEffect) SolarIcons.Check else SolarIcons.Close,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(SwitchDefaults.IconSize)
                                             )
@@ -882,7 +883,7 @@ fun PlayerCustomizationScreen(
                                             if (isWaveSelected) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
-                                                        imageVector = Icons.Default.Check,
+                                                        imageVector = SolarIcons.Check,
                                                         contentDescription = null,
                                                         tint = if (hasBlurBackground) Color.Black else MaterialTheme.colorScheme.onPrimary,
                                                         modifier = Modifier.size(12.dp)
@@ -971,7 +972,7 @@ fun PlayerCustomizationScreen(
                                             if (isLinearSelected) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
-                                                        imageVector = Icons.Default.Check,
+                                                        imageVector = SolarIcons.Check,
                                                         contentDescription = null,
                                                         tint = if (hasBlurBackground) Color.Black else MaterialTheme.colorScheme.onPrimary,
                                                         modifier = Modifier.size(12.dp)
@@ -1078,7 +1079,7 @@ fun PlayerCustomizationScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.controls_filled),
                         supportingText = stringResource(R.string.controls_filled_desc),
-                        icon = Icons.Default.CheckCircle,
+                        icon = SolarIcons.CheckCircle,
                         position = SectionPosition.FIRST,
                         trailingContent = {
                             BouncySwitch(
@@ -1089,7 +1090,7 @@ fun PlayerCustomizationScreen(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (isControlsFilled) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (isControlsFilled) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -1101,7 +1102,7 @@ fun PlayerCustomizationScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.controls_custom_color),
                         supportingText = stringResource(R.string.controls_custom_color_desc),
-                        icon = Icons.Default.Palette,
+                        icon = SolarIcons.Palette,
                         position = if (useCustomControlsColor) SectionPosition.MIDDLE else SectionPosition.LAST,
                         trailingContent = {
                             BouncySwitch(
@@ -1112,7 +1113,7 @@ fun PlayerCustomizationScreen(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (useCustomControlsColor) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (useCustomControlsColor) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -1178,7 +1179,7 @@ fun PlayerCustomizationScreen(
                                         ) {
                                             if (isSelected) {
                                                 Icon(
-                                                    Icons.Default.Check,
+                                                    SolarIcons.Check,
                                                     contentDescription = null,
                                                     tint = Color.White,
                                                     modifier = Modifier.size(20.dp)
@@ -1200,7 +1201,7 @@ fun PlayerCustomizationScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.enable_gestures),
                         supportingText = stringResource(R.string.enable_gestures_desc),
-                        icon = Icons.Default.Gesture,
+                        icon = SolarIcons.Gesture,
                         position = masterPosition,
                         trailingContent = {
                             BouncySwitch(
@@ -1211,7 +1212,7 @@ fun PlayerCustomizationScreen(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (isGesturesEnabled) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (isGesturesEnabled) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -1235,7 +1236,7 @@ fun PlayerCustomizationScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.change_gesture),
                             supportingText = actionLabel,
-                            icon = Icons.Default.SwipeUp,
+                            icon = SolarIcons.ArrowUp,
                             position = SectionPosition.LAST,
                             onClick = { showSwipeUpOptions = true }
                         )
@@ -1249,7 +1250,7 @@ fun PlayerCustomizationScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.quick_player),
                         supportingText = stringResource(R.string.use_quick_player_desc),
-                        icon = Icons.Default.Speed,
+                        icon = SolarIcons.Stopwatch,
                         position = SectionPosition.SINGLE,
                         trailingContent = {
                             BouncySwitch(
@@ -1260,7 +1261,7 @@ fun PlayerCustomizationScreen(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (useQuickPlayer) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (useQuickPlayer) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -1277,7 +1278,7 @@ fun PlayerCustomizationScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.lyrics_on_cover_title),
                         supportingText = stringResource(R.string.lyrics_on_cover_desc),
-                        icon = Icons.Default.Lyrics,
+                        icon = SolarIcons.Lyrics,
                         position = SectionPosition.SINGLE,
                         trailingContent = {
                             BouncySwitch(
@@ -1288,7 +1289,7 @@ fun PlayerCustomizationScreen(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (isLyricsOnCoverEnabled) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (isLyricsOnCoverEnabled) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )

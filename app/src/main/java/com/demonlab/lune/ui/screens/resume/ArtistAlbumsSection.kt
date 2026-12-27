@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.screens.resume
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -85,7 +86,7 @@ fun ArtistAlbumsSection(
             )
 
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                imageVector = SolarIcons.ArrowForward,
                 contentDescription = null,
                 tint = if (hasBlurBackground) Color.White.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 modifier = Modifier.size(18.dp)

@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.content.Context
 import android.content.Intent
@@ -220,7 +221,7 @@ fun WidgetCustomizationScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = titleTextColor,
                                         modifier = Modifier.size(22.dp)
@@ -282,7 +283,7 @@ fun WidgetCustomizationScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = if (previewIsNight) Icons.Default.DarkMode else Icons.Default.LightMode,
+                                    imageVector = if (previewIsNight) SolarIcons.DarkMode else SolarIcons.LightMode,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
                                     tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
@@ -481,19 +482,19 @@ fun WidgetCustomizationScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            Icons.Default.SkipPrevious,
+                                            SolarIcons.SkipPreviousBold,
                                             contentDescription = null,
                                             tint = previewControlTint,
                                             modifier = Modifier.size(28.dp)
                                         )
                                         Icon(
-                                            Icons.Default.PlayArrow,
+                                            SolarIcons.PlayBold,
                                             contentDescription = null,
                                             tint = previewControlTint,
                                             modifier = Modifier.size(34.dp)
                                         )
                                         Icon(
-                                            Icons.Default.SkipNext,
+                                            SolarIcons.SkipNextBold,
                                             contentDescription = null,
                                             tint = previewControlTint,
                                             modifier = Modifier.size(28.dp)
@@ -514,7 +515,7 @@ fun WidgetCustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.widget_solid_bg),
                     supportingText = stringResource(R.string.widget_solid_bg_desc),
-                    icon = Icons.Default.FormatColorFill,
+                    icon = SolarIcons.FormatColorFill,
                     position = if (widgetUseSolidBackground) SectionPosition.SINGLE else SectionPosition.FIRST,
                     trailingContent = {
                         BouncySwitch(
@@ -526,7 +527,7 @@ fun WidgetCustomizationScreen(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (widgetUseSolidBackground) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (widgetUseSolidBackground) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -570,7 +571,7 @@ fun WidgetCustomizationScreen(
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
-                                                    Icons.Default.BlurOn,
+                                                    SolarIcons.Blur,
                                                     contentDescription = null,
                                                     tint = iconBoxTint,
                                                     modifier = Modifier.size(20.dp)
@@ -667,7 +668,7 @@ fun WidgetCustomizationScreen(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                Icons.Default.Opacity,
+                                                SolarIcons.Opacity,
                                                 contentDescription = null,
                                                 tint = iconBoxTint,
                                                 modifier = Modifier.size(20.dp)
@@ -739,7 +740,7 @@ fun WidgetCustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.widget_circular_cover),
                     supportingText = stringResource(R.string.widget_circular_cover_desc),
-                    icon = Icons.Default.Circle,
+                    icon = SolarIcons.CircleFilled,
                     position = if (widgetCircularCover) SectionPosition.FIRST else SectionPosition.SINGLE,
                     trailingContent = {
                         BouncySwitch(
@@ -751,7 +752,7 @@ fun WidgetCustomizationScreen(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (widgetCircularCover) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (widgetCircularCover) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -769,7 +770,7 @@ fun WidgetCustomizationScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.widget_vinyl_cover),
                         supportingText = stringResource(R.string.widget_vinyl_cover_desc),
-                        icon = Icons.Default.SurroundSound,
+                        icon = SolarIcons.SurroundSound,
                         position = SectionPosition.LAST,
                         trailingContent = {
                             BouncySwitch(
@@ -781,7 +782,7 @@ fun WidgetCustomizationScreen(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (widgetVinylCover) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (widgetVinylCover) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )

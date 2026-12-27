@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.search
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -284,7 +285,7 @@ fun SearchScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack, 
+                                        SolarIcons.ArrowBack, 
                                         contentDescription = "Back",
                                         tint = if (blurColors.hasBlur) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -302,7 +303,7 @@ fun SearchScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Default.FilterList,
+                                        SolarIcons.Sort,
                                         contentDescription = "Filter",
                                         tint = if (blurColors.hasBlur) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -380,7 +381,7 @@ fun SearchScreen(
                                                 horizontalArrangement = Arrangement.Center
                                             ) {
                                                 Icon(
-                                                    Icons.Default.PlayArrow, 
+                                                    SolarIcons.PlayBold, 
                                                     contentDescription = null, 
                                                     modifier = Modifier.size(18.dp),
                                                     tint = playBtnTint
@@ -430,7 +431,7 @@ fun SearchScreen(
                                                 horizontalArrangement = Arrangement.Center
                                             ) {
                                                 Icon(
-                                                    Icons.Default.Shuffle, 
+                                                    SolarIcons.Shuffle, 
                                                     contentDescription = null, 
                                                     modifier = Modifier.size(18.dp),
                                                     tint = if (searchShuffle) shuffleActiveTint else shuffleInactiveTint
@@ -512,7 +513,7 @@ fun SearchScreen(
                                 ),
                                 leadingContent = { 
                                     Icon(
-                                        Icons.Default.Favorite, 
+                                        SolarIcons.Heart, 
                                         contentDescription = null, 
                                         tint = if (blurColors.hasBlur) Color.White else MaterialTheme.colorScheme.primary
                                     ) 
@@ -755,7 +756,7 @@ fun SearchScreen(
                                     ),
                                     leadingContent = { 
                                         Icon(
-                                            Icons.Default.Folder, 
+                                            SolarIcons.Folder, 
                                             contentDescription = null, 
                                             tint = if (blurColors.hasBlur) Color.White else MaterialTheme.colorScheme.primary
                                         ) 

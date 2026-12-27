@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.playlist
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -268,7 +269,7 @@ fun PlaylistListScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Filled.QueueMusic,
+                                SolarIcons.QueueMusic,
                                 contentDescription = null,
                                 tint = plIconTint,
                                 modifier = Modifier.size(20.dp)
@@ -290,7 +291,7 @@ fun PlaylistListScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Default.Add,
+                                SolarIcons.Add,
                                 contentDescription = stringResource(R.string.create_playlist),
                                 tint = actionBtnTint,
                                 modifier = Modifier.size(22.dp)
@@ -307,7 +308,7 @@ fun PlaylistListScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = if (isSortActive) Icons.Default.Schedule else Icons.Default.SortByAlpha,
+                                    imageVector = if (isSortActive) SolarIcons.Clock else SolarIcons.SortAlpha,
                                     contentDescription = stringResource(R.string.sort_options_title),
                                     tint = if (isSortActive) actionBtnActiveTint else actionBtnTint,
                                     modifier = Modifier.size(20.dp)
@@ -484,7 +485,7 @@ private fun PlaylistCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                            imageVector = SolarIcons.QueueMusic,
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(40.dp)
@@ -584,7 +585,7 @@ private fun PlaylistCard(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                imageVector = if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                 contentDescription = if (isPlaying) stringResource(R.string.play_state_pause) else stringResource(R.string.play_state_play),
                                 tint = playBtnTint,
                                 modifier = Modifier.size(20.dp)
@@ -604,7 +605,7 @@ private fun PlaylistCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Schedule,
+                        imageVector = SolarIcons.Clock,
                         contentDescription = null,
                         tint = secondaryColor,
                         modifier = Modifier.size(13.dp)
@@ -835,7 +836,7 @@ fun PlaylistOptionsSheet(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            Icons.Default.Add,
+                                            SolarIcons.Add,
                                             contentDescription = null,
                                             tint = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(20.dp)
@@ -876,7 +877,7 @@ fun PlaylistOptionsSheet(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Default.Edit,
+                                        SolarIcons.Edit,
                                         contentDescription = null,
                                         tint = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(20.dp)
@@ -909,7 +910,7 @@ fun PlaylistOptionsSheet(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Default.Delete,
+                                        SolarIcons.Delete,
                                         contentDescription = null,
                                         tint = if (blurColors.hasBlur) Color.White else MaterialTheme.colorScheme.onErrorContainer,
                                         modifier = Modifier.size(20.dp)

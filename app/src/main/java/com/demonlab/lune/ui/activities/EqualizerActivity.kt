@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Build
 import android.os.Bundle
@@ -267,7 +268,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = if (hasBlurBackground && currentSong != null) Color.White else (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary),
                                         modifier = Modifier.size(24.dp)
@@ -288,7 +289,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Default.PowerSettingsNew,
+                                        SolarIcons.Power,
                                         contentDescription = stringResource(R.string.cd_activate_eq),
                                         tint = if (hasBlurBackground && currentSong != null) (if (playbackManager.isEqEnabled) (if (useCustomControlsColor) Color.White else Color.Black) else Color.White) else (if (playbackManager.isEqEnabled) MaterialTheme.colorScheme.onPrimary else (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary)),
                                         modifier = Modifier.size(24.dp)
@@ -372,7 +373,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                         modifier = Modifier.size(36.dp).bounceClick()
                                     ) {
                                         Icon(
-                                            Icons.Default.Delete,
+                                            SolarIcons.Delete,
                                             contentDescription = stringResource(R.string.cd_delete_preset),
                                             tint = if (isEnabled) MaterialTheme.colorScheme.error else textSecondaryColor,
                                             modifier = Modifier.size(20.dp)
@@ -396,7 +397,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                     modifier = Modifier.size(36.dp).bounceClick()
                                 ) {
                                     Icon(
-                                        Icons.Default.Add,
+                                        SolarIcons.Add,
                                         contentDescription = stringResource(R.string.cd_save_preset),
                                         tint = if (isEnabled) iconTintPrimary else textSecondaryColor,
                                         modifier = Modifier.size(20.dp)
@@ -411,7 +412,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                     modifier = Modifier.size(36.dp).bounceClick()
                                 ) {
                                     Icon(
-                                        Icons.Default.Refresh,
+                                        SolarIcons.Refresh,
                                         contentDescription = stringResource(R.string.restore_defaults),
                                         tint = if (isEnabled) iconTintPrimary else textSecondaryColor,
                                         modifier = Modifier.size(20.dp)
@@ -568,7 +569,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Default.GraphicEq,
+                                            imageVector = SolarIcons.EqualizerSquare,
                                             contentDescription = null,
                                             tint = if (playbackManager.isBassBoostEnabled) iconTintPrimary else textSecondaryColor,
                                             modifier = Modifier.size(20.dp)
@@ -589,7 +590,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                 enabled = isEnabled,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (playbackManager.isBassBoostEnabled) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (playbackManager.isBassBoostEnabled) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -619,7 +620,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Default.SurroundSound,
+                                            imageVector = SolarIcons.SurroundSound,
                                             contentDescription = null,
                                             tint = if (playbackManager.isSpatialAudioEnabled) iconTintPrimary else textSecondaryColor,
                                             modifier = Modifier.size(20.dp)
@@ -639,7 +640,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                 onCheckedChange = { playbackManager.toggleSpatialAudio() },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (playbackManager.isSpatialAudioEnabled) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (playbackManager.isSpatialAudioEnabled) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -766,7 +767,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                            imageVector = SolarIcons.VolumeUp,
                                             contentDescription = null,
                                             tint = if (isBoostOn) boostColor else if (hasBlurBackground && currentSong != null) Color.White else (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary),
                                             modifier = Modifier.size(22.dp)
@@ -809,7 +810,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                 Spacer(modifier = Modifier.width(8.dp))
 
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    imageVector = SolarIcons.ArrowForward,
                                     contentDescription = null,
                                     tint = textSecondaryColor,
                                     modifier = Modifier.size(18.dp)
@@ -876,7 +877,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                         modifier = Modifier.size(32.dp).bounceClick()
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Refresh,
+                                            imageVector = SolarIcons.Refresh,
                                             contentDescription = stringResource(R.string.balance_reset),
                                             tint = iconTintPrimary,
                                             modifier = Modifier.size(18.dp)
@@ -963,7 +964,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                         modifier = Modifier.size(32.dp).bounceClick()
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Refresh,
+                                            imageVector = SolarIcons.Refresh,
                                             contentDescription = stringResource(R.string.pitch_reset),
                                             tint = iconTintPrimary,
                                             modifier = Modifier.size(18.dp)
@@ -1094,9 +1095,9 @@ fun VolumeBoostDialog(
     }
 
     val warningIcon = when (warningLevel) {
-        1 -> Icons.Default.CheckCircle
-        2 -> Icons.Default.WarningAmber
-        else -> Icons.Default.Dangerous
+        1 -> SolarIcons.CheckCircle
+        2 -> SolarIcons.Warning
+        else -> SolarIcons.Dangerous
     }
 
     val gainDb = boostGain / 100
@@ -1151,7 +1152,7 @@ fun VolumeBoostDialog(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (boostEnabled) warningIcon else Icons.AutoMirrored.Filled.VolumeUp,
+                                imageVector = if (boostEnabled) warningIcon else SolarIcons.VolumeUp,
                                 contentDescription = null,
                                 tint = if (boostEnabled) warningColor else blurColors.primaryTint,
                                 modifier = Modifier.size(26.dp)
@@ -1198,7 +1199,7 @@ fun VolumeBoostDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = if (boostEnabled) Icons.Default.Bolt else Icons.Default.PowerSettingsNew,
+                                    imageVector = if (boostEnabled) SolarIcons.Bolt else SolarIcons.Power,
                                     contentDescription = null,
                                     tint = if (boostEnabled) warningColor else blurColors.textSecondaryColor,
                                     modifier = Modifier.size(22.dp)
@@ -1219,7 +1220,7 @@ fun VolumeBoostDialog(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (boostEnabled) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (boostEnabled) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -1245,7 +1246,7 @@ fun VolumeBoostDialog(
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.WarningAmber,
+                                    imageVector = SolarIcons.Warning,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(22.dp)
@@ -1383,7 +1384,7 @@ fun VolumeBoostDialog(
                                 modifier = Modifier.size(44.dp).bounceClick(),
                                 shape = CircleShape
                             ) {
-                                Icon(Icons.Default.Remove, contentDescription = null)
+                                Icon(SolarIcons.Remove, contentDescription = null)
                             }
 
                             Slider(
@@ -1417,7 +1418,7 @@ fun VolumeBoostDialog(
                                 modifier = Modifier.size(44.dp).bounceClick(),
                                 shape = CircleShape
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null)
+                                Icon(SolarIcons.Add, contentDescription = null)
                             }
                         }
                     }

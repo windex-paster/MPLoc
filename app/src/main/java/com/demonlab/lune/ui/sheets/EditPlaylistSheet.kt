@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.sheets
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -161,7 +162,7 @@ fun EditPlaylistSheet(
                         modifier = Modifier.bounceClick()
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Close,
+                            imageVector = SolarIcons.Close,
                             contentDescription = stringResource(R.string.cancel),
                             tint = blurColors.textColor
                         )
@@ -181,7 +182,7 @@ fun EditPlaylistSheet(
                         if (name.isNotEmpty()) {
                             IconButton(onClick = { name = "" }) {
                                 Icon(
-                                    imageVector = Icons.Default.Clear,
+                                    imageVector = SolarIcons.Close,
                                     contentDescription = null,
                                     tint = blurColors.textSecondaryColor
                                 )
@@ -246,7 +247,7 @@ fun EditPlaylistSheet(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.PhotoLibrary,
+                                imageVector = SolarIcons.Image,
                                 contentDescription = null,
                                 tint = blurColors.primaryTint,
                                 modifier = Modifier.size(18.dp)
@@ -279,7 +280,7 @@ fun EditPlaylistSheet(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.FolderOpen,
+                                imageVector = SolarIcons.FolderOpen,
                                 contentDescription = null,
                                 tint = blurColors.primaryTint,
                                 modifier = Modifier.size(18.dp)
@@ -355,7 +356,7 @@ fun EditPlaylistSheet(
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
-                                                    imageVector = Icons.Default.Close,
+                                                    imageVector = SolarIcons.Close,
                                                     contentDescription = null,
                                                     tint = Color.White,
                                                     modifier = Modifier.size(14.dp)
@@ -374,7 +375,7 @@ fun EditPlaylistSheet(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Sync,
+                                        imageVector = SolarIcons.Refresh,
                                         contentDescription = null,
                                         tint = blurColors.primaryTint,
                                         modifier = Modifier.size(14.dp)
@@ -462,7 +463,7 @@ fun EditPlaylistSheet(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Default.Save,
+                            imageVector = SolarIcons.Save,
                             contentDescription = null,
                             tint = if (blurColors.hasBlur && blurColors.isDark) Color.Black else Color.White
                         )

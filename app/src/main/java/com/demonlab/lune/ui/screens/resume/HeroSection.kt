@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.screens.resume
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -336,7 +337,7 @@ private fun AnimatedTopArtistCover(
         }
         if (currentCover == null && nextCover == null) {
             Icon(
-                imageVector = Icons.Default.Person,
+                imageVector = SolarIcons.Person,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
                 tint = contentColor
@@ -395,7 +396,7 @@ private fun TopStatsCardContent(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.AutoAwesome,
+                        imageVector = SolarIcons.Sparkles,
                         contentDescription = null,
                         modifier = Modifier.size(11.dp),
                         tint = contentColor.copy(alpha = 0.85f)
@@ -451,7 +452,7 @@ private fun TopStatsCardContent(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PlayCircle,
+                        imageVector = SolarIcons.PlayCircle,
                         contentDescription = null,
                         modifier = Modifier.size(11.dp),
                         tint = contentColor.copy(alpha = 0.85f)
@@ -498,7 +499,7 @@ private fun TopStatsCardContent(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Category,
+                        imageVector = SolarIcons.Category,
                         contentDescription = null,
                         modifier = Modifier.size(11.dp),
                         tint = contentColor.copy(alpha = 0.85f)

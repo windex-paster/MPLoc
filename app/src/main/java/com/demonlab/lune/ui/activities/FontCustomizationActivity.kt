@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.content.Context
 import android.graphics.Typeface
@@ -195,7 +196,7 @@ fun FontCustomizationScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -270,7 +271,7 @@ fun FontCustomizationScreen(
                             FontPreferenceRow(
                                 headlineText = stringResource(fontChoice.nameRes),
                                 supportingText = "Aa Bb Gg 123 • ${stringResource(fontChoice.nameRes)}",
-                                icon = Icons.Default.FontDownload,
+                                icon = SolarIcons.TextFormat,
                                 fontPreviewFamily = fontChoice.fontFamily,
                                 position = position,
                                 isSelected = isSelected,
@@ -315,7 +316,7 @@ fun FontCustomizationScreen(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Default.FolderOpen,
+                                            imageVector = SolarIcons.FolderOpen,
                                             contentDescription = null,
                                             tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(24.dp)
@@ -347,7 +348,7 @@ fun FontCustomizationScreen(
                                 FontPreferenceRow(
                                     headlineText = file.nameWithoutExtension,
                                     supportingText = "Aa Bb Gg 123 • ${file.name}",
-                                    icon = Icons.Default.TextFormat,
+                                    icon = SolarIcons.TextFormat,
                                     fontPreviewFamily = fontFam,
                                     position = position,
                                     isSelected = isSelected,
@@ -373,7 +374,7 @@ fun FontCustomizationScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.font_import_button),
                         supportingText = stringResource(R.string.font_import_desc),
-                        icon = Icons.Default.Add,
+                        icon = SolarIcons.Add,
                         position = SectionPosition.SINGLE,
                         onClick = {
                             importFontLauncher.launch(
@@ -475,7 +476,7 @@ private fun FontPreviewCard(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.Preview,
+                            imageVector = SolarIcons.Visibility,
                             contentDescription = null,
                             tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
@@ -594,7 +595,7 @@ private fun FontSizeSliderCard(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.RestartAlt,
+                            imageVector = SolarIcons.Restart,
                             contentDescription = stringResource(R.string.font_size_reset),
                             modifier = Modifier.size(16.dp),
                             tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
@@ -729,7 +730,7 @@ private fun FontPreferenceRow(
                             modifier = Modifier.bounceClick()
                         ) {
                             Icon(
-                                imageVector = Icons.Default.DeleteOutline,
+                                imageVector = SolarIcons.Delete,
                                 contentDescription = stringResource(R.string.delete),
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(22.dp)

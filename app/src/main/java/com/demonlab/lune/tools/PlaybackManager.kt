@@ -1,4 +1,5 @@
 package com.demonlab.lune.tools
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.content.*
 import android.content.IntentFilter
@@ -337,7 +338,7 @@ class PlaybackManager private constructor(private val context: Context) {
 
     // Audio Output Monitoring
     var currentOutputName by mutableStateOf(context.getString(R.string.output_speaker))
-    var currentOutputIcon by mutableStateOf(Icons.Default.Speaker)
+    var currentOutputIcon by mutableStateOf(SolarIcons.Speaker)
     var selectedOutputDeviceId by mutableStateOf<Int?>(null)
     var currentVolumePercent by mutableStateOf(0f)
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -454,7 +455,7 @@ class PlaybackManager private constructor(private val context: Context) {
                     id = speakerDevice?.id ?: -1,
                     name = context.getString(R.string.output_this_phone),
                     subtitle = context.getString(R.string.output_phone_speaker),
-                    icon = Icons.Default.Speaker,
+                    icon = SolarIcons.Speaker,
                     deviceInfo = speakerDevice,
                     isSpeaker = true
                 )
@@ -479,7 +480,7 @@ class PlaybackManager private constructor(private val context: Context) {
                                     id = device.id,
                                     name = rawName,
                                     subtitle = "Bluetooth",
-                                    icon = Icons.Default.Headphones,
+                                    icon = SolarIcons.Headphones,
                                     deviceInfo = device,
                                     isSpeaker = false
                                 )
@@ -502,7 +503,7 @@ class PlaybackManager private constructor(private val context: Context) {
                                     id = device.id,
                                     name = rawName,
                                     subtitle = context.getString(R.string.output_wired),
-                                    icon = Icons.Default.Headphones,
+                                    icon = SolarIcons.Headphones,
                                     deviceInfo = device,
                                     isSpeaker = false
                                 )
@@ -517,7 +518,7 @@ class PlaybackManager private constructor(private val context: Context) {
                     id = -1,
                     name = context.getString(R.string.output_this_phone),
                     subtitle = context.getString(R.string.output_phone_speaker),
-                    icon = Icons.Default.Speaker,
+                    icon = SolarIcons.Speaker,
                     deviceInfo = null,
                     isSpeaker = true
                 )
@@ -557,7 +558,7 @@ class PlaybackManager private constructor(private val context: Context) {
                             context.getString(R.string.output_headphones)
                         }
                     }
-                    currentOutputIcon = if (isSpeaker) Icons.Default.Speaker else Icons.Default.Headphones
+                    currentOutputIcon = if (isSpeaker) SolarIcons.Speaker else SolarIcons.Headphones
                     return
                 } else {
                     selectedOutputDeviceId = null
@@ -599,17 +600,17 @@ class PlaybackManager private constructor(private val context: Context) {
                     context.getString(R.string.output_headphones)
                 }
                 currentOutputIcon = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
-                    Icons.Default.Bluetooth
+                    SolarIcons.Bluetooth
                 } else {
-                    Icons.Default.Headphones
+                    SolarIcons.Headphones
                 }
             } else {
                 currentOutputName = context.getString(R.string.output_speaker)
-                currentOutputIcon = Icons.Default.Speaker
+                currentOutputIcon = SolarIcons.Speaker
             }
         } else {
             currentOutputName = context.getString(R.string.output_speaker)
-            currentOutputIcon = Icons.Default.Speaker
+            currentOutputIcon = SolarIcons.Speaker
         }
     }
 

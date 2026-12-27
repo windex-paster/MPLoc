@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -160,7 +161,7 @@ fun ThemeSettingsScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = titleColor,
                                         modifier = Modifier.size(22.dp)
@@ -188,9 +189,9 @@ fun ThemeSettingsScreen(
                 // 1. Modo del Tema (Claro / Oscuro / Sistema)
                 SettingsSection(title = stringResource(R.string.theme_mode_title)) {
                     val options = listOf(
-                        Triple(1, stringResource(R.string.theme_light), Icons.Default.LightMode),
-                        Triple(2, stringResource(R.string.theme_dark), Icons.Default.DarkMode),
-                        Triple(0, stringResource(R.string.theme_auto), Icons.Outlined.BrightnessAuto)
+                        Triple(1, stringResource(R.string.theme_light), SolarIcons.LightMode),
+                        Triple(2, stringResource(R.string.theme_dark), SolarIcons.DarkMode),
+                        Triple(0, stringResource(R.string.theme_auto), SolarIcons.BrightnessAuto)
                     )
 
                     Surface(
@@ -261,7 +262,7 @@ fun ThemeSettingsScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.amoled_pitch_black),
                         supportingText = stringResource(R.string.amoled_pitch_black_desc),
-                        icon = Icons.Default.DarkMode,
+                        icon = SolarIcons.DarkMode,
                         position = SectionPosition.SINGLE,
                         trailingContent = {
                             BouncySwitch(
@@ -272,7 +273,7 @@ fun ThemeSettingsScreen(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (useAmoledPitchBlack) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (useAmoledPitchBlack) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -290,7 +291,7 @@ fun ThemeSettingsScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.use_custom_colors),
                         supportingText = stringResource(R.string.use_custom_colors_desc),
-                        icon = Icons.Default.Palette,
+                        icon = SolarIcons.Palette,
                         position = position,
                         trailingContent = {
                             BouncySwitch(
@@ -301,7 +302,7 @@ fun ThemeSettingsScreen(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (useCustomColors) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (useCustomColors) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -370,7 +371,7 @@ fun ThemeSettingsScreen(
                                                         modifier = Modifier.fillMaxSize()
                                                     ) {
                                                         Icon(
-                                                            Icons.Default.Brush,
+                                                            SolarIcons.Brush,
                                                             contentDescription = null,
                                                             tint = Color.White,
                                                             modifier = Modifier.size(20.dp)
@@ -394,7 +395,7 @@ fun ThemeSettingsScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.enable_blur),
                         supportingText = stringResource(R.string.enable_blur_desc),
-                        icon = Icons.Default.BlurOn,
+                        icon = SolarIcons.Blur,
                         position = masterPosition,
                         trailingContent = {
                             BouncySwitch(
@@ -409,7 +410,7 @@ fun ThemeSettingsScreen(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (isBlurEnabled) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (isBlurEnabled) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -427,7 +428,7 @@ fun ThemeSettingsScreen(
                             SettingsPreferenceItem(
                                 headlineText = stringResource(R.string.blur_dark_mode),
                                 supportingText = stringResource(R.string.blur_dark_mode_desc),
-                                icon = Icons.Default.DarkMode,
+                                icon = SolarIcons.DarkMode,
                                 position = SectionPosition.MIDDLE,
                                 trailingContent = {
                                     BouncySwitch(
@@ -442,7 +443,7 @@ fun ThemeSettingsScreen(
                                         },
                                         thumbContent = {
                                             Icon(
-                                                imageVector = if (isBlurDarkMode) Icons.Default.Check else Icons.Default.Close,
+                                                imageVector = if (isBlurDarkMode) SolarIcons.Check else SolarIcons.Close,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(SwitchDefaults.IconSize)
                                             )
@@ -454,7 +455,7 @@ fun ThemeSettingsScreen(
                             SettingsPreferenceItem(
                                 headlineText = stringResource(R.string.blur_light_mode),
                                 supportingText = stringResource(R.string.blur_light_mode_desc),
-                                icon = Icons.Default.LightMode,
+                                icon = SolarIcons.LightMode,
                                 position = SectionPosition.LAST,
                                 trailingContent = {
                                     BouncySwitch(
@@ -469,7 +470,7 @@ fun ThemeSettingsScreen(
                                         },
                                         thumbContent = {
                                             Icon(
-                                                imageVector = if (isBlurLightMode) Icons.Default.Check else Icons.Default.Close,
+                                                imageVector = if (isBlurLightMode) SolarIcons.Check else SolarIcons.Close,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(SwitchDefaults.IconSize)
                                             )

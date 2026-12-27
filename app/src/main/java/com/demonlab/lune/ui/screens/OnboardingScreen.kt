@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.screens
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.Manifest
 import android.content.Intent
@@ -163,7 +164,7 @@ fun WelcomeStep(onStartClick: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        imageVector = SolarIcons.ArrowForward,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
@@ -224,7 +225,7 @@ fun PermissionStep(onNext: () -> Unit) {
                     modifier = Modifier.size(136.dp)
                 ) {}
                 Icon(
-                    imageVector = Icons.Default.Mic,
+                    imageVector = SolarIcons.Mic,
                     contentDescription = null,
                     tint = iconColor,
                     modifier = Modifier.size(50.dp)
@@ -279,7 +280,7 @@ fun PermissionStep(onNext: () -> Unit) {
                     if (isPermissionGranted) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            imageVector = SolarIcons.ArrowForward,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
@@ -358,7 +359,7 @@ fun BluetoothPermissionStep(onNext: () -> Unit) {
                     modifier = Modifier.size(136.dp)
                 ) {}
                 Icon(
-                    imageVector = Icons.Default.Bluetooth,
+                    imageVector = SolarIcons.Bluetooth,
                     contentDescription = null,
                     tint = iconColor,
                     modifier = Modifier.size(50.dp)
@@ -413,7 +414,7 @@ fun BluetoothPermissionStep(onNext: () -> Unit) {
                     if (isPermissionGranted) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            imageVector = SolarIcons.ArrowForward,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
@@ -492,7 +493,7 @@ fun NotificationPermissionStep(onNext: () -> Unit) {
                     modifier = Modifier.size(136.dp)
                 ) {}
                 Icon(
-                    imageVector = Icons.Default.Notifications,
+                    imageVector = SolarIcons.Notifications,
                     contentDescription = null,
                     tint = iconColor,
                     modifier = Modifier.size(50.dp)
@@ -547,7 +548,7 @@ fun NotificationPermissionStep(onNext: () -> Unit) {
                     if (isPermissionGranted) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            imageVector = SolarIcons.ArrowForward,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
@@ -615,7 +616,7 @@ fun MusicPermissionStep(onNext: () -> Unit) {
                     modifier = Modifier.size(136.dp)
                 ) {}
                 Icon(
-                    imageVector = Icons.Default.MusicNote,
+                    imageVector = SolarIcons.MusicNote,
                     contentDescription = null,
                     tint = iconColor,
                     modifier = Modifier.size(50.dp)
@@ -670,7 +671,7 @@ fun MusicPermissionStep(onNext: () -> Unit) {
                     if (isPermissionGranted) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            imageVector = SolarIcons.ArrowForward,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
@@ -755,7 +756,7 @@ fun ManageFilesPermissionStep(onNext: () -> Unit) {
                     modifier = Modifier.size(136.dp)
                 ) {}
                 Icon(
-                    imageVector = Icons.Default.Folder,
+                    imageVector = SolarIcons.Folder,
                     contentDescription = null,
                     tint = iconColor,
                     modifier = Modifier.size(50.dp)
@@ -810,7 +811,7 @@ fun ManageFilesPermissionStep(onNext: () -> Unit) {
                     if (isPermissionGranted) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            imageVector = SolarIcons.ArrowForward,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp)
                         )
@@ -865,7 +866,7 @@ fun FolderVisibilityStep(onNext: () -> Unit) {
                     modifier = Modifier.size(136.dp)
                 ) {}
                 Icon(
-                    imageVector = Icons.Default.Visibility,
+                    imageVector = SolarIcons.Visibility,
                     contentDescription = null,
                     tint = iconColor,
                     modifier = Modifier.size(50.dp)
@@ -951,12 +952,12 @@ fun FeaturesStep(onFinish: () -> Unit) {
     val fadeProgress = remember { androidx.compose.animation.core.Animatable(0f) }
 
     val features = listOf(
-        FeatureItem(stringResource(R.string.onboarding_feature_hifi), Icons.Default.GraphicEq),
+        FeatureItem(stringResource(R.string.onboarding_feature_hifi), SolarIcons.EqualizerSquare),
 
-        FeatureItem(stringResource(R.string.onboarding_feature_title), Icons.Default.Title),
-        FeatureItem(stringResource(R.string.onboarding_feature_lyrics), Icons.Default.Lyrics),
-        FeatureItem(stringResource(R.string.onboarding_feature_mix), Icons.Default.AutoAwesome),
-        FeatureItem(stringResource(R.string.onboarding_feature_more), Icons.Default.Add)
+        FeatureItem(stringResource(R.string.onboarding_feature_title), SolarIcons.TextFormat),
+        FeatureItem(stringResource(R.string.onboarding_feature_lyrics), SolarIcons.Lyrics),
+        FeatureItem(stringResource(R.string.onboarding_feature_mix), SolarIcons.Sparkles),
+        FeatureItem(stringResource(R.string.onboarding_feature_more), SolarIcons.Add)
     )
 
     val pagerState = rememberPagerState(pageCount = { features.size })
@@ -1226,7 +1227,7 @@ fun PermissionsReminderStep(onNext: () -> Unit) {
                     modifier = Modifier.size(136.dp)
                 ) {}
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.Security,
+                    imageVector = androidx.compose.material.icons.SolarIcons.Security,
                     contentDescription = null,
                     tint = iconColor,
                     modifier = Modifier.size(50.dp)
@@ -1308,7 +1309,7 @@ fun SupportStep(onNext: () -> Unit) {
                     modifier = Modifier.size(136.dp)
                 ) {}
                 Icon(
-                    imageVector = Icons.Default.Favorite,
+                    imageVector = SolarIcons.Heart,
                     contentDescription = null,
                     tint = iconColor,
                     modifier = Modifier.size(50.dp)

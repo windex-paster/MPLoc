@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -207,7 +208,7 @@ fun CustomizationScreen(
                     trailingIcon = {
                         IconButton(onClick = { tempTitle = "" }) {
                             Icon(
-                                Icons.Default.Refresh,
+                                SolarIcons.Refresh,
                                 contentDescription = stringResource(R.string.restore_default_title),
                                 tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
                             )
@@ -283,7 +284,7 @@ fun CustomizationScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -317,7 +318,7 @@ fun CustomizationScreen(
                         AppIconManager.ICON_MONO_BLACK -> stringResource(R.string.app_icon_mono_black)
                         else -> stringResource(R.string.app_icon_default)
                     },
-                    icon = Icons.Default.Apps,
+                    icon = SolarIcons.Apps,
                     position = SectionPosition.FIRST,
                     onClick = { showAppIconDialog = true }
                 )
@@ -325,7 +326,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.custom_title),
                     supportingText = if (customTitle.isEmpty()) "MPLoc" else customTitle,
-                    icon = Icons.Default.Edit,
+                    icon = SolarIcons.Edit,
                     position = SectionPosition.MIDDLE,
                     onClick = { showCustomTitleDialog = true }
                 )
@@ -333,7 +334,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.section_customization),
                     supportingText = stringResource(R.string.section_customization_desc),
-                    icon = Icons.Default.ViewAgenda,
+                    icon = SolarIcons.ViewAgenda,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
@@ -348,7 +349,7 @@ fun CustomizationScreen(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isSectionCustomizationEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (isSectionCustomizationEnabled) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -373,13 +374,13 @@ fun CustomizationScreen(
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             val sectionItems = listOf(
-                                "ALL" to Icons.Default.LibraryMusic,
-                                "FAVORITES" to Icons.Default.Favorite,
-                                "PLAYLISTS" to Icons.AutoMirrored.Filled.QueueMusic,
-                                "ALBUMS" to Icons.Default.Album,
-                                "ARTISTS" to Icons.Default.Person,
-                                "GENRES" to Icons.Default.Category,
-                                "FOLDERS" to Icons.Default.Folder
+                                "ALL" to SolarIcons.LibraryMusic,
+                                "FAVORITES" to SolarIcons.Heart,
+                                "PLAYLISTS" to SolarIcons.QueueMusic,
+                                "ALBUMS" to SolarIcons.Album,
+                                "ARTISTS" to SolarIcons.Person,
+                                "GENRES" to SolarIcons.Category,
+                                "FOLDERS" to SolarIcons.Folder
                             )
 
                             sectionItems.forEach { (key, icon) ->
@@ -422,7 +423,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.use_custom_colors),
                     supportingText = stringResource(R.string.use_custom_colors_desc),
-                    icon = Icons.Default.Palette,
+                    icon = SolarIcons.Palette,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
@@ -430,7 +431,7 @@ fun CustomizationScreen(
                             onCheckedChange = onCustomColorsChanged,
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (useCustomColors) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (useCustomColors) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -499,7 +500,7 @@ fun CustomizationScreen(
                                                     modifier = Modifier.fillMaxSize()
                                                 ) {
                                                     Icon(
-                                                        Icons.Default.Brush,
+                                                        SolarIcons.Brush,
                                                         contentDescription = null,
                                                         tint = Color.White,
                                                         modifier = Modifier.size(20.dp)
@@ -517,7 +518,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.amoled_pitch_black),
                     supportingText = stringResource(R.string.amoled_pitch_black_desc),
-                    icon = Icons.Default.PhoneAndroid,
+                    icon = SolarIcons.Smartphone,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
@@ -525,7 +526,7 @@ fun CustomizationScreen(
                             onCheckedChange = onAmoledChanged,
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (useAmoledPitchBlack) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (useAmoledPitchBlack) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -538,7 +539,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.show_ai_section),
                     supportingText = stringResource(R.string.show_ai_section_desc),
-                    icon = Icons.Default.AutoAwesome,
+                    icon = SolarIcons.Sparkles,
                     position = SectionPosition.LAST,
                     trailingContent = {
                         BouncySwitch(
@@ -549,7 +550,7 @@ fun CustomizationScreen(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (showAiSection) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (showAiSection) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -565,7 +566,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.haptic_vibration),
                     supportingText = stringResource(R.string.haptic_vibration_desc),
-                    icon = androidx.compose.material.icons.Icons.Default.PhoneAndroid,
+                    icon = androidx.compose.material.icons.SolarIcons.Smartphone,
                     position = SectionPosition.FIRST,
                     trailingContent = {
                         BouncySwitch(
@@ -573,7 +574,7 @@ fun CustomizationScreen(
                             onCheckedChange = onHapticChanged,
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isHapticVibrationEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (isHapticVibrationEnabled) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -606,7 +607,7 @@ fun CustomizationScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Default.MusicNote,
+                                    SolarIcons.MusicNote,
                                     contentDescription = null,
                                     tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
@@ -633,7 +634,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.cinematic_player),
                     supportingText = stringResource(R.string.cinematic_player_desc),
-                    icon = androidx.compose.material.icons.Icons.Default.AutoAwesome,
+                    icon = androidx.compose.material.icons.SolarIcons.Sparkles,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
@@ -641,7 +642,7 @@ fun CustomizationScreen(
                             onCheckedChange = onCinematicChanged,
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isCinematicEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (isCinematicEnabled) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -653,7 +654,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.quick_player),
                     supportingText = stringResource(R.string.use_quick_player_desc),
-                    icon = Icons.Default.Speed,
+                    icon = SolarIcons.Stopwatch,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
@@ -664,7 +665,7 @@ fun CustomizationScreen(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (useQuickPlayer) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (useQuickPlayer) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -676,7 +677,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.player_customization),
                     supportingText = stringResource(R.string.player_customization_desc),
-                    icon = Icons.Default.Tune,
+                    icon = SolarIcons.Tune,
                     position = SectionPosition.LAST,
                     onClick = {
                         context.startActivity(Intent(context, PlayerCustomizationActivity::class.java))
@@ -688,7 +689,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.widget_customization),
                     supportingText = stringResource(R.string.widget_customization_desc),
-                    icon = Icons.Default.Widgets,
+                    icon = SolarIcons.Widgets,
                     position = SectionPosition.FIRST,
                     onClick = {
                         context.startActivity(Intent(context, WidgetCustomizationActivity::class.java))
@@ -697,7 +698,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.gesture),
                     supportingText = stringResource(R.string.gesture_desc),
-                    icon = Icons.Default.Gesture,
+                    icon = SolarIcons.Gesture,
                     position = SectionPosition.MIDDLE,
                     onClick = {
                         context.startActivity(Intent(context, GestureCustomizationActivity::class.java))
@@ -706,7 +707,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.blur),
                     supportingText = stringResource(R.string.blur_desc),
-                    icon = Icons.Default.BlurOn,
+                    icon = SolarIcons.Blur,
                     position = SectionPosition.MIDDLE,
                     onClick = {
                         context.startActivity(Intent(context, BlurCustomizationActivity::class.java))
@@ -715,7 +716,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.font_customization),
                     supportingText = stringResource(R.string.font_customization_desc),
-                    icon = Icons.Default.TextFields,
+                    icon = SolarIcons.TextFields,
                     position = SectionPosition.MIDDLE,
                     onClick = {
                         context.startActivity(Intent(context, FontCustomizationActivity::class.java))
@@ -724,7 +725,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.crossfade_time),
                     supportingText = stringResource(R.string.crossfade_time_desc),
-                    icon = Icons.Default.Tune,
+                    icon = SolarIcons.Tune,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
@@ -735,7 +736,7 @@ fun CustomizationScreen(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isCrossfadeCustomDuration) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (isCrossfadeCustomDuration) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -797,7 +798,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.seamless_looping),
                     supportingText = stringResource(R.string.seamless_looping_desc),
-                    icon = Icons.Default.AllInclusive,
+                    icon = SolarIcons.Repeat,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
@@ -809,7 +810,7 @@ fun CustomizationScreen(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (seamlessLooping) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (seamlessLooping) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -821,7 +822,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.scroll_to_top_button),
                     supportingText = stringResource(R.string.scroll_to_top_button_desc),
-                    icon = Icons.Default.KeyboardArrowUp,
+                    icon = SolarIcons.ChevronUp,
                     position = SectionPosition.LAST,
                     trailingContent = {
                         BouncySwitch(
@@ -832,7 +833,7 @@ fun CustomizationScreen(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isScrollToTopEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (isScrollToTopEnabled) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -1016,7 +1017,7 @@ fun AppIconDialog(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Apps,
+                                imageVector = SolarIcons.Apps,
                                 contentDescription = null,
                                 tint = blurColors.primaryTint,
                                 modifier = Modifier.size(26.dp)
@@ -1131,7 +1132,7 @@ fun AppIconDialog(
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
                                                         Icon(
-                                                            imageVector = Icons.Default.Check,
+                                                            imageVector = SolarIcons.Check,
                                                             contentDescription = null,
                                                             tint = if (blurColors.isDark) Color.Black else Color.White,
                                                             modifier = Modifier.size(13.dp)

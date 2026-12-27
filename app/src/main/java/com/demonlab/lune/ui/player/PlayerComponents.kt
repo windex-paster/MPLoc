@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.player
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.Manifest
 import android.app.Activity
@@ -245,7 +246,7 @@ fun AlbumStackedCarousel(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                Icons.Default.PlayArrow,
+                                SolarIcons.PlayBold,
                                 contentDescription = null,
                                 modifier = Modifier.size(64.dp),
                                 tint = Color.White
@@ -424,7 +425,7 @@ fun AudioQualityBadges(
                 ) {
                     if (isHiRes) {
                         Icon(
-                            imageVector = Icons.Default.GraphicEq,
+                            imageVector = SolarIcons.EqualizerSquare,
                             contentDescription = null,
                             tint = tierColor,
                             modifier = Modifier.size(11.dp)
@@ -1446,7 +1447,7 @@ fun FullPlayer(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                imageVector = SolarIcons.PlaylistAdd,
                                 contentDescription = stringResource(R.string.add_to_playlist),
                                 tint = topBarBtnTint,
                                 modifier = Modifier.size(topIconSize)
@@ -1516,7 +1517,7 @@ fun FullPlayer(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Default.GraphicEq,
+                                    imageVector = SolarIcons.EqualizerSquare,
                                     contentDescription = stringResource(R.string.eq_title),
                                     tint = eqIconTint,
                                     modifier = Modifier.size(topIconSize)
@@ -1725,12 +1726,13 @@ fun FullPlayer(
                         previousSong = prevSwipeSong,
                         nextSong = nextSwipeSong,
                         enabled = isGesturesEnabled,
+                        coverScale = coverScale,
                         onSwipeNext = handleNext,
                         onSwipePrevious = handleSwipePrevious,
                         modifier = carouselModifier
                     ) { targetSong, isCurrent, itemMod ->
                         if (isCurrent) {
-                            coverContent(itemMod.scale(coverScale))
+                            coverContent(itemMod)
                         } else {
                             val neighborShape = remember(coverShape, isFloatingWindow) {
                                 when (coverShape) {
@@ -1740,7 +1742,7 @@ fun FullPlayer(
                                 }
                             }
                             Box(
-                                modifier = itemMod.scale(coverScale),
+                                modifier = itemMod,
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (coverShape == 2 && coverVinylEffect) {
@@ -1894,7 +1896,7 @@ fun FullPlayer(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Lyrics,
+                                imageVector = SolarIcons.Lyrics,
                                 contentDescription = stringResource(R.string.option_lyrics),
                                 tint = lyricsIconColor,
                                 modifier = Modifier.size(btnIconSize)
@@ -1930,7 +1932,7 @@ fun FullPlayer(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                imageVector = if (song.isFavorite) SolarIcons.Heart else SolarIcons.HeartBorder,
                                 contentDescription = stringResource(R.string.option_favorite),
                                 tint = if (song.isFavorite) {
                                     if (useBlurControls) Color.White else MaterialTheme.colorScheme.primary
@@ -2265,8 +2267,8 @@ fun FullPlayer(
             val isShuffling = playbackManager.isShuffle
             val isRepeatActive = playbackManager.repeatMode > 0
             val repeatIcon = when (playbackManager.repeatMode) {
-                1 -> Icons.Default.RepeatOne
-                else -> Icons.Default.Repeat
+                1 -> SolarIcons.RepeatOne
+                else -> SolarIcons.Repeat
             }
 
             Row(
@@ -2278,7 +2280,7 @@ fun FullPlayer(
             ) {
                 // 1. Shuffle
                 PlayerOptionPill(
-                    icon = Icons.Default.Shuffle,
+                    icon = SolarIcons.Shuffle,
                     label = stringResource(R.string.option_shuffle),
                     isActive = isShuffling,
                     onClick = { playbackManager.toggleShuffle() },
@@ -2313,7 +2315,7 @@ fun FullPlayer(
 
                 // 3. Queue
                 PlayerOptionPill(
-                    icon = Icons.AutoMirrored.Filled.QueueMusic,
+                    icon = SolarIcons.QueueMusic,
                     label = stringResource(R.string.player_queue),
                     isActive = showQueueSheet,
                     onClick = { showQueueSheet = true },
@@ -2683,7 +2685,7 @@ fun ScallopPlayPauseButtonWithProgress(
             }
         } else {
             Icon(
-                imageVector = Icons.Default.PlayArrow,
+                imageVector = SolarIcons.PlayBold,
                 contentDescription = stringResource(R.string.play_state_play),
                 tint = iconTint,
                 modifier = Modifier
@@ -2894,7 +2896,7 @@ fun MiniPlayer(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.MusicNote,
+                                        imageVector = SolarIcons.MusicNote,
                                         contentDescription = "Scroll to current",
                                         tint = pillMiniIconTint,
                                         modifier = Modifier.size(20.dp)
@@ -3407,7 +3409,7 @@ fun DockedMiniPlayerContent(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        imageVector = if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                         contentDescription = if (isPlaying) "Pause" else "Play",
                         tint = primaryContentColor,
                         modifier = Modifier.size(25.dp)
@@ -3691,9 +3693,9 @@ fun ReusableSkipIcon(
         }
         else -> {
             val vector = if (isControlsFilled) {
-                if (isNext) Icons.Default.SkipNext else Icons.Default.SkipPrevious
+                if (isNext) SolarIcons.SkipNextBold else SolarIcons.SkipPreviousBold
             } else {
-                if (isNext) Icons.Outlined.SkipNext else Icons.Outlined.SkipPrevious
+                if (isNext) SolarIcons.SkipNextLinear else SolarIcons.SkipPreviousLinear
             }
             Icon(
                 imageVector = vector,

@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -135,7 +136,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             ) {
                                 Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -164,7 +165,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.hifi_badge),
                     supportingText = stringResource(R.string.hifi_badge_desc),
-                    icon = Icons.Default.MusicNote,
+                    icon = SolarIcons.MusicNote,
                     position = SectionPosition.FIRST,
                     trailingContent = {
                         BouncySwitch(
@@ -175,7 +176,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (enableHiFi) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (enableHiFi) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -187,7 +188,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.audio_32bit_float),
                     supportingText = stringResource(R.string.audio_32bit_float_desc),
-                    icon = Icons.Default.Equalizer,
+                    icon = SolarIcons.EqualizerSquare,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
@@ -198,7 +199,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (is32BitFloatEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (is32BitFloatEnabled) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -210,7 +211,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.audio_exclusive_mode),
                     supportingText = stringResource(R.string.audio_exclusive_mode_desc),
-                    icon = Icons.Default.HighQuality,
+                    icon = SolarIcons.HighQuality,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
@@ -221,7 +222,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isExclusiveModeEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (isExclusiveModeEnabled) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -233,7 +234,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.crossfade_time),
                     supportingText = if (crossfadeDurationSeconds > 0) "${crossfadeDurationSeconds}s" else stringResource(R.string.disabled),
-                    icon = Icons.Default.Tune,
+                    icon = SolarIcons.Tune,
                     position = SectionPosition.MIDDLE,
                     onClick = { showCrossfadeDialog = true }
                 )
@@ -241,7 +242,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.seamless_looping),
                     supportingText = stringResource(R.string.seamless_looping_desc),
-                    icon = Icons.Default.AllInclusive,
+                    icon = SolarIcons.Repeat,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
@@ -253,7 +254,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (seamlessLooping) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (seamlessLooping) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -265,7 +266,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.stop_on_task_removed),
                     supportingText = stringResource(R.string.stop_on_task_removed_desc),
-                    icon = Icons.AutoMirrored.Filled.ExitToApp,
+                    icon = SolarIcons.ExitToApp,
                     position = SectionPosition.LAST,
                     trailingContent = {
                         BouncySwitch(
@@ -276,7 +277,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (stopOnTaskRemoved) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (stopOnTaskRemoved) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )

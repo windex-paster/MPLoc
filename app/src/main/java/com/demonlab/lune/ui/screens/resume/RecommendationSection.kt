@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.screens.resume
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -185,7 +186,7 @@ fun RecommendationSection(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.PlayArrow,
+                                        imageVector = SolarIcons.PlayBold,
                                         contentDescription = null,
                                         tint = playBtnTint,
                                         modifier = Modifier.size(24.dp)

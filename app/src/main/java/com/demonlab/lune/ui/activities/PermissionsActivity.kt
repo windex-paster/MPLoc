@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -141,7 +142,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -163,34 +164,34 @@ fun PermissionsScreen(onBack: () -> Unit) {
             PermissionItem(
                 title = stringResource(R.string.perm_record_audio_title),
                 description = stringResource(R.string.perm_record_audio_desc),
-                icon = Icons.Default.Mic,
+                icon = SolarIcons.Mic,
                 permission = android.Manifest.permission.RECORD_AUDIO
             ),
             PermissionItem(
                 title = stringResource(R.string.perm_bluetooth_title),
                 description = stringResource(R.string.perm_bluetooth_desc),
-                icon = Icons.Default.Bluetooth,
+                icon = SolarIcons.Bluetooth,
                 permission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) 
                     android.Manifest.permission.BLUETOOTH_CONNECT else null
             ),
             PermissionItem(
                 title = stringResource(R.string.perm_notifications_title),
                 description = stringResource(R.string.perm_notifications_desc),
-                icon = Icons.Default.Notifications,
+                icon = SolarIcons.Notifications,
                 permission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) 
                     android.Manifest.permission.POST_NOTIFICATIONS else null
             ),
             PermissionItem(
                 title = stringResource(R.string.perm_storage_title),
                 description = stringResource(R.string.perm_storage_desc),
-                icon = Icons.Default.Folder,
+                icon = SolarIcons.Folder,
                 permission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU)
                     android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE
             ),
             PermissionItem(
                 title = stringResource(R.string.onboarding_perm_manage_files_title),
                 description = stringResource(R.string.onboarding_perm_manage_files_desc),
-                icon = Icons.Default.Folder,
+                icon = SolarIcons.Folder,
                 isSaf = true
             )
         )

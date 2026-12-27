@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.content.Intent
 import android.os.Bundle
@@ -212,7 +213,7 @@ fun FolderBrowserScreen(onBack: () -> Unit) {
                             Surface(shape = CircleShape, color = topBarIconBg, modifier = Modifier.size(40.dp)) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = topBarIconTint,
                                         modifier = Modifier.size(24.dp)
@@ -255,7 +256,7 @@ fun FolderBrowserScreen(onBack: () -> Unit) {
                                 Surface(shape = CircleShape, color = topBarIconBg, modifier = Modifier.size(40.dp)) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            Icons.Default.Refresh,
+                                            SolarIcons.Refresh,
                                             contentDescription = stringResource(R.string.rescan_library),
                                             tint = topBarIconTint,
                                             modifier = Modifier.size(22.dp)
@@ -300,7 +301,7 @@ fun FolderBrowserScreen(onBack: () -> Unit) {
                             SettingsPreferenceItem(
                                 headlineText = folder.name,
                                 supportingText = if (folder.path.isNullOrBlank()) songCount else "${folder.path} • $songCount",
-                                icon = Icons.Default.Folder,
+                                icon = SolarIcons.Folder,
                                 position = sectionPosition(index, detectedFolders.size),
                                 trailingContent = {
                                     BouncySwitch(
@@ -329,7 +330,7 @@ fun FolderBrowserScreen(onBack: () -> Unit) {
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.system_folder_picker),
                     supportingText = stringResource(R.string.onboarding_perm_manage_files_desc),
-                    icon = Icons.Default.FolderOpen,
+                    icon = SolarIcons.FolderOpen,
                     position = SectionPosition.SINGLE,
                     onClick = { safLauncher.launch(null) }
                 )

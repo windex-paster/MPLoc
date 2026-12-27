@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Bundle
 import android.util.Log
@@ -256,7 +257,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
+                                SolarIcons.ArrowBack,
                                 contentDescription = "Back",
                                 tint = headerIconTint,
                                 modifier = Modifier.size(22.dp)
@@ -308,7 +309,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = if (alignments[textAlignIndex] == TextAlign.Start) Icons.AutoMirrored.Filled.FormatAlignLeft else Icons.Default.FormatAlignCenter,
+                                    imageVector = if (alignments[textAlignIndex] == TextAlign.Start) SolarIcons.AlignLeft else SolarIcons.AlignCenter,
                                     contentDescription = "Alineación",
                                     tint = headerIconTint,
                                     modifier = Modifier.size(17.dp)
@@ -369,7 +370,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Tune,
+                                    imageVector = SolarIcons.Tune,
                                     contentDescription = "Ajustar sincronización",
                                     tint = if (isOffsetActive && !useDarkChrome) MaterialTheme.colorScheme.onPrimaryContainer else headerIconTint,
                                     modifier = Modifier.size(17.dp)
@@ -397,7 +398,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Default.Edit,
+                                SolarIcons.Edit,
                                 contentDescription = stringResource(R.string.edit_lyrics),
                                 tint = if (showLyricsEditor && !useDarkChrome) MaterialTheme.colorScheme.onPrimaryContainer else headerIconTint,
                                 modifier = Modifier.size(18.dp)
@@ -594,7 +595,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Default.Lyrics,
+                                    SolarIcons.Lyrics,
                                     contentDescription = null,
                                     tint = if (isBlurActive) Color.White else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(36.dp)
@@ -624,7 +625,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 containerColor = if (isBlurActive) Color.White.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary
                             )
                         ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(SolarIcons.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.add_lyrics),
@@ -683,7 +684,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Default.MusicNote,
+                                    imageVector = androidx.compose.material.icons.SolarIcons.MusicNote,
                                     contentDescription = null,
                                     tint = color,
                                     modifier = Modifier.size(32.dp)

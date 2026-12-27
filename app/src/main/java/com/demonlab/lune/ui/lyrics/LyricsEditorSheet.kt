@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.lyrics
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.content.ClipboardManager
 import android.content.Context
@@ -309,7 +310,7 @@ fun LyricsEditorSheet(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Default.Close,
+                                    SolarIcons.Close,
                                     contentDescription = "Close",
                                     tint = sheetTextColor,
                                     modifier = Modifier.size(20.dp)
@@ -356,7 +357,7 @@ fun LyricsEditorSheet(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Default.DeleteOutline,
+                                        SolarIcons.Delete,
                                         contentDescription = stringResource(R.string.delete_custom_lyrics),
                                         tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(20.dp)
@@ -421,7 +422,7 @@ fun LyricsEditorSheet(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    Icons.Default.Edit,
+                                    SolarIcons.Edit,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                     tint = if (selectedTab == 0) tabIndicatorColor else sheetTextSecondaryColor
@@ -444,7 +445,7 @@ fun LyricsEditorSheet(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    Icons.Default.Timer,
+                                    SolarIcons.Stopwatch,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                     tint = if (selectedTab == 1) tabIndicatorColor else sheetTextSecondaryColor
@@ -502,7 +503,7 @@ fun LyricsEditorSheet(
                                 },
                                 label = { Text(stringResource(R.string.paste_clipboard)) },
                                 leadingIcon = {
-                                    Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(SolarIcons.Paste, contentDescription = null, modifier = Modifier.size(16.dp))
                                 },
                                 colors = chipColors,
                                 border = chipBorder,
@@ -517,7 +518,7 @@ fun LyricsEditorSheet(
                                 },
                                 label = { Text(stringResource(R.string.clear_lyrics)) },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(SolarIcons.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                                 },
                                 colors = chipColors,
                                 border = chipBorder,
@@ -583,7 +584,7 @@ fun LyricsEditorSheet(
                                     contentColor = sheetTextColor
                                 )
                             ) {
-                                Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(SolarIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(stringResource(R.string.import_lrc_file))
                             }
@@ -600,7 +601,7 @@ fun LyricsEditorSheet(
                                     contentColor = sheetTextColor
                                 )
                             ) {
-                                Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(SolarIcons.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(stringResource(R.string.export_lrc_file))
                             }
@@ -627,7 +628,7 @@ fun LyricsEditorSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    Icons.Default.Info,
+                                    SolarIcons.Info,
                                     contentDescription = null,
                                     tint = sheetTextColor,
                                     modifier = Modifier.size(18.dp)
@@ -770,7 +771,7 @@ fun LyricsEditorSheet(
                                                     },
                                                     modifier = Modifier.size(28.dp)
                                                 ) {
-                                                    Icon(Icons.Default.Clear, contentDescription = "Clear", tint = sheetTextSecondaryColor, modifier = Modifier.size(16.dp))
+                                                    Icon(SolarIcons.Close, contentDescription = "Clear", tint = sheetTextSecondaryColor, modifier = Modifier.size(16.dp))
                                                 }
                                             }
                                         }
@@ -838,7 +839,7 @@ fun LyricsEditorSheet(
                                         modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
-                                            Icons.Default.Replay,
+                                            SolarIcons.Restart,
                                             contentDescription = "-3s",
                                             tint = sheetTextColor,
                                             modifier = Modifier.size(28.dp)
@@ -874,7 +875,7 @@ fun LyricsEditorSheet(
                                             } else MaterialTheme.colorScheme.onPrimary
                                         )
                                     ) {
-                                        Icon(Icons.Default.TouchApp, contentDescription = null, modifier = Modifier.size(24.dp))
+                                        Icon(SolarIcons.TouchApp, contentDescription = null, modifier = Modifier.size(24.dp))
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             stringResource(R.string.sync_tap_button),
@@ -892,7 +893,7 @@ fun LyricsEditorSheet(
                                         modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
-                                            if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                            if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
                                             contentDescription = "Play/Pause",
                                             tint = sheetTextColor,
                                             modifier = Modifier.size(32.dp)

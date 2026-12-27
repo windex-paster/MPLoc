@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Bundle
 import android.content.Intent
@@ -465,13 +466,13 @@ fun SettingsScreen(
     if (showSectionCustomizationDialog) {
         var tempHiddenTabs by remember { mutableStateOf(hiddenSectionTabs) }
         val sectionItems = listOf(
-            "ALL" to (stringResource(R.string.tab_all) to Icons.Default.MusicNote),
-            "FAVORITES" to (stringResource(R.string.tab_favorites) to Icons.Default.Favorite),
-            "PLAYLISTS" to (stringResource(R.string.playlists) to Icons.AutoMirrored.Filled.QueueMusic),
-            "ALBUMS" to (stringResource(R.string.tab_albums_real) to Icons.Default.Album),
-            "ARTISTS" to (stringResource(R.string.tab_artists) to Icons.Default.Person),
-            "GENRES" to (stringResource(R.string.tab_genres) to Icons.Default.Category),
-            "FOLDERS" to (stringResource(R.string.tab_folders) to Icons.Default.Folder)
+            "ALL" to (stringResource(R.string.tab_all) to SolarIcons.MusicNote),
+            "FAVORITES" to (stringResource(R.string.tab_favorites) to SolarIcons.Heart),
+            "PLAYLISTS" to (stringResource(R.string.playlists) to SolarIcons.QueueMusic),
+            "ALBUMS" to (stringResource(R.string.tab_albums_real) to SolarIcons.Album),
+            "ARTISTS" to (stringResource(R.string.tab_artists) to SolarIcons.Person),
+            "GENRES" to (stringResource(R.string.tab_genres) to SolarIcons.Category),
+            "FOLDERS" to (stringResource(R.string.tab_folders) to SolarIcons.Folder)
         )
 
         AlertDialog(
@@ -788,7 +789,7 @@ fun SettingsScreen(
                     else -> context.getString(R.string.theme_auto)
                 },
                 section = themeSectionTitle,
-                icon = if (isDarkTheme) Icons.Default.DarkMode else Icons.Default.LightMode,
+                icon = if (isDarkTheme) SolarIcons.DarkMode else SolarIcons.LightMode,
                 keywords = listOf("tema", "theme", "modo oscuro", "modo claro", "dark", "light", "sistema"),
                 onClick = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) }
             ),
@@ -797,7 +798,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.amoled_pitch_black),
                 description = context.getString(R.string.amoled_pitch_black_desc),
                 section = themeSectionTitle,
-                icon = Icons.Default.PhoneAndroid,
+                icon = SolarIcons.Smartphone,
                 keywords = listOf("amoled", "pitch black", "negro", "puro", "oscuro", "bateria", "oled"),
                 onClick = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) }
             ),
@@ -806,7 +807,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.use_custom_colors),
                 description = context.getString(R.string.use_custom_colors_desc),
                 section = themeSectionTitle,
-                icon = Icons.Default.Palette,
+                icon = SolarIcons.Palette,
                 keywords = listOf("colores", "colors", "paleta", "palette", "acento", "accent", "personalizado"),
                 onClick = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) }
             ),
@@ -815,7 +816,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.blur),
                 description = context.getString(R.string.blur_desc),
                 section = themeSectionTitle,
-                icon = Icons.Default.BlurOn,
+                icon = SolarIcons.Blur,
                 keywords = listOf("blur", "desenfoque", "efecto blur", "vidrio", "glass", "fondo desenfocado"),
                 onClick = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) }
             ),
@@ -824,7 +825,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.font_customization),
                 description = context.getString(R.string.font_customization_desc),
                 section = themeSectionTitle,
-                icon = Icons.Default.TextFields,
+                icon = SolarIcons.TextFields,
                 keywords = listOf("font", "fuente", "tipografia", "typography", "letras", "tamano"),
                 onClick = { context.startActivity(Intent(context, FontCustomizationActivity::class.java)) }
             ),
@@ -838,7 +839,7 @@ fun SettingsScreen(
                     else -> context.getString(R.string.app_icon_default)
                 },
                 section = themeSectionTitle,
-                icon = Icons.Default.Apps,
+                icon = SolarIcons.Apps,
                 keywords = listOf("icon", "icono", "app icon", "logo", "launcher"),
                 onClick = { showAppIconDialog = true }
             ),
@@ -849,7 +850,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.player_customization),
                 description = context.getString(R.string.player_customization_desc),
                 section = playerSectionTitle,
-                icon = Icons.Default.PlayCircle,
+                icon = SolarIcons.PlayCircle,
                 keywords = listOf("player", "reproductor", "caratula", "cover", "onda", "waveform", "controles", "personalizar"),
                 onClick = { context.startActivity(Intent(context, PlayerCustomizationActivity::class.java)) }
             ),
@@ -858,7 +859,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.lyrics_on_cover_title),
                 description = context.getString(R.string.lyrics_on_cover_desc),
                 section = playerSectionTitle,
-                icon = Icons.Default.Lyrics,
+                icon = SolarIcons.Lyrics,
                 keywords = listOf("lyrics", "letras", "cover", "caratula", "portada", "lrc", "sincronizadas"),
                 onClick = { context.startActivity(Intent(context, PlayerCustomizationActivity::class.java)) }
             ),
@@ -867,7 +868,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.cinematic_player),
                 description = context.getString(R.string.cinematic_player_desc),
                 section = playerSectionTitle,
-                icon = Icons.Default.Movie,
+                icon = SolarIcons.Movie,
                 keywords = listOf("cinematic", "cinematico", "pantalla completa", "inmersivo", "capa em tela cheia"),
                 onClick = {
                     val newVal = !isCinematicPlayerEnabled
@@ -884,7 +885,7 @@ fun SettingsScreen(
                     else -> context.getString(R.string.shape_default)
                 },
                 section = playerSectionTitle,
-                icon = Icons.Default.Album,
+                icon = SolarIcons.Album,
                 keywords = listOf("cover shape", "forma caratula", "squircle", "cuadrada", "circulo", "redondeada"),
                 onClick = { showCoverShapeDialog = true }
             ),
@@ -893,7 +894,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.progress_bar_style_title),
                 description = if (progressBarStyle == 1) context.getString(R.string.progress_bar_wave) else context.getString(R.string.progress_bar_classic),
                 section = playerSectionTitle,
-                icon = Icons.Default.Equalizer,
+                icon = SolarIcons.EqualizerSquare,
                 keywords = listOf("progress bar", "barra de progreso", "onda", "wave", "lineal"),
                 onClick = {
                     val newStyle = if (progressBarStyle == 1) 0 else 1
@@ -906,7 +907,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.player_gradient_background),
                 description = context.getString(R.string.player_gradient_background_desc),
                 section = playerSectionTitle,
-                icon = Icons.Default.Gradient,
+                icon = SolarIcons.Gradient,
                 keywords = listOf("degradado", "gradient", "fondo reproductor", "ambient", "ambiental", "desfoque"),
                 onClick = {
                     val newVal = !isPlayerGradientBackgroundEnabled
@@ -919,7 +920,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.cover_spin),
                 description = context.getString(R.string.cover_spin_desc),
                 section = playerSectionTitle,
-                icon = Icons.Default.Refresh,
+                icon = SolarIcons.Refresh,
                 keywords = listOf("girar", "rotar", "spin", "animacion caratula", "disco giratorio"),
                 onClick = {
                     val newVal = !coverSpin
@@ -932,7 +933,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.cover_vinyl),
                 description = context.getString(R.string.cover_vinyl_desc),
                 section = playerSectionTitle,
-                icon = Icons.Default.Album,
+                icon = SolarIcons.Album,
                 keywords = listOf("vinilo", "vinyl", "disco vinilo", "anillo vinilo"),
                 onClick = {
                     val newVal = !coverVinylEffect
@@ -945,7 +946,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.quick_player),
                 description = context.getString(R.string.use_quick_player_desc),
                 section = playerSectionTitle,
-                icon = Icons.Default.Speed,
+                icon = SolarIcons.Stopwatch,
                 keywords = listOf("quick player", "reproductor rapido", "mini", "modal", "flotante"),
                 onClick = {
                     val newVal = !useQuickPlayer
@@ -958,7 +959,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.gesture),
                 description = context.getString(R.string.enable_gestures_desc),
                 section = playerSectionTitle,
-                icon = Icons.Default.Gesture,
+                icon = SolarIcons.Gesture,
                 keywords = listOf("gestos", "gesture", "swipe", "deslizar", "mini reproductor"),
                 onClick = { context.startActivity(Intent(context, PlayerCustomizationActivity::class.java)) }
             ),
@@ -969,7 +970,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.eq_title),
                 description = context.getString(R.string.audio_settings_desc),
                 section = audioSettingsSectionTitle,
-                icon = Icons.Default.Equalizer,
+                icon = SolarIcons.EqualizerSquare,
                 keywords = listOf("equalizer", "ecualizador", "eq", "bass", "graves", "presets", "sonido", "audio"),
                 onClick = { context.startActivity(Intent(context, EqualizerActivity::class.java)) }
             ),
@@ -978,7 +979,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.advanced_audio_settings),
                 description = context.getString(R.string.advanced_audio_settings_desc),
                 section = audioSettingsSectionTitle,
-                icon = Icons.Default.Tune,
+                icon = SolarIcons.Tune,
                 keywords = listOf("audio", "avanzado", "hifi", "32bit", "exclusive", "crossfade", "loop"),
                 onClick = { context.startActivity(Intent(context, AudioSettingsActivity::class.java)) }
             ),
@@ -987,7 +988,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.hifi_badge),
                 description = context.getString(R.string.hifi_badge_desc),
                 section = audioSettingsSectionTitle,
-                icon = Icons.Default.HighQuality,
+                icon = SolarIcons.HighQuality,
                 keywords = listOf("hifi", "hi-res", "badge", "insignia", "etiqueta", "lossless", "flac"),
                 onClick = {
                     val newVal = !enableHiFi
@@ -1000,7 +1001,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.audio_32bit_float),
                 description = context.getString(R.string.audio_32bit_float_desc),
                 section = audioSettingsSectionTitle,
-                icon = Icons.Default.Equalizer,
+                icon = SolarIcons.EqualizerSquare,
                 keywords = listOf("32bit", "32 bits", "float", "flotante", "precision", "dsp"),
                 onClick = {
                     val newVal = !is32BitFloatEnabled
@@ -1013,7 +1014,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.audio_exclusive_mode),
                 description = context.getString(R.string.audio_exclusive_mode_desc),
                 section = audioSettingsSectionTitle,
-                icon = Icons.Default.MusicNote,
+                icon = SolarIcons.MusicNote,
                 keywords = listOf("exclusivo", "exclusive", "focus", "enfoque de audio", "aaudio"),
                 onClick = {
                     val newVal = !isExclusiveModeEnabled
@@ -1026,7 +1027,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.crossfade_time),
                 description = if (crossfadeDurationSeconds > 0) "${crossfadeDurationSeconds}s" else context.getString(R.string.disabled),
                 section = audioSettingsSectionTitle,
-                icon = Icons.Default.Tune,
+                icon = SolarIcons.Tune,
                 keywords = listOf("crossfade", "transicion", "desvanecer", "fundido", "mezcla"),
                 onClick = { showCrossfadeDialog = true }
             ),
@@ -1035,7 +1036,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.seamless_looping),
                 description = context.getString(R.string.seamless_looping_desc),
                 section = audioSettingsSectionTitle,
-                icon = Icons.Default.AllInclusive,
+                icon = SolarIcons.Repeat,
                 keywords = listOf("seamless", "loop", "bucle", "continuo", "gapless", "sin pausas"),
                 onClick = {
                     val newVal = !seamlessLooping
@@ -1049,7 +1050,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.keep_screen_on),
                 description = context.getString(R.string.keep_screen_on_desc),
                 section = audioSettingsSectionTitle,
-                icon = Icons.Default.LightMode,
+                icon = SolarIcons.LightMode,
                 keywords = listOf("screen", "display", "pantalla", "luz", "encendida", "awake"),
                 onClick = {
                     val newVal = !keepScreenOn
@@ -1062,7 +1063,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.stop_on_task_removed),
                 description = context.getString(R.string.stop_on_task_removed_desc),
                 section = audioSettingsSectionTitle,
-                icon = Icons.AutoMirrored.Filled.ExitToApp,
+                icon = SolarIcons.ExitToApp,
                 keywords = listOf("recientes", "recent apps", "cerrar app", "stop", "detener", "task removed"),
                 onClick = {
                     val newVal = !stopOnTaskRemoved
@@ -1077,7 +1078,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.rescan_library),
                 description = context.getString(R.string.rescan_library_desc),
                 section = librarySectionTitle,
-                icon = Icons.Default.Sync,
+                icon = SolarIcons.Refresh,
                 keywords = listOf("scan", "escanear", "sync", "sincronizar", "refresh", "actualizar", "biblioteca"),
                 onClick = {
                     if (!isScanningLibrary) {
@@ -1099,7 +1100,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.manage_audio_folders),
                 description = context.getString(R.string.manage_audio_folders_desc),
                 section = librarySectionTitle,
-                icon = Icons.Default.Folder,
+                icon = SolarIcons.Folder,
                 keywords = listOf("carpetas", "folders", "dossiers", "archivos", "excluir", "exclure", "exclude", "recordings", "importar", "directorio"),
                 onClick = { context.startActivity(Intent(context, FolderBrowserActivity::class.java)) }
             ),
@@ -1112,7 +1113,7 @@ fun SettingsScreen(
                     context.getString(R.string.hidden_songs_desc)
                 },
                 section = librarySectionTitle,
-                icon = Icons.Default.VisibilityOff,
+                icon = SolarIcons.VisibilityOff,
                 keywords = listOf("ocultas", "hidden", "ocultar", "hide", "unhide", "desocultar"),
                 onClick = { context.startActivity(Intent(context, HiddenSongsActivity::class.java)) }
             ),
@@ -1130,7 +1131,7 @@ fun SettingsScreen(
                     else -> context.getString(R.string.sort_alphabetical)
                 },
                 section = librarySectionTitle,
-                icon = Icons.Default.Album,
+                icon = SolarIcons.Album,
                 keywords = listOf("album", "albums", "sort", "ordenar", "albumes"),
                 onClick = { showAlbumSortDialog = true }
             ),
@@ -1148,7 +1149,7 @@ fun SettingsScreen(
                     else -> context.getString(R.string.sort_alphabetical)
                 },
                 section = librarySectionTitle,
-                icon = Icons.Default.Person,
+                icon = SolarIcons.Person,
                 keywords = listOf("artist", "artistas", "sort", "ordenar"),
                 onClick = { showArtistSortDialog = true }
             ),
@@ -1166,7 +1167,7 @@ fun SettingsScreen(
                     else -> context.getString(R.string.sort_alphabetical)
                 },
                 section = librarySectionTitle,
-                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                icon = SolarIcons.PlaylistPlay,
                 keywords = listOf("playlist", "playlists", "listas", "sort", "ordenar"),
                 onClick = { showPlaylistSortDialog = true }
             ),
@@ -1175,7 +1176,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.section_customization),
                 description = context.getString(R.string.section_customization_desc),
                 section = librarySectionTitle,
-                icon = Icons.Default.ViewAgenda,
+                icon = SolarIcons.ViewAgenda,
                 keywords = listOf("secciones", "sections", "tabs", "pestanas", "ocultar pestanas", "inicio"),
                 onClick = { showSectionCustomizationDialog = true }
             ),
@@ -1186,7 +1187,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.export_playlists),
                 description = context.getString(R.string.export_playlists_desc),
                 section = backupSectionTitle,
-                icon = Icons.Default.CloudDownload,
+                icon = SolarIcons.CloudDownload,
                 keywords = listOf("export", "exportar", "backup", "copia", "seguridad", "guardar"),
                 onClick = { exportLauncher.launch("playlists_backup.json") }
             ),
@@ -1195,7 +1196,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.import_playlists),
                 description = context.getString(R.string.import_playlists_desc),
                 section = backupSectionTitle,
-                icon = Icons.Default.Refresh,
+                icon = SolarIcons.Refresh,
                 keywords = listOf("import", "importar", "restore", "restaurar", "backup", "cargar"),
                 onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream")) }
             ),
@@ -1208,7 +1209,7 @@ fun SettingsScreen(
                     context.getString(R.string.auto_sync_requires_export)
                 },
                 section = backupSectionTitle,
-                icon = Icons.Default.Sync,
+                icon = SolarIcons.Refresh,
                 keywords = listOf("auto", "sync", "sincronizacion", "automatica", "backup", "respaldo"),
                 onClick = if (hasExportDestination) {
                     {
@@ -1226,7 +1227,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.show_ai_section),
                 description = context.getString(R.string.show_ai_section_desc),
                 section = privacyAiSectionTitle,
-                icon = Icons.Default.AutoAwesome,
+                icon = SolarIcons.Sparkles,
                 keywords = listOf("ai", "ia", "inteligencia artificial", "recomendaciones", "mezclas", "mixes"),
                 onClick = {
                     val newVal = !showAiSection
@@ -1239,7 +1240,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.reset_ai_habits),
                 description = context.getString(R.string.reset_ai_habits_desc),
                 section = privacyAiSectionTitle,
-                icon = Icons.Default.DeleteForever,
+                icon = SolarIcons.DeleteForever,
                 keywords = listOf("redefinir", "reset", "restablecer", "habitos", "aprendizaje", "ai", "ia"),
                 onClick = { showResetAiDialog = true }
             ),
@@ -1250,7 +1251,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.haptic_vibration),
                 description = context.getString(R.string.haptic_vibration_desc),
                 section = systemSectionTitle,
-                icon = Icons.Default.PhoneAndroid,
+                icon = SolarIcons.Smartphone,
                 keywords = listOf("vibracion", "vibration", "haptico", "haptic", "tactil"),
                 onClick = {
                     val newVal = !isHapticVibrationEnabled
@@ -1263,7 +1264,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.scroll_to_top_button),
                 description = context.getString(R.string.scroll_to_top_button_desc),
                 section = systemSectionTitle,
-                icon = Icons.Default.KeyboardArrowUp,
+                icon = SolarIcons.ChevronUp,
                 keywords = listOf("scroll", "arriba", "volver arriba", "boton arriba"),
                 onClick = {
                     val newVal = !isScrollToTopEnabled
@@ -1276,7 +1277,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.widget_customization),
                 description = context.getString(R.string.widget_customization_desc),
                 section = systemSectionTitle,
-                icon = Icons.Default.Widgets,
+                icon = SolarIcons.Widgets,
                 keywords = listOf("widget", "widgets", "pantalla inicio", "home screen"),
                 onClick = { context.startActivity(Intent(context, WidgetCustomizationActivity::class.java)) }
             ),
@@ -1297,7 +1298,7 @@ fun SettingsScreen(
                     else -> context.getString(R.string.lang_system)
                 },
                 section = systemSectionTitle,
-                icon = Icons.Default.Language,
+                icon = SolarIcons.Language,
                 keywords = listOf("idioma", "language", "lenguaje", "traduccion"),
                 onClick = { showLanguageDialog = true }
             ),
@@ -1306,7 +1307,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.permissions),
                 description = context.getString(R.string.permissions_desc),
                 section = aboutSectionTitle,
-                icon = Icons.Default.Security,
+                icon = SolarIcons.Security,
                 keywords = listOf("permissions", "permisos", "storage", "notifications", "security"),
                 onClick = { context.startActivity(Intent(context, PermissionsActivity::class.java)) }
             ),
@@ -1315,7 +1316,7 @@ fun SettingsScreen(
                 title = context.getString(R.string.about),
                 description = "MPLoc v${BuildConfig.VERSION_NAME}",
                 section = aboutSectionTitle,
-                icon = Icons.Default.Info,
+                icon = SolarIcons.Info,
                 keywords = listOf("about", "acerca", "info", "version", "changelog", "github"),
                 onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
             )
@@ -1417,7 +1418,7 @@ fun SettingsScreen(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                Icons.AutoMirrored.Filled.ArrowBack,
+                                                SolarIcons.ArrowBack,
                                                 contentDescription = stringResource(R.string.cd_back),
                                                 tint = settingsTitleColor,
                                                 modifier = Modifier.size(22.dp)
@@ -1439,7 +1440,7 @@ fun SettingsScreen(
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
-                                                    Icons.Default.Close,
+                                                    SolarIcons.Close,
                                                     contentDescription = "Clear",
                                                     tint = settingsTitleColor,
                                                     modifier = Modifier.size(20.dp)
@@ -1477,7 +1478,7 @@ fun SettingsScreen(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                Icons.AutoMirrored.Filled.ArrowBack,
+                                                SolarIcons.ArrowBack,
                                                 contentDescription = stringResource(R.string.cd_back),
                                                 tint = settingsTitleColor,
                                                 modifier = Modifier.size(22.dp)
@@ -1498,7 +1499,7 @@ fun SettingsScreen(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                Icons.Default.Search,
+                                                SolarIcons.Search,
                                                 contentDescription = stringResource(R.string.search_settings),
                                                 tint = settingsTitleColor,
                                                 modifier = Modifier.size(22.dp)
@@ -1541,7 +1542,7 @@ fun SettingsScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.Search,
+                                        imageVector = SolarIcons.Search,
                                         contentDescription = null,
                                         tint = if (isBlurActive) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(36.dp)
@@ -1606,9 +1607,9 @@ fun SettingsScreen(
                         val themeIconBg = if (useDarkSettings) Color(0xFF262626) else Color(0xFFF0F0F4)
                         val themeIconTint = if (useDarkSettings) Color(0xFFEAEAEF) else Color(0xFF1C1C1E)
                         val themeOptions = listOf(
-                            Triple(1, stringResource(R.string.theme_light), Icons.Default.LightMode),
-                            Triple(2, stringResource(R.string.theme_dark), Icons.Default.DarkMode),
-                            Triple(0, stringResource(R.string.theme_auto), Icons.Outlined.BrightnessAuto)
+                            Triple(1, stringResource(R.string.theme_light), SolarIcons.LightMode),
+                            Triple(2, stringResource(R.string.theme_dark), SolarIcons.DarkMode),
+                            Triple(0, stringResource(R.string.theme_auto), SolarIcons.BrightnessAuto)
                         )
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
@@ -1632,9 +1633,9 @@ fun SettingsScreen(
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = when (themeMode) {
-                                                    1 -> Icons.Default.LightMode
-                                                    2 -> Icons.Default.DarkMode
-                                                    else -> Icons.Outlined.BrightnessAuto
+                                                    1 -> SolarIcons.LightMode
+                                                    2 -> SolarIcons.DarkMode
+                                                    else -> SolarIcons.BrightnessAuto
                                                 },
                                                 contentDescription = null,
                                                 tint = themeIconTint,
@@ -1663,7 +1664,7 @@ fun SettingsScreen(
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowRight,
+                                        imageVector = SolarIcons.ChevronRight,
                                         contentDescription = null,
                                         tint = Color(0xFF6E6E73),
                                         modifier = Modifier.size(20.dp)
@@ -1734,7 +1735,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.font_customization),
                             supportingText = stringResource(R.string.font_customization_desc),
-                            icon = Icons.Default.TextFields,
+                            icon = SolarIcons.TextFields,
                             position = SectionPosition.MIDDLE,
                             onClick = { context.startActivity(Intent(context, FontCustomizationActivity::class.java)) }
                         )
@@ -1747,7 +1748,7 @@ fun SettingsScreen(
                                 AppIconManager.ICON_MONO_BLACK -> stringResource(R.string.app_icon_mono_black)
                                 else -> stringResource(R.string.app_icon_default)
                             },
-                            icon = Icons.Default.Apps,
+                            icon = SolarIcons.Apps,
                             position = SectionPosition.LAST,
                             onClick = { showAppIconDialog = true }
                         )
@@ -1762,7 +1763,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.player_customization),
                             supportingText = stringResource(R.string.player_customization_desc),
-                            icon = Icons.Default.PlayCircle,
+                            icon = SolarIcons.PlayCircle,
                             position = SectionPosition.FIRST,
                             onClick = { context.startActivity(Intent(context, PlayerCustomizationActivity::class.java)) }
                         )
@@ -1770,7 +1771,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.cinematic_player),
                             supportingText = stringResource(R.string.cinematic_player_desc),
-                            icon = Icons.Default.Movie,
+                            icon = SolarIcons.Movie,
                             position = SectionPosition.MIDDLE,
                             trailingContent = {
                                 SettingsMonochromeSwitch(
@@ -1786,7 +1787,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.player_gradient_background),
                             supportingText = stringResource(R.string.player_gradient_background_desc),
-                            icon = Icons.Default.Gradient,
+                            icon = SolarIcons.Gradient,
                             position = SectionPosition.LAST,
                             trailingContent = {
                                 SettingsMonochromeSwitch(
@@ -1809,7 +1810,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.advanced_audio_settings),
                             supportingText = stringResource(R.string.advanced_audio_settings_desc),
-                            icon = Icons.Default.Tune,
+                            icon = SolarIcons.Tune,
                             position = SectionPosition.FIRST,
                             onClick = { context.startActivity(Intent(context, AudioSettingsActivity::class.java)) }
                         )
@@ -1817,7 +1818,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.keep_screen_on),
                             supportingText = stringResource(R.string.keep_screen_on_desc),
-                            icon = Icons.Default.LightMode,
+                            icon = SolarIcons.LightMode,
                             position = SectionPosition.LAST,
                             trailingContent = {
                                 SettingsMonochromeSwitch(
@@ -1840,7 +1841,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.rescan_library),
                             supportingText = stringResource(R.string.rescan_library_desc),
-                            icon = Icons.Default.Sync,
+                            icon = SolarIcons.Refresh,
                             position = SectionPosition.FIRST,
                             trailingContent = if (isScanningLibrary) {
                                 {
@@ -1882,7 +1883,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.manage_audio_folders),
                             supportingText = folderSupportingText,
-                            icon = Icons.Default.Folder,
+                            icon = SolarIcons.Folder,
                             position = SectionPosition.MIDDLE,
                             onClick = { context.startActivity(Intent(context, FolderBrowserActivity::class.java)) }
                         )
@@ -1895,7 +1896,7 @@ fun SettingsScreen(
                             } else {
                                 stringResource(R.string.hidden_songs_desc)
                             },
-                            icon = Icons.Default.VisibilityOff,
+                            icon = SolarIcons.VisibilityOff,
                             position = SectionPosition.MIDDLE,
                             onClick = { context.startActivity(Intent(context, HiddenSongsActivity::class.java)) }
                         )
@@ -1903,7 +1904,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.default_album_sorting),
                             supportingText = getSortOptionLabel(defaultAlbumSort),
-                            icon = Icons.Default.Album,
+                            icon = SolarIcons.Album,
                             position = SectionPosition.MIDDLE,
                             onClick = { showAlbumSortDialog = true }
                         )
@@ -1911,7 +1912,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.default_artist_sorting),
                             supportingText = getSortOptionLabel(defaultArtistSort),
-                            icon = Icons.Default.Person,
+                            icon = SolarIcons.Person,
                             position = SectionPosition.MIDDLE,
                             onClick = { showArtistSortDialog = true }
                         )
@@ -1919,7 +1920,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.default_playlist_sorting),
                             supportingText = getSortOptionLabel(defaultPlaylistSort),
-                            icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                            icon = SolarIcons.PlaylistPlay,
                             position = SectionPosition.MIDDLE,
                             onClick = { showPlaylistSortDialog = true }
                         )
@@ -1927,7 +1928,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.section_customization),
                             supportingText = stringResource(R.string.section_customization_desc),
-                            icon = Icons.Default.ViewAgenda,
+                            icon = SolarIcons.ViewAgenda,
                             position = SectionPosition.LAST,
                             onClick = { showSectionCustomizationDialog = true }
                         )
@@ -1952,7 +1953,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.export_playlists),
                             supportingText = stringResource(R.string.export_playlists_desc),
-                            icon = Icons.Default.CloudDownload,
+                            icon = SolarIcons.CloudDownload,
                             position = SectionPosition.FIRST,
                             onClick = { exportLauncher.launch("playlists_backup.json") }
                         )
@@ -1960,7 +1961,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.import_playlists),
                             supportingText = stringResource(R.string.import_playlists_desc),
-                            icon = Icons.Default.Refresh,
+                            icon = SolarIcons.Refresh,
                             position = SectionPosition.MIDDLE,
                             onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream")) }
                         )
@@ -1973,7 +1974,7 @@ fun SettingsScreen(
                             } else {
                                 stringResource(R.string.auto_sync_requires_export)
                             },
-                            icon = Icons.Default.Sync,
+                            icon = SolarIcons.Refresh,
                             position = SectionPosition.LAST,
                             trailingContent = {
                                 SettingsMonochromeSwitch(
@@ -2000,7 +2001,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.show_ai_section),
                             supportingText = stringResource(R.string.show_ai_section_desc),
-                            icon = Icons.Default.AutoAwesome,
+                            icon = SolarIcons.Sparkles,
                             position = SectionPosition.FIRST,
                             trailingContent = {
                                 SettingsMonochromeSwitch(
@@ -2016,7 +2017,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.reset_ai_habits),
                             supportingText = stringResource(R.string.reset_ai_habits_desc),
-                            icon = Icons.Default.DeleteForever,
+                            icon = SolarIcons.DeleteForever,
                             position = SectionPosition.LAST,
                             isDestructive = true,
                             onClick = { showResetAiDialog = true }
@@ -2032,7 +2033,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.haptic_vibration),
                             supportingText = stringResource(R.string.haptic_vibration_desc),
-                            icon = Icons.Default.PhoneAndroid,
+                            icon = SolarIcons.Smartphone,
                             position = SectionPosition.FIRST,
                             trailingContent = {
                                 SettingsMonochromeSwitch(
@@ -2048,7 +2049,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.scroll_to_top_button),
                             supportingText = stringResource(R.string.scroll_to_top_button_desc),
-                            icon = Icons.Default.KeyboardArrowUp,
+                            icon = SolarIcons.ChevronUp,
                             position = SectionPosition.MIDDLE,
                             trailingContent = {
                                 SettingsMonochromeSwitch(
@@ -2064,7 +2065,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.widget_customization),
                             supportingText = stringResource(R.string.widget_customization_desc),
-                            icon = Icons.Default.Widgets,
+                            icon = SolarIcons.Widgets,
                             position = SectionPosition.MIDDLE,
                             onClick = { context.startActivity(Intent(context, WidgetCustomizationActivity::class.java)) }
                         )
@@ -2084,7 +2085,7 @@ fun SettingsScreen(
                                 "pl" -> stringResource(R.string.lang_polish)
                                 else -> stringResource(R.string.lang_system)
                             },
-                            icon = Icons.Default.Language,
+                            icon = SolarIcons.Language,
                             position = SectionPosition.LAST,
                             onClick = { showLanguageDialog = true }
                         )
@@ -2099,7 +2100,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.permissions),
                             supportingText = stringResource(R.string.permissions_desc),
-                            icon = Icons.Default.Security,
+                            icon = SolarIcons.Security,
                             position = SectionPosition.FIRST,
                             onClick = { context.startActivity(Intent(context, PermissionsActivity::class.java)) }
                         )
@@ -2107,7 +2108,7 @@ fun SettingsScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.about),
                             supportingText = "MPLoc v${BuildConfig.VERSION_NAME}",
-                            icon = Icons.Default.Info,
+                            icon = SolarIcons.Info,
                             position = SectionPosition.LAST,
                             onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }
                         )
@@ -2329,7 +2330,7 @@ fun SettingsPreferenceItem(
                 } else if (onClick != null) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowRight,
+                        imageVector = SolarIcons.ChevronRight,
                         contentDescription = null,
                         tint = Color(0xFF6E6E73),
                         modifier = Modifier.size(20.dp)
@@ -2405,7 +2406,7 @@ fun BackupWarningCard(onDismiss: () -> Unit) {
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.Info,
+                imageVector = SolarIcons.Info,
                 contentDescription = null,
                 tint = iconTint,
                 modifier = Modifier.size(24.dp)
@@ -2439,7 +2440,7 @@ fun BackupWarningCard(onDismiss: () -> Unit) {
                     .background(btnBg)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Close,
+                    imageVector = SolarIcons.Close,
                     contentDescription = "Close",
                     tint = btnTint,
                     modifier = Modifier.size(16.dp)

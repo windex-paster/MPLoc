@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.sheets
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -156,7 +157,7 @@ fun UpdateChangelogSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.RocketLaunch,
+                        imageVector = SolarIcons.Rocket,
                         contentDescription = null,
                         modifier = Modifier.size(32.dp),
                         tint = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.primary
@@ -193,7 +194,7 @@ fun UpdateChangelogSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.NewReleases,
+                            imageVector = SolarIcons.NewReleases,
                             contentDescription = null,
                             modifier = Modifier.size(15.dp),
                             tint = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.primary
@@ -270,7 +271,7 @@ fun UpdateChangelogSheet(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
+                                        imageVector = SolarIcons.Sparkles,
                                         contentDescription = null,
                                         modifier = Modifier.size(13.dp),
                                         tint = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.primary

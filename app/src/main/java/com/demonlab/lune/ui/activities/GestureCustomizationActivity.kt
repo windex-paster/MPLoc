@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -116,7 +117,7 @@ fun GestureCustomizationScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -145,7 +146,7 @@ fun GestureCustomizationScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.enable_gestures),
                         supportingText = stringResource(R.string.enable_gestures_desc),
-                        icon = Icons.Default.Gesture,
+                        icon = SolarIcons.Gesture,
                         position = SectionPosition.FIRST,
                         trailingContent = {
                             BouncySwitch(
@@ -156,7 +157,7 @@ fun GestureCustomizationScreen(
                                 },
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (isGesturesEnabled) Icons.Default.Check else Icons.Default.Close,
+                                        imageVector = if (isGesturesEnabled) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )
@@ -168,7 +169,7 @@ fun GestureCustomizationScreen(
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.change_gesture),
                         supportingText = stringResource(R.string.change_gesture_desc),
-                        icon = Icons.Default.SwipeUp,
+                        icon = SolarIcons.ArrowUp,
                         position = SectionPosition.LAST,
                         onClick = { showSwipeUpOptions = true }
                     )

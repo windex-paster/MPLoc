@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.activities
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -119,7 +120,7 @@ fun BlurCustomizationScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        SolarIcons.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -150,7 +151,7 @@ fun BlurCustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.enable_blur),
                     supportingText = stringResource(R.string.enable_blur_desc),
-                    icon = Icons.Default.BlurOn,
+                    icon = SolarIcons.Blur,
                     position = masterPosition,
                     trailingContent = {
                         BouncySwitch(
@@ -160,7 +161,7 @@ fun BlurCustomizationScreen(
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isBlurEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (isBlurEnabled) SolarIcons.Check else SolarIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -178,7 +179,7 @@ fun BlurCustomizationScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.blur_dark_mode),
                             supportingText = stringResource(R.string.blur_dark_mode_desc),
-                            icon = Icons.Default.DarkMode,
+                            icon = SolarIcons.DarkMode,
                             position = SectionPosition.MIDDLE,
                             trailingContent = {
                                 BouncySwitch(
@@ -191,7 +192,7 @@ fun BlurCustomizationScreen(
                                     },
                                     thumbContent = {
                                         Icon(
-                                            imageVector = if (isBlurDarkMode) Icons.Default.Check else Icons.Default.Close,
+                                            imageVector = if (isBlurDarkMode) SolarIcons.Check else SolarIcons.Close,
                                             contentDescription = null,
                                             modifier = Modifier.size(SwitchDefaults.IconSize)
                                         )
@@ -203,7 +204,7 @@ fun BlurCustomizationScreen(
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.blur_light_mode),
                             supportingText = stringResource(R.string.blur_light_mode_desc),
-                            icon = Icons.Default.LightMode,
+                            icon = SolarIcons.LightMode,
                             position = SectionPosition.LAST,
                             trailingContent = {
                                 BouncySwitch(
@@ -216,7 +217,7 @@ fun BlurCustomizationScreen(
                                     },
                                     thumbContent = {
                                         Icon(
-                                            imageVector = if (isBlurLightMode) Icons.Default.Check else Icons.Default.Close,
+                                            imageVector = if (isBlurLightMode) SolarIcons.Check else SolarIcons.Close,
                                             contentDescription = null,
                                             modifier = Modifier.size(SwitchDefaults.IconSize)
                                         )

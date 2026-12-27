@@ -1,4 +1,5 @@
 package com.demonlab.lune.ui.sheets
+import com.demonlab.lune.ui.icons.SolarIcons
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -94,10 +95,10 @@ fun EditCategoryCoversSheet(
     val isSmallHeight = screenHeight < 680.dp
 
     val categoryIcon = when (category) {
-        "ARTISTS" -> Icons.Default.Person
-        "GENRES" -> Icons.Default.Category
-        "FOLDERS" -> Icons.Default.Folder
-        else -> Icons.Default.Album
+        "ARTISTS" -> SolarIcons.Person
+        "GENRES" -> SolarIcons.Category
+        "FOLDERS" -> SolarIcons.Folder
+        else -> SolarIcons.Album
     }
 
     ModalBottomSheet(
@@ -178,7 +179,7 @@ fun EditCategoryCoversSheet(
                         modifier = Modifier.bounceClick()
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Close,
+                            imageVector = SolarIcons.Close,
                             contentDescription = stringResource(R.string.cancel),
                             tint = blurColors.textColor
                         )
@@ -241,7 +242,7 @@ fun EditCategoryCoversSheet(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.PhotoLibrary,
+                                imageVector = SolarIcons.Image,
                                 contentDescription = null,
                                 tint = blurColors.primaryTint,
                                 modifier = Modifier.size(18.dp)
@@ -274,7 +275,7 @@ fun EditCategoryCoversSheet(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.FolderOpen,
+                                imageVector = SolarIcons.FolderOpen,
                                 contentDescription = null,
                                 tint = blurColors.primaryTint,
                                 modifier = Modifier.size(18.dp)
@@ -346,7 +347,7 @@ fun EditCategoryCoversSheet(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.Close,
+                                                imageVector = SolarIcons.Close,
                                                 contentDescription = null,
                                                 tint = Color.White,
                                                 modifier = Modifier.size(14.dp)
@@ -465,7 +466,7 @@ fun EditCategoryCoversSheet(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Default.Save,
+                            imageVector = SolarIcons.Save,
                             contentDescription = null,
                             tint = if (blurColors.hasBlur && blurColors.isDark) Color.Black else Color.White
                         )
