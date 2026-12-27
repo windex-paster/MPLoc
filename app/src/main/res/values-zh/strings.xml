@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Lune</string>
+    <string name="app_name">MPLoc</string>
     <string name="settings">设置</string>
     <string name="about">关于</string>
     <string name="version">版本</string>
@@ -71,7 +71,7 @@
     <string name="tab_genres">流派</string>
 
     <!-- AI Mixes & Intelligence Section -->
-    <string name="ai_core_title">Lune AI Core</string>
+    <string name="ai_core_title">MPLoc AI Core</string>
     <string name="ai_musical_intelligence">音乐智能</string>
     <string name="ai_local_learning_desc">100% 本地离线与隐私学习</string>
     <string name="ai_affinity_flow">曲库流派与偏好流动</string>
@@ -298,7 +298,7 @@
     <string name="visualizer_mini_player">迷你播放器显示</string>
     <string name="credits">致谢</string>
     <string name="credits_desc">测试、设计建议和图标</string>
-    <string name="creator_desc">Lune 音乐播放器的创建者和维护者</string>
+    <string name="creator_desc">MPLoc 音乐播放器的创建者和维护者</string>
     <string name="contributors">贡献者</string>
     <string name="contributions_count">%1$d 次贡献</string>
     <string name="gesture">手势</string>
@@ -364,7 +364,7 @@
     <string name="filter_scope_albums">专辑</string>
     <string name="filter_all_albums">所有专辑</string>
     <string name="backup_warning_title">重要提示</string>
-    <string name="backup_warning_desc">Lune 仅能导入由本应用导出的播放列表。请确保您的设备上有相应的音乐文件以正常播放。</string>
+    <string name="backup_warning_desc">MPLoc 仅能导入由本应用导出的播放列表。请确保您的设备上有相应的音乐文件以正常播放。</string>
     <string name="export_playlists">导出播放列表</string>
     <string name="export_playlists_desc">将播放列表保存到文件</string>
     <string name="import_playlists">导入播放列表</string>
@@ -411,8 +411,8 @@
     <string name="onboarding_perm_music_title">音乐和音频</string>
     <string name="onboarding_perm_music_desc">扫描、索引和播放设备上存储的音乐收藏所必需。</string>
     <string name="onboarding_perm_manage_files_title">音乐文件夹访问</string>
-    <string name="onboarding_perm_manage_files_desc">选择您的音乐文件夹，让 Lune 安全地组织和管理您的音乐库。</string>
-    <string name="onboarding_welcome_back">欢迎使用 Lune</string>
+    <string name="onboarding_perm_manage_files_desc">选择您的音乐文件夹，让 MPLoc 安全地组织和管理您的音乐库。</string>
+    <string name="onboarding_welcome_back">欢迎使用 MPLoc</string>
     <string name="onboarding_listen_style">有风格地聆听</string>
     <string name="onboarding_feature_hifi">HiFi 音频支持</string>
     <string name="onboarding_feature_title">可自定义标题</string>
@@ -425,10 +425,10 @@
     <string name="onboarding_reminder_desc">如果您跳过了任何权限，稍后可以在 设置 > 安全 > 权限 中轻松启用。</string>
     <string name="onboarding_reminder_button">明白了</string>
     <string name="onboarding_folder_visibility_title">文件夹可见性</string>
-    <string name="onboarding_folder_visibility_desc">默认情况下，Lune 仅显示您选择的音乐文件夹中的歌曲。启用此选项可从一开始就显示设备上的所有音乐文件夹。</string>
+    <string name="onboarding_folder_visibility_desc">默认情况下，MPLoc 仅显示您选择的音乐文件夹中的歌曲。启用此选项可从一开始就显示设备上的所有音乐文件夹。</string>
     <string name="onboarding_folder_visibility_label">显示所有文件夹</string>
     <string name="onboarding_support_title">支持项目</string>
-    <string name="onboarding_support_desc">如果您喜欢 Lune，请考虑通过 设置 > 关于 > 捐赠 支持我们。每份捐助都有助于应用持续发展！</string>
+    <string name="onboarding_support_desc">如果您喜欢 MPLoc，请考虑通过 设置 > 关于 > 捐赠 支持我们。每份捐助都有助于应用持续发展！</string>
     <string name="search_play_all">播放</string>
     <string name="search_shuffle">随机播放</string>
     <string name="playing_from">正在播放：%s</string>
@@ -441,7 +441,7 @@
 
     <!-- Donate -->
     <string name="donate_title">支持项目</string>
-    <string name="donate_desc">支持 Lune 的持续开发</string>
+    <string name="donate_desc">支持 MPLoc 的持续开发</string>
     <string name="paypal">PayPal</string>
     <string name="monero">Monero</string>
     <string name="monero_address">88s5Re4p6a3P9TtqaG1G2Yeq5Ppp1w1npXebyLjktuxYgurFAGn4GRbKuPKGbx1pD1bBwohtAriL7JqB12ECp4SnMN1T3q9</string>
@@ -477,9 +477,9 @@
     <!-- Quick Player -->
     <string name="quick_player">快捷播放</string>
     <string name="use_quick_player_desc">在悬浮小窗中播放外部音频文件，而不是打开完整应用</string>
-    <string name="open_in_lune">在 Lune 中打开</string>
+    <string name="open_in_lune">在 MPLoc 中打开</string>
     <string name="close">关闭</string>
-    <string name="cd_open_in_lune">在 Lune 中打开</string>
+    <string name="cd_open_in_lune">在 MPLoc 中打开</string>
 
     <!-- Lyrics Editor & Backup Auto-Sync -->
     <string name="edit_lyrics">编辑歌词</string>
@@ -584,12 +584,12 @@
 
     <!-- App Icon Customization -->
     <string name="app_icon_title">应用图标</string>
-    <string name="app_icon_desc">为主屏幕上的 Lune 启动器图标选择您喜欢的外观。</string>
+    <string name="app_icon_desc">为主屏幕上的 MPLoc 启动器图标选择您喜欢的外观。</string>
     <string name="app_icon_default">默认</string>
     <string name="app_icon_dynamic">动态色彩</string>
     <string name="app_icon_mono_white">单色白底</string>
     <string name="app_icon_mono_black">单色黑底</string>
-    <string name="app_icon_msg_default">经典而独特的 Lune 紫色。永不过时！💜</string>
+    <string name="app_icon_msg_default">经典而独特的 MPLoc 紫色。永不过时！💜</string>
     <string name="app_icon_msg_dynamic">变色龙。与您的壁纸完美契合，如同时尚先锋！🎨</string>
     <string name="app_icon_msg_mono_white">极致简约。如此明亮，甚至让其他图标都需要戴墨镜！☀️</string>
     <string name="app_icon_msg_mono_black">潜行模式启动。优雅、神秘，OLED 屏幕的最佳拍档！🕶️</string>
@@ -597,7 +597,7 @@
 
     <!-- Offline Update Changelog Sheet -->
     <string name="update_sheet_title">全新版本更新</string>
-    <string name="update_sheet_subtitle">快来看看 Lune 的新功能吧</string>
+    <string name="update_sheet_subtitle">快来看看 MPLoc 的新功能吧</string>
     <string name="update_sheet_version_transition">v%1$s → v%2$s</string>
     <string name="update_sheet_dismiss_btn">摇滚起来！🎸</string>
 

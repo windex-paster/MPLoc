@@ -242,7 +242,7 @@ fun PlayerCustomizationScreen(
                         Spacer(modifier = Modifier.height(18.dp))
 
                         // Live Cover Preview
-                        val mockCoverPainter = painterResource(R.drawable.ic_launcher_foreground)
+                        val mockCoverPainter = painterResource(R.drawable.mploc_logo_default)
                         Box(
                             modifier = Modifier
                                 .size(180.dp)
@@ -290,7 +290,7 @@ fun PlayerCustomizationScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Lune MrDemonc",
+                            text = "MPLoc",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
                         )

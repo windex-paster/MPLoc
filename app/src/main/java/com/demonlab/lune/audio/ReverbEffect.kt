@@ -53,14 +53,24 @@ class ReverbEffect {
             val enabled = preset != 0
             if (Build.VERSION.SDK_INT >= 31) {
                 reverb?.let {
-                    if (!enabled) it.enabled = false
-                    if (preset != 0) it.applyPreset(preset)
-                    if (enabled) it.enabled = true
+                    if (!enabled) {
+                        it.setReverbLevel((-9000).toShort())
+                        it.setRoomLevel((-9000).toShort())
+                        it.enabled = false
+                    } else {
+                        it.applyPreset(preset)
+                        it.enabled = true
+                    }
                 }
                 secondaryReverb?.let {
-                    if (!enabled) it.enabled = false
-                    if (preset != 0) it.applyPreset(preset)
-                    if (enabled) it.enabled = true
+                    if (!enabled) {
+                        it.setReverbLevel((-9000).toShort())
+                        it.setRoomLevel((-9000).toShort())
+                        it.enabled = false
+                    } else {
+                        it.applyPreset(preset)
+                        it.enabled = true
+                    }
                 }
             } else {
                 reverbLegacy?.let {
@@ -103,18 +113,18 @@ class ReverbEffect {
                 setRoomLevel((-200).toShort())
             }
             4 -> { // Medium Hall
-                decayTime = 2200
-                setDensity(800.toShort())
-                setDiffusion(800.toShort())
-                setReverbLevel(0.toShort())
-                setRoomLevel(0.toShort())
+                decayTime = 1600
+                setDensity(700.toShort())
+                setDiffusion(750.toShort())
+                setReverbLevel((-900).toShort())
+                setRoomLevel((-600).toShort())
             }
-            5 -> { // Large Hall
-                decayTime = 3500
-                setDensity(900.toShort())
+            5 -> { // Large Hall / Concert
+                decayTime = 2400
+                setDensity(850.toShort())
                 setDiffusion(900.toShort())
-                setReverbLevel(0.toShort())
-                setRoomLevel(0.toShort())
+                setReverbLevel((-600).toShort())
+                setRoomLevel((-400).toShort())
             }
             6 -> { // Plate
                 decayTime = 1500

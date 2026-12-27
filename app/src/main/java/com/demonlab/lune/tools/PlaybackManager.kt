@@ -30,6 +30,15 @@ import kotlinx.coroutines.*
 import java.util.Calendar
 import com.demonlab.lune.tools.playlist.QueueManager
 
+data class AudioOutputDevice(
+    val id: Int,
+    val name: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val deviceInfo: AudioDeviceInfo?,
+    val isSpeaker: Boolean
+)
+
 class PlaybackManager private constructor(private val context: Context) {
     private val settings = SettingsManager.getInstance(context)
     private var musicService: MusicService? = null
@@ -326,6 +335,7 @@ class PlaybackManager private constructor(private val context: Context) {
     // Audio Output Monitoring
     var currentOutputName by mutableStateOf(context.getString(R.string.output_speaker))
     var currentOutputIcon by mutableStateOf(Icons.Default.Speaker)
+    var selectedOutputDeviceId by mutableStateOf<Int?>(null)
     var currentVolumePercent by mutableStateOf(0f)
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
@@ -431,27 +441,148 @@ class PlaybackManager private constructor(private val context: Context) {
         context.registerReceiver(volumeReceiver, filter)
     }
 
+    fun getAvailableOutputDevices(): List<AudioOutputDevice> {
+        val result = mutableListOf<AudioOutputDevice>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            val speakerDevice = devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            result.add(
+                AudioOutputDevice(
+                    id = speakerDevice?.id ?: -1,
+                    name = context.getString(R.string.output_this_phone),
+                    subtitle = context.getString(R.string.output_phone_speaker),
+                    icon = Icons.Default.Speaker,
+                    deviceInfo = speakerDevice,
+                    isSpeaker = true
+                )
+            )
+            val seenNames = mutableSetOf<String>()
+            for (device in devices) {
+                when (device.type) {
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                    AudioDeviceInfo.TYPE_BLE_HEADSET,
+                    AudioDeviceInfo.TYPE_BLE_SPEAKER -> {
+                        val rawName = device.productName?.toString()?.trim()
+                            ?.takeIf {
+                                it.isNotBlank() &&
+                                    !it.equals(Build.MODEL, ignoreCase = true) &&
+                                    !it.equals(Build.DEVICE, ignoreCase = true)
+                            } ?: context.getString(R.string.output_bluetooth)
+                        val key = "bt:$rawName"
+                        if (seenNames.add(key)) {
+                            result.add(
+                                AudioOutputDevice(
+                                    id = device.id,
+                                    name = rawName,
+                                    subtitle = "Bluetooth",
+                                    icon = Icons.Default.Headphones,
+                                    deviceInfo = device,
+                                    isSpeaker = false
+                                )
+                            )
+                        }
+                    }
+                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                    AudioDeviceInfo.TYPE_USB_HEADSET -> {
+                        val rawName = device.productName?.toString()?.trim()
+                            ?.takeIf {
+                                it.isNotBlank() &&
+                                    !it.equals(Build.MODEL, ignoreCase = true) &&
+                                    !it.equals(Build.DEVICE, ignoreCase = true)
+                            } ?: context.getString(R.string.output_headphones)
+                        val key = "wired:$rawName"
+                        if (seenNames.add(key)) {
+                            result.add(
+                                AudioOutputDevice(
+                                    id = device.id,
+                                    name = rawName,
+                                    subtitle = context.getString(R.string.output_wired),
+                                    icon = Icons.Default.Headphones,
+                                    deviceInfo = device,
+                                    isSpeaker = false
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            result.add(
+                AudioOutputDevice(
+                    id = -1,
+                    name = context.getString(R.string.output_this_phone),
+                    subtitle = context.getString(R.string.output_phone_speaker),
+                    icon = Icons.Default.Speaker,
+                    deviceInfo = null,
+                    isSpeaker = true
+                )
+            )
+        }
+        return result
+    }
+
+    fun selectOutputDevice(device: AudioOutputDevice) {
+        selectedOutputDeviceId = device.id
+        currentOutputName = device.name
+        currentOutputIcon = device.icon
+        musicService?.setPreferredOutputDevice(device.deviceInfo)
+    }
+
     private fun updateAudioOutput() {
         musicService?.onAudioOutputDeviceChanged()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            val savedId = selectedOutputDeviceId
+            if (savedId != null) {
+                val stillConnected = devices.firstOrNull { it.id == savedId }
+                if (stillConnected != null) {
+                    val isSpeaker = stillConnected.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                    val productName = stillConnected.productName?.toString()?.trim()
+                        ?.takeIf {
+                            it.isNotBlank() &&
+                                !it.equals(Build.MODEL, ignoreCase = true) &&
+                                !it.equals(Build.DEVICE, ignoreCase = true)
+                        }
+                    currentOutputName = if (isSpeaker) {
+                        context.getString(R.string.output_this_phone)
+                    } else {
+                        productName ?: if (stillConnected.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || stillConnected.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+                            context.getString(R.string.output_bluetooth)
+                        } else {
+                            context.getString(R.string.output_headphones)
+                        }
+                    }
+                    currentOutputIcon = if (isSpeaker) Icons.Default.Speaker else Icons.Default.Headphones
+                    return
+                } else {
+                    selectedOutputDeviceId = null
+                    musicService?.setPreferredOutputDevice(null)
+                }
+            }
+
             var bestDevice: AudioDeviceInfo? = null
-            
             // Priority: Bluetooth > Wired > Speaker
             for (device in devices) {
                 when (device.type) {
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                    AudioDeviceInfo.TYPE_BLE_HEADSET,
+                    AudioDeviceInfo.TYPE_BLE_SPEAKER -> {
                         bestDevice = device
-                        break 
+                        break
                     }
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> {
+                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                    AudioDeviceInfo.TYPE_USB_HEADSET -> {
                         if (bestDevice == null || (bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO)) {
                             bestDevice = device
                         }
                     }
                 }
             }
-            
+
             if (bestDevice != null) {
                 val productName = bestDevice.productName?.toString()?.trim()
                     ?.takeIf {
@@ -474,7 +605,6 @@ class PlaybackManager private constructor(private val context: Context) {
                 currentOutputIcon = Icons.Default.Speaker
             }
         } else {
-            // Simplified for older APIs
             currentOutputName = context.getString(R.string.output_speaker)
             currentOutputIcon = Icons.Default.Speaker
         }
@@ -1711,8 +1841,11 @@ class PlaybackManager private constructor(private val context: Context) {
                 settings.playbackSpeed = 1.0f
                 settings.playbackPitch = basePitch
                 musicService?.setPlaybackParams(1.0f, basePitch)
-                updateReverbPreset(0)
-                updateSpatialAudioEnabled(false)
+                reverbPreset = 0
+                isSpatialAudioEnabled = false
+                settings.reverbPreset = 0
+                settings.isSpatialAudioEnabled = false
+                musicService?.applySpatialAndReverbAtomically(false, 0.toShort(), 0)
             }
             AUDIO_EFFECT_SPED_UP -> {
                 playbackSpeed = 1.25f
@@ -1721,8 +1854,11 @@ class PlaybackManager private constructor(private val context: Context) {
                 settings.playbackPitch = 1.25f
                 musicService?.setPlaybackParams(1.25f, 1.25f)
                 if (wasSpatialEffect) {
-                    updateReverbPreset(0)
-                    updateSpatialAudioEnabled(false)
+                    reverbPreset = 0
+                    isSpatialAudioEnabled = false
+                    settings.reverbPreset = 0
+                    settings.isSpatialAudioEnabled = false
+                    musicService?.applySpatialAndReverbAtomically(false, 0.toShort(), 0)
                 }
             }
             AUDIO_EFFECT_SLOWED -> {
@@ -1732,8 +1868,11 @@ class PlaybackManager private constructor(private val context: Context) {
                 settings.playbackPitch = 0.85f
                 musicService?.setPlaybackParams(0.85f, 0.85f)
                 if (wasSpatialEffect) {
-                    updateReverbPreset(0)
-                    updateSpatialAudioEnabled(false)
+                    reverbPreset = 0
+                    isSpatialAudioEnabled = false
+                    settings.reverbPreset = 0
+                    settings.isSpatialAudioEnabled = false
+                    musicService?.applySpatialAndReverbAtomically(false, 0.toShort(), 0)
                 }
             }
             AUDIO_EFFECT_8D -> {
@@ -1744,9 +1883,11 @@ class PlaybackManager private constructor(private val context: Context) {
                     settings.playbackPitch = basePitch
                     musicService?.setPlaybackParams(1.0f, basePitch)
                 }
-                updateSpatialAudioEnabled(true)
-                musicService?.setSpatialStrength(750)
-                updateReverbPreset(2)
+                isSpatialAudioEnabled = true
+                reverbPreset = 2
+                settings.isSpatialAudioEnabled = true
+                settings.reverbPreset = 2
+                musicService?.applySpatialAndReverbAtomically(true, 750.toShort(), 2)
                 startAutoPanLoop(is16D = false)
             }
             AUDIO_EFFECT_16D -> {
@@ -1757,9 +1898,11 @@ class PlaybackManager private constructor(private val context: Context) {
                     settings.playbackPitch = basePitch
                     musicService?.setPlaybackParams(1.0f, basePitch)
                 }
-                updateSpatialAudioEnabled(true)
-                musicService?.setSpatialStrength(1000)
-                updateReverbPreset(4)
+                isSpatialAudioEnabled = true
+                reverbPreset = 4
+                settings.isSpatialAudioEnabled = true
+                settings.reverbPreset = 4
+                musicService?.applySpatialAndReverbAtomically(true, 1000.toShort(), 4)
                 startAutoPanLoop(is16D = true)
             }
             AUDIO_EFFECT_CONCERT -> {
@@ -1770,9 +1913,11 @@ class PlaybackManager private constructor(private val context: Context) {
                     settings.playbackPitch = basePitch
                     musicService?.setPlaybackParams(1.0f, basePitch)
                 }
-                updateSpatialAudioEnabled(true)
-                musicService?.setSpatialStrength(700)
-                updateReverbPreset(5)
+                isSpatialAudioEnabled = true
+                reverbPreset = 5
+                settings.isSpatialAudioEnabled = true
+                settings.reverbPreset = 5
+                musicService?.applySpatialAndReverbAtomically(true, 700.toShort(), 5)
             }
         }
     }
@@ -1817,18 +1962,15 @@ class PlaybackManager private constructor(private val context: Context) {
     private fun syncAudioEffectAfterConnect() {
         when (audioEffectMode) {
             AUDIO_EFFECT_8D -> {
-                musicService?.setSpatialStrength(750)
-                musicService?.setReverbPreset(2)
+                musicService?.applySpatialAndReverbAtomically(true, 750.toShort(), 2)
                 startAutoPanLoop(is16D = false)
             }
             AUDIO_EFFECT_16D -> {
-                musicService?.setSpatialStrength(1000)
-                musicService?.setReverbPreset(4)
+                musicService?.applySpatialAndReverbAtomically(true, 1000.toShort(), 4)
                 startAutoPanLoop(is16D = true)
             }
             AUDIO_EFFECT_CONCERT -> {
-                musicService?.setSpatialStrength(700)
-                musicService?.setReverbPreset(5)
+                musicService?.applySpatialAndReverbAtomically(true, 700.toShort(), 5)
             }
         }
     }

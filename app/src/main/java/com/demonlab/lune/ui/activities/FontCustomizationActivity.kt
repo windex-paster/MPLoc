@@ -501,7 +501,7 @@ private fun FontPreviewCard(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Lune Music Player",
+                text = "MPLoc Music Player",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Lune</string>
+    <string name="app_name">MPLoc</string>
     <string name="settings">Настройки</string>
     <string name="about">О приложении</string>
     <string name="version">Версия</string>
@@ -71,7 +71,7 @@
     <string name="tab_genres">Жанры</string>
 
     <!-- AI Mixes & Intelligence Section -->
-    <string name="ai_core_title">Lune AI Core</string>
+    <string name="ai_core_title">MPLoc AI Core</string>
     <string name="ai_musical_intelligence">Музыкальный ИИ</string>
     <string name="ai_local_learning_desc">100% офлайн и приватное обучение</string>
     <string name="ai_affinity_flow">Гармония и предпочтения медиатеки</string>
@@ -287,7 +287,7 @@
     <string name="visualizer_mini_player">Показывать в мини-плеере</string>
     <string name="credits">Благодарности</string>
     <string name="credits_desc">Тестирование, дизайн и логотип</string>
-    <string name="creator_desc">Создатель и разработчик Lune Music Player</string>
+    <string name="creator_desc">Создатель и разработчик MPLoc Music Player</string>
     <string name="contributors">Участники</string>
     <string name="contributions_count">%1$d контрибуций</string>
     <string name="gesture">Жесты</string>
@@ -349,7 +349,7 @@
     <string name="sort_duration">По продолжительности</string>
     <string name="sort_date_added">По дате добавления</string>
     <string name="backup_warning_title">Важное уведомление</string>
-    <string name="backup_warning_desc">Lune импортирует только плейлисты, ранее экспортированные этим приложением. Убедитесь, что соответствующие музыкальные файлы сохранены на устройстве для корректного воспроизведения.</string>
+    <string name="backup_warning_desc">MPLoc импортирует только плейлисты, ранее экспортированные этим приложением. Убедитесь, что соответствующие музыкальные файлы сохранены на устройстве для корректного воспроизведения.</string>
     <string name="export_playlists">Экспорт плейлистов</string>
     <string name="export_playlists_desc">Сохранить ваши плейлисты в файл</string>
     <string name="import_playlists">Импорт плейлистов</string>
@@ -396,8 +396,8 @@
     <string name="onboarding_perm_music_title">Музыка &amp; Аудио</string>
     <string name="onboarding_perm_music_desc">Необходимо для сканирования, индексации и воспроизведения музыкальной коллекции на устройстве.</string>
     <string name="onboarding_perm_manage_files_title">Доступ к папке с музыкой</string>
-    <string name="onboarding_perm_manage_files_desc">Выберите папку с музыкой, чтобы Lune безопасно организовал вашу медиатеку</string>
-    <string name="onboarding_welcome_back">Добро пожаловать в Lune</string>
+    <string name="onboarding_perm_manage_files_desc">Выберите папку с музыкой, чтобы MPLoc безопасно организовал вашу медиатеку</string>
+    <string name="onboarding_welcome_back">Добро пожаловать в MPLoc</string>
     <string name="onboarding_listen_style">Слушай со стилем</string>
     <string name="onboarding_feature_hifi">Поддержка HiFi-аудио</string>
 
@@ -411,10 +411,10 @@
     <string name="onboarding_reminder_desc">Если вы пропустили какие-либо разрешения, вы можете включить их позже в Настройки > Безопасность > Разрешения.</string>
     <string name="onboarding_reminder_button">Понятно</string>
     <string name="onboarding_folder_visibility_title">Видимость папок</string>
-    <string name="onboarding_folder_visibility_desc">По умолчанию Lune показывает только песни из выбранной музыкальной папки. Включите эту опцию, чтобы сразу показывать все папки с музыкой на устройстве.</string>
+    <string name="onboarding_folder_visibility_desc">По умолчанию MPLoc показывает только песни из выбранной музыкальной папки. Включите эту опцию, чтобы сразу показывать все папки с музыкой на устройстве.</string>
     <string name="onboarding_folder_visibility_label">Показывать все папки</string>
     <string name="onboarding_support_title">Поддержка проекта</string>
-    <string name="onboarding_support_desc">Если вам нравится Lune, поддержите нас в разделе «Пожертвования» в Настройках > О приложении. Каждый вклад помогает развитию!</string>
+    <string name="onboarding_support_desc">Если вам нравится MPLoc, поддержите нас в разделе «Пожертвования» в Настройках > О приложении. Каждый вклад помогает развитию!</string>
     <string name="search_play_all">Играть</string>
     <string name="search_shuffle">Перемешать</string>
     <string name="playing_from">Воспроизводится из: %s</string>
@@ -427,7 +427,7 @@
 
     <!-- Donate -->
     <string name="donate_title">Поддержать проект</string>
-    <string name="donate_desc">Поддержите разработку приложения Lune</string>
+    <string name="donate_desc">Поддержите разработку приложения MPLoc</string>
     <string name="paypal">PayPal</string>
     <string name="monero">Monero</string>
     <string name="monero_address">88s5Re4p6a3P9TtqaG1G2Yeq5Ppp1w1npXebyLjktuxYgurFAGn4GRbKuPKGbx1pD1bBwohtAriL7JqB12ECp4SnMN1T3q9</string>
@@ -463,9 +463,9 @@
     <!-- Quick Player -->
     <string name="quick_player">Быстрое воспроизведение</string>
     <string name="use_quick_player_desc">Воспроизводить аудиофайлы из сторонних приложений во всплывающем окне вместо полного приложения</string>
-    <string name="open_in_lune">Открыть в Lune</string>
+    <string name="open_in_lune">Открыть в MPLoc</string>
     <string name="close">Закрыть</string>
-    <string name="cd_open_in_lune">Открыть в Lune</string>
+    <string name="cd_open_in_lune">Открыть в MPLoc</string>
 
     <!-- Lyrics Editor & Backup Auto-Sync -->
     <string name="edit_lyrics">Редактировать текст</string>
@@ -586,20 +586,20 @@
 
     <!-- App Icon Customization -->
     <string name="app_icon_title">Значок приложения</string>
-    <string name="app_icon_desc">Выберите свой любимый стиль значка Lune на главном экране.</string>
-    <string name="app_icon_default">По умолчанию</string>
-    <string name="app_icon_dynamic">Динамический цвет</string>
-    <string name="app_icon_mono_white">Монохромный белый</string>
-    <string name="app_icon_mono_black">Монохромный чёрный</string>
-    <string name="app_icon_msg_default">Классический неповторимый фиолетовый Lune. Всегда в тренде! 💜</string>
-    <string name="app_icon_msg_dynamic">Хамелеон. Идеально подстраивается под ваши обои, как икона стиля! 🎨</string>
-    <string name="app_icon_msg_mono_white">Чистый минимализм. Такой яркий, что другим значкам понадобятся солнечные очки! ☀️</string>
-    <string name="app_icon_msg_mono_black">Скрытный режим. Элегантный, загадочный и лучший друг OLED-экранов! 🕶️</string>
+    <string name="app_icon_desc">Выберите свой любимый стиль значка MPLoc на главном экране.</string>
+    <string name="app_icon_default">Переливающийся</string>
+    <string name="app_icon_dynamic">Неон зелёный</string>
+    <string name="app_icon_mono_white">Светлая</string>
+    <string name="app_icon_mono_black">Тёмная</string>
+    <string name="app_icon_msg_default">Основная переливающаяся иконка MPLoc.</string>
+    <string name="app_icon_msg_dynamic">Яркий неоново-зелёный логотип MPLoc на чёрном фоне.</string>
+    <string name="app_icon_msg_mono_white">Чёрный логотип на чистом белом фоне.</string>
+    <string name="app_icon_msg_mono_black">Белый логотип на чистом чёрном фоне.</string>
     <string name="app_icon_applied">Значок приложения обновлён!</string>
 
     <!-- Offline Update Changelog Sheet -->
     <string name="update_sheet_title">Новое обновление</string>
-    <string name="update_sheet_subtitle">Что нового в этой версии Lune</string>
+    <string name="update_sheet_subtitle">Что нового в этой версии MPLoc</string>
     <string name="update_sheet_version_transition">v%1$s → v%2$s</string>
     <string name="update_sheet_dismiss_btn">Погнали! 🎸</string>
 
@@ -671,4 +671,18 @@
     <string name="effect_8d_desc">Объёмное вращение 8D для наушников</string>
     <string name="effect_16d_desc">Глубокое вращение 16D для наушников</string>
     <string name="effect_concert_desc">Как будто слушаешь в зале</string>
+    <string name="about_team_title">Команда</string>
+    <string name="about_role_employer">Работодатель</string>
+    <string name="about_role_executor">Исполнитель</string>
+    <string name="about_telegram">Telegram</string>
+    <string name="about_fork">GitHub (форк)</string>
+    <string name="output_connect_title">MPLoc Connect</string>
+    <string name="output_connect_subtitle">Выберите устройство для вывода звука.</string>
+    <string name="output_section_title">Вывод звука</string>
+    <string name="output_this_phone">Этот телефон</string>
+    <string name="output_phone_speaker">Динамик телефона</string>
+    <string name="output_wired">Проводные</string>
+    <string name="queue_now_playing">СЕЙЧАС ИГРАЕТ</string>
+    <string name="queue_tracks_header">ТРЕКИ В ОЧЕРЕДИ</string>
+    <string name="queue_tracks_count">%1$d треков</string>
 </resources>

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Lune</string>
+    <string name="app_name">MPLoc</string>
     <string name="settings">Configurações</string>
     <string name="about">Sobre</string>
     <string name="version">Versão</string>
@@ -71,7 +71,7 @@
     <string name="tab_genres">Gêneros</string>
 
     <!-- AI Mixes & Intelligence Section -->
-    <string name="ai_core_title">Lune AI Core</string>
+    <string name="ai_core_title">MPLoc AI Core</string>
     <string name="ai_musical_intelligence">Inteligência Musical</string>
     <string name="ai_local_learning_desc">Aprendizado 100% local e privado</string>
     <string name="ai_affinity_flow">Fluxo e afinidade da biblioteca</string>
@@ -348,7 +348,7 @@
     <string name="sort_duration">Duração</string>
     <string name="sort_date_added">Data de adição</string>
     <string name="backup_warning_title">Aviso Importante</string>
-    <string name="backup_warning_desc">O Lune importa apenas playlists pré-exportadas por este aplicativo. Certifique-se de ter os arquivos de música correspondentes neste dispositivo para a reprodução correta.</string>
+    <string name="backup_warning_desc">O MPLoc importa apenas playlists pré-exportadas por este aplicativo. Certifique-se de ter os arquivos de música correspondentes neste dispositivo para a reprodução correta.</string>
     <string name="export_playlists">Exportar Playlists</string> 
     <string name="export_playlists_desc">Salvar suas playlists em um arquivo</string> 
     <string name="import_playlists">Importar Playlists</string> 
@@ -395,8 +395,8 @@
     <string name="onboarding_perm_music_title">Músicas e Áudio</string>
     <string name="onboarding_perm_music_desc">Essencial para escanear, indexar e reproduzir sua coleção de músicas armazenada neste dispositivo.</string>
     <string name="onboarding_perm_manage_files_title">Acesso à pasta de música</string>
-    <string name="onboarding_perm_manage_files_desc">Selecione sua pasta de música para permitir que o Lune organize e gerencie sua biblioteca com segurança.</string>
-    <string name="onboarding_welcome_back">Bem-vindo ao Lune</string>
+    <string name="onboarding_perm_manage_files_desc">Selecione sua pasta de música para permitir que o MPLoc organize e gerencie sua biblioteca com segurança.</string>
+    <string name="onboarding_welcome_back">Bem-vindo ao MPLoc</string>
     <string name="onboarding_listen_style">Ouça com estilo</string>
     <string name="onboarding_feature_hifi">Suporte a áudio HiFi</string>
 
@@ -410,10 +410,10 @@
     <string name="onboarding_reminder_desc">Se você pulou alguma permissão, pode ativá-la facilmente mais tarde em Configurações > Segurança > Permissões.</string>
     <string name="onboarding_reminder_button">Entendido</string>
     <string name="onboarding_folder_visibility_title">Visibilidade de Pastas</string>
-    <string name="onboarding_folder_visibility_desc">Por padrão, o Lune mostrará apenas músicas da pasta selecionada. Ative esta opção para mostrar todas as pastas de música desde o início.</string>
+    <string name="onboarding_folder_visibility_desc">Por padrão, o MPLoc mostrará apenas músicas da pasta selecionada. Ative esta opção para mostrar todas as pastas de música desde o início.</string>
     <string name="onboarding_folder_visibility_label">Mostrar todas as pastas</string>
     <string name="onboarding_support_title">Apoie o Projeto</string>
-    <string name="onboarding_support_desc">Se você gosta do Lune, considere nos apoiar na seção Doar em Configurações > Sobre. Cada contribuição ajuda o app a continuar crescendo!</string>
+    <string name="onboarding_support_desc">Se você gosta do MPLoc, considere nos apoiar na seção Doar em Configurações > Sobre. Cada contribuição ajuda o app a continuar crescendo!</string>
     <string name="search_play_all">Reproduzir</string>
     <string name="search_shuffle">Aleatório</string>
     <string name="playing_from">Tocando de: %s</string>
@@ -427,7 +427,7 @@
 
     <!-- Donate -->
     <string name="donate_title">Apoie o Projeto</string>
-    <string name="donate_desc">Apoie o desenvolvimento do Lune</string>
+    <string name="donate_desc">Apoie o desenvolvimento do MPLoc</string>
     <string name="paypal">PayPal</string>
     <string name="monero">Monero</string>
     <string name="monero_address">88s5Re4p6a3P9TtqaG1G2Yeq5Ppp1w1npXebyLjktuxYgurFAGn4GRbKuPKGbx1pD1bBwohtAriL7JqB12ECp4SnMN1T3q9</string>
@@ -463,9 +463,9 @@
     <!-- Quick Player -->
     <string name="quick_player">Reprodução rápida</string>
     <string name="use_quick_player_desc">Reproduzir arquivos de áudio de aplicativos externos em uma prévia flutuante em vez do aplicativo completo</string>
-    <string name="open_in_lune">Abrir no Lune</string>
+    <string name="open_in_lune">Abrir no MPLoc</string>
     <string name="close">Fechar</string>
-    <string name="cd_open_in_lune">Abrir no Lune</string>
+    <string name="cd_open_in_lune">Abrir no MPLoc</string>
 
     <!-- Lyrics Editor & Backup Auto-Sync -->
     <string name="edit_lyrics">Editar letra</string>
@@ -586,12 +586,12 @@
 
     <!-- App Icon Customization -->
     <string name="app_icon_title">Ícone do aplicativo</string>
-    <string name="app_icon_desc">Escolha seu estilo favorito para o ícone do Lune na tela inicial.</string>
+    <string name="app_icon_desc">Escolha seu estilo favorito para o ícone do MPLoc na tela inicial.</string>
     <string name="app_icon_default">Padrão</string>
     <string name="app_icon_dynamic">Cor dinâmica</string>
     <string name="app_icon_mono_white">Monocromático branco</string>
     <string name="app_icon_mono_black">Monocromático preto</string>
-    <string name="app_icon_msg_default">O clássico e inconfundível Lune roxo. Nunca sai de moda! 💜</string>
+    <string name="app_icon_msg_default">O clássico e inconfundível MPLoc roxo. Nunca sai de moda! 💜</string>
     <string name="app_icon_msg_dynamic">Camaleônico. Combina com o seu papel de parede como um verdadeiro ícone da moda! 🎨</string>
     <string name="app_icon_msg_mono_white">Minimalismo puro. Tão brilhante que seus outros ícones vão precisar de óculos de sol! ☀️</string>
     <string name="app_icon_msg_mono_black">Modo furtivo ativado. Elegante, misterioso e o melhor amigo das telas OLED! 🕶️</string>
@@ -599,7 +599,7 @@
 
     <!-- Offline Update Changelog Sheet -->
     <string name="update_sheet_title">Nova atualização</string>
-    <string name="update_sheet_subtitle">Veja as novidades do Lune nesta versão</string>
+    <string name="update_sheet_subtitle">Veja as novidades do MPLoc nesta versão</string>
     <string name="update_sheet_version_transition">v%1$s → v%2$s</string>
     <string name="update_sheet_dismiss_btn">Bora curtir! 🎸</string>
 

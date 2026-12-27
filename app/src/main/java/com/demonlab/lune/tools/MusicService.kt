@@ -155,6 +155,7 @@ class MusicService : MediaLibraryService() {
     internal var sleepFadeMultiplier: Float = 1.0f
     internal var autoPanLeftGain: Float? = null
     internal var autoPanRightGain: Float? = null
+    internal var preferredAudioDevice: AudioDeviceInfo? = null
     private var lastSongForBlur: Song? = null
     private var lastBlurredBitmap: Bitmap? = null
     private var lastSongForRounded: Song? = null
@@ -1098,6 +1099,7 @@ class MusicService : MediaLibraryService() {
                         val sessionId = audioSessionId
                         setupAudioFx(sessionId, false)
                         isDucked = false
+                        applyPreferredDeviceToPlayer(this)
                         applyBalance(PlaybackManager.getInstance(applicationContext).balance)
                         start()
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -1387,6 +1389,7 @@ class MusicService : MediaLibraryService() {
                 secondaryVirtualizer = null
 
                 mediaPlayer?.setVolume(1f, 1f)
+                applyPreferredDeviceToPlayer(mediaPlayer)
                 applyBalance(PlaybackManager.getInstance(applicationContext).balance)
                 
                 // Reconfigure the listener for the promoted player
@@ -1768,6 +1771,7 @@ class MusicService : MediaLibraryService() {
                         val sessionId = audioSessionId
                         setupAudioFx(sessionId, false)
                         isDucked = false
+                        applyPreferredDeviceToPlayer(this)
                         applyBalance(pm.balance)
                         seekTo(positionMs.toInt())
                         if (andPlay) {
@@ -2377,7 +2381,8 @@ class MusicService : MediaLibraryService() {
         }
 
         effectTransitionJob?.cancel()
-        effectTransitionJob = serviceScope.launch {
+        val transitionJob = serviceScope.launch {
+            var completedNormally = false
             val (baseLeft, baseRight) = getCurrentTargetVolumes()
             try {
                 // Micro fade-out: smoothly attenuate to 0 over ~18ms (3 steps x 6ms)
@@ -2406,14 +2411,16 @@ class MusicService : MediaLibraryService() {
                     secondaryPlayer?.setVolume(curLeft * scale, curRight * scale)
                     delay(stepDelay)
                 }
+                completedNormally = true
             } finally {
-                if (!isCrossfading) {
+                if (completedNormally && !isCrossfading) {
                     val (curLeft, curRight) = getCurrentTargetVolumes()
                     mediaPlayer?.setVolume(curLeft, curRight)
                     secondaryPlayer?.setVolume(curLeft, curRight)
                 }
             }
         }
+        effectTransitionJob = transitionJob
     }
 
     fun setEqEnabled(enabled: Boolean) {
@@ -2538,6 +2545,100 @@ class MusicService : MediaLibraryService() {
             if (secondaryVirtualizer?.strengthSupported == true) secondaryVirtualizer?.setStrength(clamped)
             currentSpatialStrength = clamped
         } catch (_: Throwable) {}
+    }
+
+    fun applySpatialAndReverbAtomically(
+        spatialEnabled: Boolean,
+        spatialStrength: Short,
+        reverbPreset: Int
+    ) {
+        spatialRampJob?.cancel()
+        effectTransitionJob?.cancel()
+        val applyDsp: () -> Unit = {
+            try {
+                if (!spatialEnabled) {
+                    reverbEffect?.setPreset(0)
+                    if (virtualizer?.strengthSupported == true) virtualizer?.setStrength(0.toShort())
+                    if (secondaryVirtualizer?.strengthSupported == true) secondaryVirtualizer?.setStrength(0.toShort())
+                    virtualizer?.enabled = false
+                    secondaryVirtualizer?.enabled = false
+                    currentSpatialStrength = 0.toShort()
+                } else {
+                    val clamped = spatialStrength.toInt().coerceIn(0, 1000).toShort()
+                    virtualizer?.enabled = true
+                    secondaryVirtualizer?.enabled = true
+                    if (virtualizer?.strengthSupported == true) virtualizer?.setStrength(clamped)
+                    if (secondaryVirtualizer?.strengthSupported == true) secondaryVirtualizer?.setStrength(clamped)
+                    currentSpatialStrength = clamped
+                    reverbEffect?.setPreset(reverbPreset)
+                }
+            } catch (t: Throwable) {
+                Log.e("MusicService", "applySpatialAndReverbAtomically failed: ${t.message}", t)
+            }
+        }
+
+        if (!isPlaying() || isCrossfading) {
+            applyDsp()
+            return
+        }
+
+        val transitionJob = serviceScope.launch {
+            var completedNormally = false
+            val (baseLeft, baseRight) = getCurrentTargetVolumes()
+            try {
+                // Smooth fade-out to zero over 50ms (5 x 10ms)
+                val outSteps = 5
+                for (step in (outSteps - 1) downTo 0) {
+                    val scale = step.toFloat() / outSteps
+                    mediaPlayer?.setVolume(baseLeft * scale, baseRight * scale)
+                    secondaryPlayer?.setVolume(baseLeft * scale, baseRight * scale)
+                    delay(10L)
+                }
+                mediaPlayer?.setVolume(0f, 0f)
+                secondaryPlayer?.setVolume(0f, 0f)
+                delay(25L)
+
+                // Perform atomic DSP teardown / switch while completely muted
+                applyDsp()
+
+                // Settle window so HAL / Bluetooth A2DP ringbuffers clear cleanly
+                delay(65L)
+
+                // Smooth fade-in back to target volumes over 60ms (6 x 10ms)
+                val inSteps = 6
+                for (step in 1..inSteps) {
+                    val scale = step.toFloat() / inSteps
+                    val (curLeft, curRight) = getCurrentTargetVolumes()
+                    mediaPlayer?.setVolume(curLeft * scale, curRight * scale)
+                    secondaryPlayer?.setVolume(curLeft * scale, curRight * scale)
+                    delay(10L)
+                }
+                completedNormally = true
+            } finally {
+                if (completedNormally && !isCrossfading) {
+                    val (curLeft, curRight) = getCurrentTargetVolumes()
+                    mediaPlayer?.setVolume(curLeft, curRight)
+                    secondaryPlayer?.setVolume(curLeft, curRight)
+                }
+            }
+        }
+        effectTransitionJob = transitionJob
+    }
+
+    private fun applyPreferredDeviceToPlayer(player: MediaPlayer?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && player != null) {
+            try {
+                player.setPreferredDevice(preferredAudioDevice)
+            } catch (t: Throwable) {
+                Log.w("MusicService", "setPreferredDevice failed: ${t.message}")
+            }
+        }
+    }
+
+    fun setPreferredOutputDevice(device: AudioDeviceInfo?) {
+        preferredAudioDevice = device
+        applyPreferredDeviceToPlayer(mediaPlayer)
+        applyPreferredDeviceToPlayer(secondaryPlayer)
     }
 
     fun setLoudnessEnabled(enabled: Boolean, onBeforeDisable: (() -> Unit)? = null) {

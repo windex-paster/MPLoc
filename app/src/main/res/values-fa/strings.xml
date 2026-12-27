@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Lune</string>
+    <string name="app_name">MPLoc</string>
     <string name="settings">تنظیمات</string>
     <string name="about">درباره ما</string>
     <string name="version">ورژن</string>
@@ -70,7 +70,7 @@
     <string name="tab_genres">سبک‌ها</string>
 
     <!-- AI Mixes & Intelligence Section -->
-    <string name="ai_core_title">هسته Lune AI</string>
+    <string name="ai_core_title">هسته MPLoc AI</string>
     <string name="ai_musical_intelligence">هوشمندی موسیقی</string>
     <string name="ai_local_learning_desc">یادگیری ۱۰۰٪ آفلاین و خصوصی</string>
     <string name="ai_affinity_flow">جریان و تناسب موسیقی‌ها</string>
@@ -286,7 +286,7 @@
     <string name="visualizer_mini_player">نشون دادن تو مینی‌پلیر</string>
     <string name="credits">دم این بچه‌ها گرم</string>
     <string name="credits_desc">کسایی که تو تست، طراحی و لوگو کمک کردن</string>
-    <string name="creator_desc">کدنویس و خالق اصلی اپ Lune</string>
+    <string name="creator_desc">کدنویس و خالق اصلی اپ MPLoc</string>
     <string name="contributors">مشارکت‌کنندگان</string>
     <string name="contributions_count">%1$d مشارکت</string>
     <string name="gesture">ژست‌های حرکتی</string>
@@ -423,7 +423,7 @@
 
     <!-- Donate -->
     <string name="donate_title">یه قهوه مهمونم کن!</string>
-    <string name="donate_desc">از توسعه برنامه Lune حمایت کنید</string>
+    <string name="donate_desc">از توسعه برنامه MPLoc حمایت کنید</string>
     <string name="paypal">پی‌پال</string>
     <string name="monero">مونرو (کریپتو)</string>
     <string name="monero_address">88s5Re4p6a3P9TtqaG1G2Yeq5Ppp1w1npXebyLjktuxYgurFAGn4GRbKuPKGbx1pD1bBwohtAriL7JqB12ECp4SnMN1T3q9</string>
@@ -459,9 +459,9 @@
     <!-- Quick Player -->
     <string name="quick_player">پخش سریع</string>
     <string name="use_quick_player_desc">پخش فایل‌های صوتی از برنامه‌های خارجی در یک پنجره پیش‌نمایش شناور به جای برنامه کامل</string>
-    <string name="open_in_lune">باز کردن در Lune</string>
+    <string name="open_in_lune">باز کردن در MPLoc</string>
     <string name="close">بستن</string>
-    <string name="cd_open_in_lune">باز کردن در Lune</string>
+    <string name="cd_open_in_lune">باز کردن در MPLoc</string>
 
     <!-- Lyrics Editor & Backup Auto-Sync -->
     <string name="edit_lyrics">ویرایش متن آهنگ</string>
@@ -582,12 +582,12 @@
 
     <!-- App Icon Customization -->
     <string name="app_icon_title">آیکون برنامه</string>
-    <string name="app_icon_desc">ظاهر مورد علاقه خود را برای آیکون Lune در صفحه اصلی انتخاب کنید.</string>
+    <string name="app_icon_desc">ظاهر مورد علاقه خود را برای آیکون MPLoc در صفحه اصلی انتخاب کنید.</string>
     <string name="app_icon_default">پیش‌فرض</string>
     <string name="app_icon_dynamic">رنگ پویا</string>
     <string name="app_icon_mono_white">تک‌رنگ سفید</string>
     <string name="app_icon_mono_black">تک‌رنگ مشکی</string>
-    <string name="app_icon_msg_default">رنگ بنفش اصیل و بی‌نظیر Lune. هرگز قدیمی نمی‌شود! 💜</string>
+    <string name="app_icon_msg_default">رنگ بنفش اصیل و بی‌نظیر MPLoc. هرگز قدیمی نمی‌شود! 💜</string>
     <string name="app_icon_msg_dynamic">مثل آفتاب‌پرست! هماهنگ با تصویر زمینه شما مثل یک نماد مد واقعی. 🎨</string>
     <string name="app_icon_msg_mono_white">مینیمالیسم خالص. آنقدر درخشان که سایر آیکون‌ها عینک آفتابی نیاز دارند! ☀️</string>
     <string name="app_icon_msg_mono_black">حالت مخفی فعال شد. شیک، مرموز و بهترین دوست نمایشگرهای OLED! 🕶️</string>

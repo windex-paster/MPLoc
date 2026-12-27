@@ -1284,7 +1284,7 @@ fun MainScreen(
                 TopAppBar(
                     title = { 
                         val customTitle by settingsManager.customTitleFlow.collectAsState()
-                        val appDefaultTitle = if (customTitle.isEmpty()) "Lune" else customTitle
+                        val appDefaultTitle = if (customTitle.isEmpty()) "MPLoc" else customTitle
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

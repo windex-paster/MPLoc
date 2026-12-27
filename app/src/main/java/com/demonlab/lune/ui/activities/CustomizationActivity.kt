@@ -324,7 +324,7 @@ fun CustomizationScreen(
 
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.custom_title),
-                    supportingText = if (customTitle.isEmpty()) "Lune" else customTitle,
+                    supportingText = if (customTitle.isEmpty()) "MPLoc" else customTitle,
                     icon = Icons.Default.Edit,
                     position = SectionPosition.MIDDLE,
                     onClick = { showCustomTitleDialog = true }
@@ -955,32 +955,32 @@ fun AppIconDialog(
             key = AppIconManager.ICON_DEFAULT,
             nameRes = R.string.app_icon_default,
             msgRes = R.string.app_icon_msg_default,
-            bgColor = Color(0xFF554492),
-            fgDrawableRes = R.drawable.ic_launcher_foreground,
-            accentColor = Color(0xFF8E7CE6)
+            bgColor = Color(0xFF000000),
+            fgDrawableRes = R.drawable.mploc_logo_default,
+            accentColor = Color(0xFFB36BFF)
         ),
         IconOptionData(
             key = AppIconManager.ICON_DYNAMIC,
             nameRes = R.string.app_icon_dynamic,
             msgRes = R.string.app_icon_msg_dynamic,
-            bgColor = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.primary,
-            fgDrawableRes = R.drawable.ic_launcher_dynamic_foreground,
-            accentColor = blurColors.primaryTint
+            bgColor = Color(0xFF000000),
+            fgDrawableRes = R.drawable.mploc_logo_green,
+            accentColor = Color(0xFF39FF5A)
         ),
         IconOptionData(
             key = AppIconManager.ICON_MONO_WHITE,
             nameRes = R.string.app_icon_mono_white,
             msgRes = R.string.app_icon_msg_mono_white,
             bgColor = Color.White,
-            fgDrawableRes = R.drawable.ic_launcher_mono_white_foreground,
+            fgDrawableRes = R.drawable.mploc_logo_white,
             accentColor = Color(0xFF78909C)
         ),
         IconOptionData(
             key = AppIconManager.ICON_MONO_BLACK,
             nameRes = R.string.app_icon_mono_black,
             msgRes = R.string.app_icon_msg_mono_black,
-            bgColor = Color(0xFF141416),
-            fgDrawableRes = R.drawable.ic_launcher_mono_black_foreground,
+            bgColor = Color(0xFF000000),
+            fgDrawableRes = R.drawable.mploc_logo_black,
             accentColor = Color(0xFFB0BEC5)
         )
     )
@@ -1105,6 +1105,7 @@ fun AppIconDialog(
                                                 Image(
                                                     painter = painterResource(item.fgDrawableRes),
                                                     contentDescription = null,
+                                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                                     modifier = Modifier.fillMaxSize()
                                                 )
                                             }

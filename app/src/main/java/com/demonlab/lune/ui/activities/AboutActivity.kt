@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DataObject
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
@@ -185,9 +187,7 @@ fun AboutScreen() {
 
     val scrollState = rememberScrollState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var showDonateDialog by remember { mutableStateOf(false) }
     var showWavPackLicense by remember { mutableStateOf(false) }
-    val contributors = remember { loadContributors(context) }
 
     val cardBg = if (hasBlurBackground) {
         if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)
@@ -296,42 +296,25 @@ fun AboutScreen() {
                             .padding(horizontal = 20.dp, vertical = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Animated Logo Section
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(130.dp)
+                        // MPLoc Logo
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = Color.Black,
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.size(96.dp)
                         ) {
-                            val infiniteTransition = rememberInfiniteTransition(label = "rotation")
-                            val rotation by infiniteTransition.animateFloat(
-                                initialValue = 0f,
-                                targetValue = 360f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(durationMillis = 12000, easing = LinearEasing),
-                                    repeatMode = RepeatMode.Restart
-                                ),
-                                label = "diamond_rotation"
-                            )
-
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                                contentDescription = null,
-                                tint = if (hasBlurBackground) Color.White.copy(alpha = 0.35f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .rotate(rotation)
-                            )
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_logo_note),
-                                contentDescription = null,
-                                tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(130.dp)
+                            Image(
+                                painter = painterResource(id = R.drawable.mploc_logo_default),
+                                contentDescription = "MPLoc",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
-                            text = "Lune",
+                            text = "MPLoc",
                             fontFamily = quicksand,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.headlineMedium,
@@ -398,94 +381,66 @@ fun AboutScreen() {
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        // Action Buttons Row
+                        // Action Buttons Row: Telegram + GitHub Fork
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             FilledTonalButton(
                                 onClick = {
-                                    openUrl("https://github.com/MrDemonc/Lune/tree/main")
+                                    openUrl("https://t.me/ueehehiw")
                                 },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(44.dp)
                                     .bounceClick(),
                                 shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                                    contentColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                    containerColor = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Send,
+                                    contentDescription = stringResource(R.string.about_telegram),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.about_telegram),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            FilledTonalButton(
+                                onClick = {
+                                    openUrl("https://github.com/windex-paster/MPLoc")
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .bounceClick(),
+                                shape = RoundedCornerShape(16.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                    contentColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
                                 )
                             ) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_github),
-                                    contentDescription = "GitHub",
+                                    contentDescription = stringResource(R.string.about_fork),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "GitHub",
+                                    text = stringResource(R.string.about_fork),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            FilledTonalButton(
-                                onClick = {
-                                    openUrl("https://mrdemonc.github.io/Lune/")
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .bounceClick(),
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                                    contentColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_web),
-                                    contentDescription = stringResource(R.string.website),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.website),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Button(
-                                onClick = { showDonateDialog = true },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .bounceClick(),
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                                    contentColor = if (hasBlurBackground) Color.Black else MaterialTheme.colorScheme.onPrimary
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Favorite,
-                                    contentDescription = "Donate",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Donate",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -496,18 +451,19 @@ fun AboutScreen() {
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 2. Author Section (MrDemonc)
-                SettingsSection(title = stringResource(R.string.author)) {
+                // 2. Team Section (Employer + Executor)
+                SettingsSection(title = stringResource(R.string.about_team_title)) {
+                    // windex-paster (Employer)
                     Surface(
                         onClick = {
-                            openUrl("https://github.com/MrDemonc")
+                            openUrl("https://github.com/windex-paster")
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 1.dp)
                             .bounceClick()
-                            .clip(RoundedCornerShape(24.dp)),
-                        shape = RoundedCornerShape(24.dp),
+                            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)),
+                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
                         color = cardBg,
                         tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
                     ) {
@@ -517,203 +473,99 @@ fun AboutScreen() {
                                 .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.avatar_mrdemonc),
-                                contentDescription = stringResource(R.string.demon),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                            )
-
-                            Spacer(modifier = Modifier.width(16.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.demon),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = headlineColor
-                                )
-
-                                Spacer(modifier = Modifier.height(4.dp))
-
-                                Text(
-                                    text = stringResource(R.string.creator_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = supportingColor
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = null,
-                                tint = supportingColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 3. Credits Section (Desukia)
-                SettingsSection(title = stringResource(R.string.credits)) {
-                    Surface(
-                        onClick = {
-                            openUrl("https://github.com/desukia")
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 1.dp)
-                            .bounceClick()
-                            .clip(RoundedCornerShape(24.dp)),
-                        shape = RoundedCornerShape(24.dp),
-                        color = cardBg,
-                        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.avatar_desukia),
-                                contentDescription = stringResource(R.string.desukia),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                            )
-
-                            Spacer(modifier = Modifier.width(16.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.desukia),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = headlineColor
-                                )
-
-                                Spacer(modifier = Modifier.height(4.dp))
-
-                                Text(
-                                    text = stringResource(R.string.credits_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = supportingColor
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = null,
-                                tint = supportingColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-
-                // 4. Contributors Section (Auto-updated from GitHub on build)
-                if (contributors.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    SettingsSection(title = stringResource(R.string.contributors)) {
-                        contributors.forEachIndexed { index, contributor ->
-                            val position = when {
-                                contributors.size == 1 -> SectionPosition.SINGLE
-                                index == 0 -> SectionPosition.FIRST
-                                index == contributors.lastIndex -> SectionPosition.LAST
-                                else -> SectionPosition.MIDDLE
-                            }
-                            val shape = when (position) {
-                                SectionPosition.FIRST -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-                                SectionPosition.MIDDLE -> RoundedCornerShape(4.dp)
-                                SectionPosition.LAST -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
-                                SectionPosition.SINGLE -> RoundedCornerShape(28.dp)
-                            }
-
-                            val avatarBitmap = remember(contributor.login) {
-                                loadAvatarBitmap(context, contributor.login)
-                            }
-
                             Surface(
-                                onClick = {
-                                    openUrl(
-                                        contributor.html_url.ifEmpty { "https://github.com/${contributor.login}" }
-                                    )
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 1.dp)
-                                    .bounceClick()
-                                    .clip(shape),
-                                shape = shape,
-                                color = cardBg,
-                                tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+                                shape = CircleShape,
+                                color = iconBg,
+                                modifier = Modifier.size(46.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (avatarBitmap != null) {
-                                        Image(
-                                            bitmap = avatarBitmap,
-                                            contentDescription = contributor.login,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .size(42.dp)
-                                                .clip(CircleShape)
-                                        )
-                                    } else {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = iconBg,
-                                            modifier = Modifier.size(42.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Person,
-                                                    contentDescription = null,
-                                                    tint = iconTint,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.width(14.dp))
-
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = contributor.login,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = headlineColor
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.contributions_count, contributor.contributions),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = supportingColor
-                                        )
-                                    }
-
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                        imageVector = Icons.Default.Person,
                                         contentDescription = null,
-                                        tint = supportingColor,
-                                        modifier = Modifier.size(18.dp)
+                                        tint = iconTint,
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                             }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "windex-paster",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = headlineColor
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.about_role_employer),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = supportingColor
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = null,
+                                tint = supportingColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    // Antigravity (Executor)
+                    Surface(
+                        onClick = {
+                            openUrl("https://antigravity.google")
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp)
+                            .bounceClick()
+                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)),
+                        shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
+                        color = cardBg,
+                        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = iconBg,
+                                modifier = Modifier.size(46.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = iconTint,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Antigravity",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = headlineColor
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.about_role_executor),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = supportingColor
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = null,
+                                tint = supportingColor,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
@@ -810,15 +662,6 @@ fun AboutScreen() {
 
                 Spacer(modifier = Modifier.height(32.dp))
             }
-        }
-
-        if (showDonateDialog) {
-            DonateDialog(
-                onDismiss = { showDonateDialog = false },
-                hasBlurBackground = hasBlurBackground,
-                isDarkTheme = isDarkTheme,
-                currentSong = currentSong
-            )
         }
 
         if (showWavPackLicense) {

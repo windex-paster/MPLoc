@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Lune</string>
+    <string name="app_name">MPLoc</string>
     <string name="settings">Settings</string>
     <string name="about">About</string>
     <string name="version">Version</string>
@@ -70,7 +70,7 @@
     <string name="tab_genres">Genres</string>
 
     <!-- AI Mixes & Intelligence Section -->
-    <string name="ai_core_title">Lune AI Core</string>
+    <string name="ai_core_title">MPLoc AI Core</string>
     <string name="ai_musical_intelligence">Musical Intelligence</string>
     <string name="ai_local_learning_desc">100% offline &amp; private learning</string>
     <string name="ai_affinity_flow">Library flow &amp; affinity</string>
@@ -372,7 +372,7 @@
     <string name="filter_scope_albums">Albums</string>
     <string name="filter_all_albums">All Albums</string>
     <string name="backup_warning_title">Important Notice</string>
-    <string name="backup_warning_desc">Lune only imports playlists pre-exported by this application. Ensure you have the corresponding music files stored on this device for proper playback.</string>
+    <string name="backup_warning_desc">MPLoc only imports playlists pre-exported by this application. Ensure you have the corresponding music files stored on this device for proper playback.</string>
     <string name="export_playlists">Export Playlists</string>
     <string name="export_playlists_desc">Save your playlists to a file</string>
     <string name="import_playlists">Import Playlists</string>
@@ -419,8 +419,8 @@
     <string name="onboarding_perm_music_title">Music &amp; Audio</string>
     <string name="onboarding_perm_music_desc">Essential to scan, index, and playback your music collection stored on this device.</string>
     <string name="onboarding_perm_manage_files_title">Music Folder Access</string>
-    <string name="onboarding_perm_manage_files_desc">Select your music folder to allow Lune to organize and manage your library safely.</string>
-    <string name="onboarding_welcome_back">Welcome to Lune</string>
+    <string name="onboarding_perm_manage_files_desc">Select your music folder to allow MPLoc to organize and manage your library safely.</string>
+    <string name="onboarding_welcome_back">Welcome to MPLoc</string>
     <string name="onboarding_listen_style">Listen with style</string>
     <string name="onboarding_feature_hifi">HiFi Audio Support</string>
 
@@ -434,10 +434,10 @@
     <string name="onboarding_reminder_desc">If you skipped any permission, you can easily enable it later in Settings > Security > Permissions.</string>
     <string name="onboarding_reminder_button">Got it</string>
     <string name="onboarding_folder_visibility_title">Folder Visibility</string>
-    <string name="onboarding_folder_visibility_desc">By default, Lune will only show songs from your selected music folder. Enable this option to show all music folders on your device from the start.</string>
+    <string name="onboarding_folder_visibility_desc">By default, MPLoc will only show songs from your selected music folder. Enable this option to show all music folders on your device from the start.</string>
     <string name="onboarding_folder_visibility_label">Show all folders</string>
     <string name="onboarding_support_title">Support the Project</string>
-    <string name="onboarding_support_desc">If you enjoy Lune, consider supporting us through the Donate section in Settings > About. Every contribution helps keep the app growing!</string>
+    <string name="onboarding_support_desc">If you enjoy MPLoc, consider supporting us through the Donate section in Settings > About. Every contribution helps keep the app growing!</string>
     <string name="search_play_all">Play</string>
     <string name="search_shuffle">Shuffle</string>
     <string name="playing_from">Playing from: %s</string>
@@ -450,7 +450,7 @@
 
     <!-- Donate -->
     <string name="donate_title">Support the Project</string>
-    <string name="donate_desc">Support the development of Lune</string>
+    <string name="donate_desc">Support the development of MPLoc</string>
     <string name="paypal">PayPal</string>
     <string name="monero">Monero</string>
     <string name="monero_address">88s5Re4p6a3P9TtqaG1G2Yeq5Ppp1w1npXebyLjktuxYgurFAGn4GRbKuPKGbx1pD1bBwohtAriL7JqB12ECp4SnMN1T3q9</string>
@@ -488,9 +488,9 @@
     <!-- Quick Player -->
     <string name="quick_player">Quick Play</string>
     <string name="use_quick_player_desc">Play audio files from external apps in a floating preview instead of opening the full app</string>
-    <string name="open_in_lune">Open in Lune</string>
+    <string name="open_in_lune">Open in MPLoc</string>
     <string name="close">Close</string>
-    <string name="cd_open_in_lune">Open in Lune</string>
+    <string name="cd_open_in_lune">Open in MPLoc</string>
 
     <!-- Lyrics Editor & Backup Auto-Sync -->
     <string name="edit_lyrics">Edit Lyrics</string>
@@ -595,20 +595,20 @@
 
     <!-- App Icon Customization -->
     <string name="app_icon_title">App Icon</string>
-    <string name="app_icon_desc">Choose your favorite look for the Lune launcher icon.</string>
-    <string name="app_icon_default">Default</string>
-    <string name="app_icon_dynamic">Dynamic Color</string>
-    <string name="app_icon_mono_white">Monochrome White</string>
-    <string name="app_icon_mono_black">Monochrome Black</string>
-    <string name="app_icon_msg_default">The classic, unmistakable purple Lune. Never goes out of style! 💜</string>
-    <string name="app_icon_msg_dynamic">Chameleonic. Matches your wallpaper like an absolute fashion icon! 🎨</string>
-    <string name="app_icon_msg_mono_white">Pure minimalism. So bright your other icons might need sunglasses! ☀️</string>
-    <string name="app_icon_msg_mono_black">Stealth mode engaged. Sleek, mysterious, and an OLED display\'s best friend! 🕶️</string>
+    <string name="app_icon_desc">Choose your favorite look for the MPLoc launcher icon.</string>
+    <string name="app_icon_default">Gradient</string>
+    <string name="app_icon_dynamic">Neon Green</string>
+    <string name="app_icon_mono_white">Light</string>
+    <string name="app_icon_mono_black">Dark</string>
+    <string name="app_icon_msg_default">The main iridescent gradient MPLoc icon.</string>
+    <string name="app_icon_msg_dynamic">Vibrant neon green MPLoc icon on deep black.</string>
+    <string name="app_icon_msg_mono_white">Clean black mark on a pure white background.</string>
+    <string name="app_icon_msg_mono_black">Minimal white mark on a pure black background.</string>
     <string name="app_icon_applied">App icon updated!</string>
 
     <!-- Offline Update Changelog Sheet -->
     <string name="update_sheet_title">New Update</string>
-    <string name="update_sheet_subtitle">Here is what\'s new in Lune</string>
+    <string name="update_sheet_subtitle">Here is what\'s new in MPLoc</string>
     <string name="update_sheet_version_transition">v%1$s → v%2$s</string>
     <string name="update_sheet_dismiss_btn">Let\'s groove! 🎸</string>
     <!-- Settings Redesign Strings -->
@@ -673,4 +673,18 @@
     <string name="effect_8d_desc">360° rotating headphone spatial effect</string>
     <string name="effect_16d_desc">Deep immersive headphone spatial orbit</string>
     <string name="effect_concert_desc">Like listening in a concert hall</string>
+    <string name="about_team_title">Team</string>
+    <string name="about_role_employer">Employer</string>
+    <string name="about_role_executor">Developer</string>
+    <string name="about_telegram">Telegram</string>
+    <string name="about_fork">GitHub Fork</string>
+    <string name="output_connect_title">MPLoc Connect</string>
+    <string name="output_connect_subtitle">Choose an audio output device.</string>
+    <string name="output_section_title">Audio output</string>
+    <string name="output_this_phone">This phone</string>
+    <string name="output_phone_speaker">Phone speaker</string>
+    <string name="output_wired">Wired</string>
+    <string name="queue_now_playing">NOW PLAYING</string>
+    <string name="queue_tracks_header">TRACKS IN QUEUE</string>
+    <string name="queue_tracks_count">%1$d tracks</string>
 </resources>

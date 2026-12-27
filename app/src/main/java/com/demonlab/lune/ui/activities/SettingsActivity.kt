@@ -237,7 +237,6 @@ fun SettingsScreen(
     var isHapticVibrationEnabled by remember { mutableStateOf(settingsManager.isHapticVibrationEnabled) }
     var isScrollToTopEnabled by remember { mutableStateOf(settingsManager.isScrollToTopEnabled) }
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var showDonateDialog by remember { mutableStateOf(false) }
     val currentLanguage = settingsManager.language
 
     val scope = rememberCoroutineScope()
@@ -771,15 +770,6 @@ fun SettingsScreen(
                 settingsManager.defaultPlaylistSortOption = it
             },
             onDismiss = { showPlaylistSortDialog = false }
-        )
-    }
-
-    if (showDonateDialog) {
-        DonateDialog(
-            onDismiss = { showDonateDialog = false },
-            hasBlurBackground = hasBlurBackground,
-            isDarkTheme = isDarkTheme,
-            currentSong = currentSong
         )
     }
 
@@ -1373,18 +1363,9 @@ fun SettingsScreen(
                 onClick = { context.startActivity(Intent(context, PermissionsActivity::class.java)) }
             ),
             SearchableSetting(
-                id = "donate",
-                title = context.getString(R.string.donate_title),
-                description = context.getString(R.string.donate_desc),
-                section = aboutSectionTitle,
-                icon = Icons.Default.Favorite,
-                keywords = listOf("donate", "donar", "donacion", "support", "patreon"),
-                onClick = { showDonateDialog = true }
-            ),
-            SearchableSetting(
                 id = "about",
                 title = context.getString(R.string.about),
-                description = "Lune v${BuildConfig.VERSION_NAME}",
+                description = "MPLoc v${BuildConfig.VERSION_NAME}",
                 section = aboutSectionTitle,
                 icon = Icons.Default.Info,
                 keywords = listOf("about", "acerca", "info", "version", "changelog", "github"),
@@ -2130,16 +2111,8 @@ fun SettingsScreen(
                         )
 
                         SettingsPreferenceItem(
-                            headlineText = stringResource(R.string.donate_title),
-                            supportingText = stringResource(R.string.donate_desc),
-                            icon = Icons.Default.Favorite,
-                            position = SectionPosition.MIDDLE,
-                            onClick = { showDonateDialog = true }
-                        ) 
-
-                        SettingsPreferenceItem(
                             headlineText = stringResource(R.string.about),
-                            supportingText = "Lune v${BuildConfig.VERSION_NAME}",
+                            supportingText = "MPLoc v${BuildConfig.VERSION_NAME}",
                             icon = Icons.Default.Info,
                             position = SectionPosition.LAST,
                             onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }

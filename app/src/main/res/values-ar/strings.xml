@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Lune</string>
+    <string name="app_name">MPLoc</string>
     <string name="settings">الإعدادات</string>
     <string name="about">حول</string>
     <string name="version">الإصدار</string>
@@ -70,7 +70,7 @@
     <string name="tab_genres">الأنواع</string>
 
     <!-- AI Mixes & Intelligence Section -->
-    <string name="ai_core_title">نواة Lune AI</string>
+    <string name="ai_core_title">نواة MPLoc AI</string>
     <string name="ai_musical_intelligence">الذكاء الموسيقي</string>
     <string name="ai_local_learning_desc">تعلم محلي 100% وخاص بدون إنترنت</string>
     <string name="ai_affinity_flow">انسجام وتناغم المكتبة</string>
@@ -286,7 +286,7 @@
     <string name="visualizer_mini_player">إظهار في المشغل المصغر</string>
     <string name="credits">الاعتمادات</string>
     <string name="credits_desc">الاختبار، اقتراحات التصميم، والشعار</string>
-    <string name="creator_desc">منشئ ومشرف مشغل الموسيقى Lune</string>
+    <string name="creator_desc">منشئ ومشرف مشغل الموسيقى MPLoc</string>
     <string name="contributors">المساهمون</string>
     <string name="contributions_count">%1$d مساهمة</string>
     <string name="gesture">الإيماءات</string>
@@ -347,7 +347,7 @@
     <string name="sort_duration">المدة</string>
     <string name="sort_date_added">تاريخ الإضافة</string>
     <string name="backup_warning_title">ملاحظة هامة</string>
-    <string name="backup_warning_desc">يقوم Lune فقط باستيراد قوائم التشغيل التي تم تصديرها مسبقًا بواسطة هذا التطبيق. تأكد من تخزين ملفات الموسيقى المطابقة على هذا الجهاز لضمان التشغيل السليم.</string>
+    <string name="backup_warning_desc">يقوم MPLoc فقط باستيراد قوائم التشغيل التي تم تصديرها مسبقًا بواسطة هذا التطبيق. تأكد من تخزين ملفات الموسيقى المطابقة على هذا الجهاز لضمان التشغيل السليم.</string>
     <string name="export_playlists">تصدير قوائم التشغيل</string>
     <string name="export_playlists_desc">حفظ قوائم التشغيل الخاصة بك في ملف</string>
     <string name="import_playlists">استيراد قوائم التشغيل</string>
@@ -394,8 +394,8 @@
     <string name="onboarding_perm_music_title">الموسيقى والصوت</string>
     <string name="onboarding_perm_music_desc">أساسي لفحص وفهرسة وتشغيل مجموعة الموسيقى المخزنة على هذا الجهاز.</string>
     <string name="onboarding_perm_manage_files_title">الوصول إلى مجلد الموسيقى</string>
-    <string name="onboarding_perm_manage_files_desc">حدد مجلد الموسيقى الخاص بك للسماح لـ Lune بتنظيم وإدارة مكتبتك بأمان.</string>
-    <string name="onboarding_welcome_back">مرحبًا بك في Lune</string>
+    <string name="onboarding_perm_manage_files_desc">حدد مجلد الموسيقى الخاص بك للسماح لـ MPLoc بتنظيم وإدارة مكتبتك بأمان.</string>
+    <string name="onboarding_welcome_back">مرحبًا بك في MPLoc</string>
     <string name="onboarding_listen_style">استمع بأناقة</string>
     <string name="onboarding_feature_hifi">دعم صوت HiFi</string>
 
@@ -409,10 +409,10 @@
     <string name="onboarding_reminder_desc">إذا تخطيت أي إذن، يمكنك تفعيله بسهولة لاحقاً من الإعدادات > الأمان > الأذونات.</string>
     <string name="onboarding_reminder_button">فهمت</string>
     <string name="onboarding_folder_visibility_title">رؤية المجلدات</string>
-    <string name="onboarding_folder_visibility_desc">بشكل افتراضي، سيعرض Lune الأغاني من مجلد الموسيقى المحدد فقط. قم بتفعيل هذا الخيار لإظهار جميع مجلدات الموسيقى على جهازك منذ البداية.</string>
+    <string name="onboarding_folder_visibility_desc">بشكل افتراضي، سيعرض MPLoc الأغاني من مجلد الموسيقى المحدد فقط. قم بتفعيل هذا الخيار لإظهار جميع مجلدات الموسيقى على جهازك منذ البداية.</string>
     <string name="onboarding_folder_visibility_label">إظهار جميع المجلدات</string>
     <string name="onboarding_support_title">ادعم المشروع</string>
-    <string name="onboarding_support_desc">إذا كنت تستمتع بـ Lune، فكر في دعمنا من خلال قسم التبرع في الإعدادات > حول. كل مساهمة تساعد في استمرار نمو التطبيق!</string>
+    <string name="onboarding_support_desc">إذا كنت تستمتع بـ MPLoc، فكر في دعمنا من خلال قسم التبرع في الإعدادات > حول. كل مساهمة تساعد في استمرار نمو التطبيق!</string>
     <string name="search_play_all">تشغيل</string>
     <string name="search_shuffle">عشوائي</string>
     <string name="playing_from">يتم التشغيل من: %s</string>
@@ -425,7 +425,7 @@
 
     <!-- Donate -->
     <string name="donate_title">ادعم المشروع</string>
-    <string name="donate_desc">ادعم تطوير تطبيق Lune</string>
+    <string name="donate_desc">ادعم تطوير تطبيق MPLoc</string>
     <string name="paypal">PayPal</string>
     <string name="monero">Monero</string>
     <string name="monero_address">88s5Re4p6a3P9TtqaG1G2Yeq5Ppp1w1npXebyLjktuxYgurFAGn4GRbKuPKGbx1pD1bBwohtAriL7JqB12ECp4SnMN1T3q9</string>
@@ -461,9 +461,9 @@
     <!-- Quick Player -->
     <string name="quick_player">تشغيل سريع</string>
     <string name="use_quick_player_desc">تشغيل الملفات الصوتية من التطبيقات الخارجية في نافذة معاينة عائمة بدلاً من التطبيق الكامل</string>
-    <string name="open_in_lune">فتح في Lune</string>
+    <string name="open_in_lune">فتح في MPLoc</string>
     <string name="close">إغلاق</string>
-    <string name="cd_open_in_lune">فتح في Lune</string>
+    <string name="cd_open_in_lune">فتح في MPLoc</string>
 
     <!-- Lyrics Editor & Backup Auto-Sync -->
     <string name="edit_lyrics">تعديل الكلمات</string>
@@ -584,12 +584,12 @@
 
     <!-- App Icon Customization -->
     <string name="app_icon_title">أيقونة التطبيق</string>
-    <string name="app_icon_desc">اختر مظهرك المفضل لأيقونة مشغل Lune على شاشتك الرئيسية.</string>
+    <string name="app_icon_desc">اختر مظهرك المفضل لأيقونة مشغل MPLoc على شاشتك الرئيسية.</string>
     <string name="app_icon_default">افتراضي</string>
     <string name="app_icon_dynamic">لون ديناميكي</string>
     <string name="app_icon_mono_white">أحادي اللون أبيض</string>
     <string name="app_icon_mono_black">أحادي اللون أسود</string>
-    <string name="app_icon_msg_default">لون Lune الكلاسيكي المميز. لا يبطل أبدًا! 💜</string>
+    <string name="app_icon_msg_default">لون MPLoc الكلاسيكي المميز. لا يبطل أبدًا! 💜</string>
     <string name="app_icon_msg_dynamic">حرباء حقيقية. يتطابق مع خلفية شاشتك كأيقونة للموضة! 🎨</string>
     <string name="app_icon_msg_mono_white">بساطة نقية. مشرق للغاية لدرجة أن أيقوناتك الأخرى قد تحتاج نظارات شمسية! ☀️</string>
     <string name="app_icon_msg_mono_black">وضع التخفي مفعل. أنيق وغامض وأفضل صديق لشاشات OLED! 🕶️</string>
@@ -597,7 +597,7 @@
 
     <!-- Offline Update Changelog Sheet -->
     <string name="update_sheet_title">تحديث جديد</string>
-    <string name="update_sheet_subtitle">إليك الجديد في تطبيق Lune</string>
+    <string name="update_sheet_subtitle">إليك الجديد في تطبيق MPLoc</string>
     <string name="update_sheet_version_transition">v%1$s ← v%2$s</string>
     <string name="update_sheet_dismiss_btn">لننطلق مع الموسيقى! 🎸</string>
 

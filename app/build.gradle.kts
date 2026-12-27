@@ -106,7 +106,7 @@ android {
 }
 
 base {
-    archivesName = "Lune"
+    archivesName = "MPLoc"
 }
 
 dependencies {

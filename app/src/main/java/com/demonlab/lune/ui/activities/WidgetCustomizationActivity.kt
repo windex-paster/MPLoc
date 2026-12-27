@@ -317,7 +317,7 @@ fun WidgetCustomizationScreen(
                                         )
                                     )
                                 // Simulated album art blurred glow with darkness and blur
-                                val mockCover = painterResource(R.drawable.ic_launcher_foreground)
+                                val mockCover = painterResource(R.drawable.mploc_logo_default)
                                 Image(
                                     painter = mockCover,
                                     contentDescription = null,
@@ -374,7 +374,7 @@ fun WidgetCustomizationScreen(
                                                 border = BorderStroke(2.dp, Color(0xFF252525))
                                             ) {
                                                 Image(
-                                                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                                                    painter = painterResource(R.drawable.mploc_logo_default),
                                                     contentDescription = null,
                                                     modifier = Modifier.fillMaxSize()
                                                 )
@@ -396,7 +396,7 @@ fun WidgetCustomizationScreen(
                                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
                                         ) {
                                             Image(
-                                                painter = painterResource(R.drawable.ic_launcher_foreground),
+                                                painter = painterResource(R.drawable.mploc_logo_default),
                                                 contentDescription = null,
                                                 modifier = Modifier.fillMaxSize()
                                             )
@@ -408,7 +408,7 @@ fun WidgetCustomizationScreen(
                                             modifier = Modifier.fillMaxSize()
                                         ) {
                                             Image(
-                                                painter = painterResource(R.drawable.ic_launcher_foreground),
+                                                painter = painterResource(R.drawable.mploc_logo_default),
                                                 contentDescription = null,
                                                 modifier = Modifier.fillMaxSize()
                                             )
