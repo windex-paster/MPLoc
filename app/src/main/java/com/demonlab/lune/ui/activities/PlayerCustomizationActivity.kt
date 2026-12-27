@@ -106,6 +106,7 @@ fun PlayerCustomizationScreen(
     }
     val hasBlurBackground = settingsManager.isBlurEnabled && ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
 
+    var playerStyle by remember { mutableIntStateOf(settingsManager.playerStyle) }
     var coverShape by remember { mutableIntStateOf(settingsManager.coverShape) }
     var coverScale by remember { mutableFloatStateOf(settingsManager.coverScale) }
     var coverSpin by remember { mutableStateOf(settingsManager.coverSpin) }
@@ -533,6 +534,83 @@ fun PlayerCustomizationScreen(
                     }
                 }
             }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Section: Player Style (Classic vs Modern)
+                SettingsSection(title = stringResource(R.string.player_style_title)) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        color = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val styles = listOf(
+                                0 to (stringResource(R.string.player_style_classic) to Icons.Default.MusicNote),
+                                1 to (stringResource(R.string.player_style_modern) to Icons.Default.Dashboard)
+                            )
+                            styles.forEach { (idx, data) ->
+                                val (label, icon) = data
+                                val isSelected = playerStyle == idx
+                                Surface(
+                                    onClick = {
+                                        playerStyle = idx
+                                        settingsManager.playerStyle = idx
+                                    },
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = if (isSelected) {
+                                        if (hasBlurBackground) Color.White.copy(alpha = 0.24f) else MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        if (hasBlurBackground) Color.White.copy(alpha = 0.07f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isSelected) 2.dp else 1.dp,
+                                        color = if (isSelected) {
+                                            if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                                        } else {
+                                            if (hasBlurBackground) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .bounceClick(0.96f)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = label,
+                                            tint = if (isSelected) {
+                                                if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                                            } else {
+                                                if (hasBlurBackground) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) {
+                                                if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                                            } else {
+                                                if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 

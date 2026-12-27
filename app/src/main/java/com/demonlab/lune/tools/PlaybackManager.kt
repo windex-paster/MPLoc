@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
@@ -270,8 +271,18 @@ class PlaybackManager private constructor(private val context: Context) {
     private var pendingStatsTimeMs: Long = 0
     
     var sleepTimerMinutes by mutableStateOf(0) // 0 means off
+    var sleepTimerEndOfTrack by mutableStateOf(false)
+    var sleepTimerRemainingMs by mutableLongStateOf(0L)
+    var sleepTimerFadeSeconds by mutableIntStateOf(settings.sleepTimerFadeSeconds)
+    private var sleepTimerEndTimeMs: Long = 0L
+    private var sleepTimerJob: Job? = null
     private var sleepTimerHandler: android.os.Handler? = null
     private var sleepTimerRunnable: Runnable? = null
+
+    var audioEffectMode by mutableIntStateOf(settings.audioEffectMode)
+    private var autoPanJob: Job? = null
+
+    fun isSleepTimerActive(): Boolean = sleepTimerEndOfTrack || sleepTimerEndTimeMs > 0L
 
     // Visualizer
     var isFullPlayerVisualizerEnabled by mutableStateOf(settings.isFullPlayerVisualizerEnabled)
@@ -378,6 +389,8 @@ class PlaybackManager private constructor(private val context: Context) {
                 }
                 pendingPlaySong = null
             }
+
+            syncAudioEffectAfterConnect()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -387,6 +400,13 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     companion object {
+        const val AUDIO_EFFECT_NONE = 0
+        const val AUDIO_EFFECT_SPED_UP = 1
+        const val AUDIO_EFFECT_SLOWED = 2
+        const val AUDIO_EFFECT_8D = 3
+        const val AUDIO_EFFECT_16D = 4
+        const val AUDIO_EFFECT_CONCERT = 5
+
         @Volatile
         private var INSTANCE: PlaybackManager? = null
 
@@ -433,7 +453,13 @@ class PlaybackManager private constructor(private val context: Context) {
             }
             
             if (bestDevice != null) {
-                currentOutputName = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+                val productName = bestDevice.productName?.toString()?.trim()
+                    ?.takeIf {
+                        it.isNotBlank() &&
+                            !it.equals(Build.MODEL, ignoreCase = true) &&
+                            !it.equals(Build.DEVICE, ignoreCase = true)
+                    }
+                currentOutputName = productName ?: if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
                     context.getString(R.string.output_bluetooth)
                 } else {
                     context.getString(R.string.output_headphones)
@@ -571,6 +597,7 @@ class PlaybackManager private constructor(private val context: Context) {
 
         savePlaybackState(wasPlaying = true)
         preloadSurroundingArtwork()
+        restartAutoPanIfNeeded()
     }
 
     fun startVisualizer() {
@@ -727,6 +754,12 @@ class PlaybackManager private constructor(private val context: Context) {
     private var lastManualSkipTime = 0L
 
     fun playNextFromService(isNaturalEnd: Boolean = false, startPlayback: Boolean = true) {
+        if (isNaturalEnd && sleepTimerEndOfTrack) {
+            cancelSleepTimer()
+            pause()
+            musicService?.resetPlayerProgress()
+            return
+        }
         if (!isNaturalEnd) {
             val now = android.os.SystemClock.elapsedRealtime()
             if (now - lastManualSkipTime < 350L) {
@@ -973,6 +1006,7 @@ class PlaybackManager private constructor(private val context: Context) {
         settings.lastPlayedSongId = song.id
         savePlaybackState(wasPlaying = true)
         preloadSurroundingArtwork()
+        restartAutoPanIfNeeded()
     }
 
     fun pause() {
@@ -1001,12 +1035,14 @@ class PlaybackManager private constructor(private val context: Context) {
         musicService?.resume()
         startVisualizer()
         startStatsTracking()
+        restartAutoPanIfNeeded()
     }
 
     fun stop() {
         flushPendingStats()
         isPlaying = false
         isTransitioning = false
+        stopAutoPan()
         musicService?.stopSelf()
         stopVisualizer()
         stopStatsTracking()
@@ -1024,6 +1060,8 @@ class PlaybackManager private constructor(private val context: Context) {
 
     fun dismissPlayback() {
         flushPendingStats()
+        cancelSleepTimer()
+        stopAutoPan()
         isPlaying = false
         isTransitioning = false
         isQueueFinished = true
@@ -1210,6 +1248,7 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     fun shouldLoopCurrentSong(): Boolean {
+        if (sleepTimerEndOfTrack) return false
         val isLoopMode = repeatMode == 1 || (repeatMode == 2 && activePlaylist.size == 1)
         return isLoopMode && settings.seamlessLooping
     }
@@ -1534,32 +1573,263 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     fun toggleSleepTimer() {
-        sleepTimerMinutes = when (sleepTimerMinutes) {
-            0 -> 15
-            15 -> 30
-            30 -> 60
+        val next = when {
+            sleepTimerEndOfTrack -> 0
+            sleepTimerMinutes == 0 -> 15
+            sleepTimerMinutes == 15 -> 30
+            sleepTimerMinutes == 30 -> 60
             else -> 0
         }
-        
-        startSleepTimer()
+        setCustomSleepTimer(next)
     }
 
-    fun setCustomSleepTimer(minutes: Int) {
-        sleepTimerMinutes = minutes.coerceAtLeast(0)
-        startSleepTimer()
+    fun setSleepTimerFade(seconds: Int) {
+        val normalized = when (seconds) {
+            10, 30 -> seconds
+            else -> 0
+        }
+        sleepTimerFadeSeconds = normalized
+        settings.sleepTimerFadeSeconds = normalized
     }
 
-    private fun startSleepTimer() {
+    fun startSleepTimerEndOfTrack() {
         sleepTimerRunnable?.let { runnable ->
             sleepTimerHandler?.removeCallbacks(runnable)
         }
-        if (sleepTimerMinutes > 0) {
-            if (sleepTimerHandler == null) sleepTimerHandler = android.os.Handler(android.os.Looper.getMainLooper())
-            sleepTimerRunnable = Runnable {
-                pause()
-                sleepTimerMinutes = 0
+        sleepTimerMinutes = 0
+        sleepTimerEndTimeMs = 0L
+        sleepTimerEndOfTrack = true
+        sleepTimerRemainingMs = (duration() - currentPosition()).coerceAtLeast(0).toLong()
+        musicService?.setSleepFadeMultiplier(1.0f)
+        updateLoopingState()
+        startSleepTimerLoop()
+    }
+
+    fun cancelSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        sleepTimerRunnable?.let { runnable ->
+            sleepTimerHandler?.removeCallbacks(runnable)
+        }
+        sleepTimerMinutes = 0
+        sleepTimerEndOfTrack = false
+        sleepTimerEndTimeMs = 0L
+        sleepTimerRemainingMs = 0L
+        musicService?.setSleepFadeMultiplier(1.0f)
+        updateLoopingState()
+    }
+
+    fun setCustomSleepTimer(minutes: Int) {
+        val clamped = minutes.coerceAtLeast(0)
+        if (clamped <= 0) {
+            cancelSleepTimer()
+            return
+        }
+        sleepTimerRunnable?.let { runnable ->
+            sleepTimerHandler?.removeCallbacks(runnable)
+        }
+        sleepTimerEndOfTrack = false
+        sleepTimerMinutes = clamped
+        val durationMs = clamped * 60_000L
+        sleepTimerEndTimeMs = System.currentTimeMillis() + durationMs
+        sleepTimerRemainingMs = durationMs
+        musicService?.setSleepFadeMultiplier(1.0f)
+        updateLoopingState()
+        startSleepTimerLoop()
+    }
+
+    private fun startSleepTimerLoop() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = managerScope.launch {
+            while (isActive) {
+                val fadeWindowMs = sleepTimerFadeSeconds * 1000L
+                if (sleepTimerEndOfTrack) {
+                    val dur = duration().toLong()
+                    val pos = currentPosition().toLong()
+                    val remaining = if (dur > 0L) (dur - pos).coerceAtLeast(0L) else 0L
+                    sleepTimerRemainingMs = remaining
+                    if (fadeWindowMs > 0L && dur > 0L && isPlaying && remaining <= fadeWindowMs) {
+                        musicService?.setSleepFadeMultiplier((remaining.toFloat() / fadeWindowMs.toFloat()).coerceIn(0f, 1f))
+                    } else {
+                        musicService?.setSleepFadeMultiplier(1.0f)
+                    }
+                } else if (sleepTimerEndTimeMs > 0L) {
+                    val remaining = (sleepTimerEndTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
+                    sleepTimerRemainingMs = remaining
+                    if (remaining <= 0L) {
+                        pause()
+                        sleepTimerMinutes = 0
+                        sleepTimerEndTimeMs = 0L
+                        sleepTimerRemainingMs = 0L
+                        musicService?.setSleepFadeMultiplier(1.0f)
+                        return@launch
+                    } else if (fadeWindowMs > 0L && remaining <= fadeWindowMs) {
+                        musicService?.setSleepFadeMultiplier((remaining.toFloat() / fadeWindowMs.toFloat()).coerceIn(0f, 1f))
+                    } else {
+                        musicService?.setSleepFadeMultiplier(1.0f)
+                    }
+                } else {
+                    return@launch
+                }
+                delay(100L)
             }
-            sleepTimerHandler?.postDelayed(sleepTimerRunnable!!, sleepTimerMinutes * 60 * 1000L)
+        }
+    }
+
+    fun updateSpeedFromSlider(rawSpeed: Float) {
+        val clamped = rawSpeed.coerceIn(0.5f, 2.0f)
+        val snapped = if (kotlin.math.abs(clamped - 1.0f) < 0.025f) {
+            1.0f
+        } else {
+            kotlin.math.round(clamped * 100f) / 100f
+        }
+        playbackSpeed = snapped
+        settings.playbackSpeed = snapped
+        val targetPitch = if (audioEffectMode == AUDIO_EFFECT_SPED_UP || audioEffectMode == AUDIO_EFFECT_SLOWED) {
+            snapped
+        } else {
+            if (isTuning432) 432f / 440f else 1.0f
+        }
+        playbackPitch = targetPitch
+        settings.playbackPitch = targetPitch
+        musicService?.setPlaybackParams(snapped, targetPitch)
+    }
+
+    fun applyAudioEffect(mode: Int) {
+        val previousMode = audioEffectMode
+        stopAutoPan()
+        audioEffectMode = mode
+        settings.audioEffectMode = mode
+        val basePitch = if (isTuning432) 432f / 440f else 1.0f
+        val wasSpeedEffect = previousMode == AUDIO_EFFECT_SPED_UP || previousMode == AUDIO_EFFECT_SLOWED
+        val wasSpatialEffect = previousMode == AUDIO_EFFECT_8D || previousMode == AUDIO_EFFECT_16D || previousMode == AUDIO_EFFECT_CONCERT
+
+        when (mode) {
+            AUDIO_EFFECT_NONE -> {
+                playbackSpeed = 1.0f
+                playbackPitch = basePitch
+                settings.playbackSpeed = 1.0f
+                settings.playbackPitch = basePitch
+                musicService?.setPlaybackParams(1.0f, basePitch)
+                updateReverbPreset(0)
+                updateSpatialAudioEnabled(false)
+            }
+            AUDIO_EFFECT_SPED_UP -> {
+                playbackSpeed = 1.25f
+                playbackPitch = 1.25f
+                settings.playbackSpeed = 1.25f
+                settings.playbackPitch = 1.25f
+                musicService?.setPlaybackParams(1.25f, 1.25f)
+                if (wasSpatialEffect) {
+                    updateReverbPreset(0)
+                    updateSpatialAudioEnabled(false)
+                }
+            }
+            AUDIO_EFFECT_SLOWED -> {
+                playbackSpeed = 0.85f
+                playbackPitch = 0.85f
+                settings.playbackSpeed = 0.85f
+                settings.playbackPitch = 0.85f
+                musicService?.setPlaybackParams(0.85f, 0.85f)
+                if (wasSpatialEffect) {
+                    updateReverbPreset(0)
+                    updateSpatialAudioEnabled(false)
+                }
+            }
+            AUDIO_EFFECT_8D -> {
+                if (wasSpeedEffect) {
+                    playbackSpeed = 1.0f
+                    playbackPitch = basePitch
+                    settings.playbackSpeed = 1.0f
+                    settings.playbackPitch = basePitch
+                    musicService?.setPlaybackParams(1.0f, basePitch)
+                }
+                updateSpatialAudioEnabled(true)
+                musicService?.setSpatialStrength(750)
+                updateReverbPreset(2)
+                startAutoPanLoop(is16D = false)
+            }
+            AUDIO_EFFECT_16D -> {
+                if (wasSpeedEffect) {
+                    playbackSpeed = 1.0f
+                    playbackPitch = basePitch
+                    settings.playbackSpeed = 1.0f
+                    settings.playbackPitch = basePitch
+                    musicService?.setPlaybackParams(1.0f, basePitch)
+                }
+                updateSpatialAudioEnabled(true)
+                musicService?.setSpatialStrength(1000)
+                updateReverbPreset(4)
+                startAutoPanLoop(is16D = true)
+            }
+            AUDIO_EFFECT_CONCERT -> {
+                if (wasSpeedEffect) {
+                    playbackSpeed = 1.0f
+                    playbackPitch = basePitch
+                    settings.playbackSpeed = 1.0f
+                    settings.playbackPitch = basePitch
+                    musicService?.setPlaybackParams(1.0f, basePitch)
+                }
+                updateSpatialAudioEnabled(true)
+                musicService?.setSpatialStrength(700)
+                updateReverbPreset(5)
+            }
+        }
+    }
+
+    private fun startAutoPanLoop(is16D: Boolean) {
+        autoPanJob?.cancel()
+        autoPanJob = managerScope.launch {
+            var phase = 0.0
+            val stepRad = if (is16D) (2.0 * kotlin.math.PI) / (5200.0 / 30.0) else (2.0 * kotlin.math.PI) / (8000.0 / 30.0)
+            while (isActive) {
+                if (isPlaying) {
+                    val pan = if (is16D) {
+                        (0.5 + 0.48 * kotlin.math.sin(phase)).coerceIn(0.02, 0.98)
+                    } else {
+                        (0.5 + 0.44 * kotlin.math.sin(phase)).coerceIn(0.06, 0.94)
+                    }
+                    val angle = pan * (kotlin.math.PI / 2.0)
+                    val swell = if (is16D) 0.86 + 0.14 * kotlin.math.cos(phase * 2.0) else 1.0
+                    val left = (kotlin.math.cos(angle) * swell).toFloat().coerceIn(0f, 1f)
+                    val right = (kotlin.math.sin(angle) * swell).toFloat().coerceIn(0f, 1f)
+                    musicService?.setAutoPanVolumes(left, right)
+                    phase += stepRad
+                    if (phase > 2.0 * kotlin.math.PI) phase -= 2.0 * kotlin.math.PI
+                }
+                delay(30L)
+            }
+        }
+    }
+
+    private fun stopAutoPan() {
+        autoPanJob?.cancel()
+        autoPanJob = null
+        musicService?.setAutoPanVolumes(null, null)
+    }
+
+    private fun restartAutoPanIfNeeded() {
+        if ((audioEffectMode == AUDIO_EFFECT_8D || audioEffectMode == AUDIO_EFFECT_16D) && autoPanJob?.isActive != true) {
+            startAutoPanLoop(is16D = audioEffectMode == AUDIO_EFFECT_16D)
+        }
+    }
+
+    private fun syncAudioEffectAfterConnect() {
+        when (audioEffectMode) {
+            AUDIO_EFFECT_8D -> {
+                musicService?.setSpatialStrength(750)
+                musicService?.setReverbPreset(2)
+                startAutoPanLoop(is16D = false)
+            }
+            AUDIO_EFFECT_16D -> {
+                musicService?.setSpatialStrength(1000)
+                musicService?.setReverbPreset(4)
+                startAutoPanLoop(is16D = true)
+            }
+            AUDIO_EFFECT_CONCERT -> {
+                musicService?.setSpatialStrength(700)
+                musicService?.setReverbPreset(5)
+            }
         }
     }
 

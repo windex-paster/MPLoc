@@ -275,14 +275,24 @@ fun CoverLyricsView(
                     val isActive = index == activeIndex
                     val lineColor by animateColorAsState(
                         targetValue = if (isActive) activeTextColor else inactiveTextColor,
-                        animationSpec = tween(240),
+                        animationSpec = tween(260),
                         label = "CoverLyricColor"
                     )
-                    val lineScale by animateFloatAsState(
-                        targetValue = if (isActive) 1.03f else 1.0f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "CoverLyricScale"
+                    val glowAlpha by animateFloatAsState(
+                        targetValue = if (isActive) 0.55f else 0f,
+                        animationSpec = tween(280),
+                        label = "CoverLyricGlow"
                     )
+                    val glowBase = if (isLightMode) MaterialTheme.colorScheme.primary else Color.White
+                    val lineShadow = if (glowAlpha > 0.01f) {
+                        Shadow(
+                            color = glowBase.copy(alpha = glowAlpha),
+                            offset = Offset.Zero,
+                            blurRadius = 18f
+                        )
+                    } else {
+                        textShadow
+                    }
 
                     val onLineSeek = {
                         playbackManager.seekToTimeMs(line.timeMs)
@@ -298,7 +308,6 @@ fun CoverLyricsView(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 8.dp)
-                                .bounceClick(0.95f)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null
@@ -309,13 +318,7 @@ fun CoverLyricsView(
                                 imageVector = Icons.Default.MusicNote,
                                 contentDescription = null,
                                 tint = lineColor,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .graphicsLayer {
-                                        scaleX = lineScale
-                                        scaleY = lineScale
-                                        transformOrigin = currentTransformOrigin
-                                    }
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     } else if (isActive && line.words.isNotEmpty()) {
@@ -325,8 +328,8 @@ fun CoverLyricsView(
                                 withStyle(
                                     SpanStyle(
                                         color = if (isPassed) activeTextColor else activeTextColor.copy(alpha = 0.55f),
-                                        fontWeight = if (isPassed) FontWeight.Bold else FontWeight.SemiBold,
-                                        shadow = textShadow
+                                        fontWeight = FontWeight.SemiBold,
+                                        shadow = if (isPassed) lineShadow else textShadow
                                     )
                                 ) {
                                     append(word.text)
@@ -336,18 +339,12 @@ fun CoverLyricsView(
                         Text(
                             text = annotatedText,
                             style = MaterialTheme.typography.headlineSmall.copy(
-                                fontSize = 23.sp,
-                                lineHeight = 31.sp,
+                                fontSize = 21.sp,
+                                lineHeight = 29.sp,
                                 textAlign = currentTextAlign
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .graphicsLayer {
-                                    scaleX = lineScale
-                                    scaleY = lineScale
-                                    transformOrigin = currentTransformOrigin
-                                }
-                                .bounceClick(0.97f)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null
@@ -357,21 +354,15 @@ fun CoverLyricsView(
                         Text(
                             text = line.text,
                             style = MaterialTheme.typography.headlineSmall.copy(
-                                fontSize = if (isActive) 23.sp else 19.sp,
-                                lineHeight = if (isActive) 31.sp else 27.sp,
-                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                                fontSize = 21.sp,
+                                lineHeight = 29.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 textAlign = currentTextAlign,
-                                shadow = textShadow
+                                shadow = lineShadow
                             ),
                             color = lineColor,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .graphicsLayer {
-                                    scaleX = lineScale
-                                    scaleY = lineScale
-                                    transformOrigin = currentTransformOrigin
-                                }
-                                .bounceClick(0.97f)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null

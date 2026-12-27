@@ -818,6 +818,36 @@ fun FullPlayer(
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val playbackManager = remember { PlaybackManager.getInstance(context) }
 
+    if (settingsManager.playerStyle == 1) {
+        ModernFullPlayer(
+            song = song,
+            isPlaying = isPlaying,
+            progress = progress,
+            onProgressChange = onProgressChange,
+            onTogglePlay = onTogglePlay,
+            onMinimize = onMinimize,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            onRefreshSongs = onRefreshSongs,
+            onSyncFavorite = onSyncFavorite,
+            coverShape = coverShape,
+            coverScale = coverScale,
+            coverSpin = coverSpin,
+            coverVinylEffect = coverVinylEffect,
+            controlsIconStyle = controlsIconStyle,
+            isControlsFilled = isControlsFilled,
+            useCustomControlsColor = useCustomControlsColor,
+            controlsColorPalette = controlsColorPalette,
+            onShowLyrics = onShowLyrics,
+            onArtistClick = onArtistClick,
+            onAlbumClick = onAlbumClick,
+            isPlayerGradientBackgroundEnabled = isPlayerGradientBackgroundEnabled,
+            expansionFraction = expansionFraction,
+            miniCoverBounds = miniCoverBounds
+        )
+        return
+    }
+
 
     val activity = context as? Activity
 

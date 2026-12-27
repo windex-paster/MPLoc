@@ -152,6 +152,9 @@ class MusicService : MediaLibraryService() {
     private var widgetUpdateJob: Job? = null
     private var spatialRampJob: Job? = null
     private var currentSpatialStrength: Short = 0
+    internal var sleepFadeMultiplier: Float = 1.0f
+    internal var autoPanLeftGain: Float? = null
+    internal var autoPanRightGain: Float? = null
     private var lastSongForBlur: Song? = null
     private var lastBlurredBitmap: Bitmap? = null
     private var lastSongForRounded: Song? = null
@@ -162,9 +165,14 @@ class MusicService : MediaLibraryService() {
 
     internal fun getCurrentTargetVolumes(): Pair<Float, Float> {
         val balance = PlaybackManager.getInstance(applicationContext).balance
-        val (left, right) = BalanceEffect.volumesForBalance(balance)
+        val (left, right) = if (autoPanLeftGain != null && autoPanRightGain != null) {
+            autoPanLeftGain!! to autoPanRightGain!!
+        } else {
+            BalanceEffect.volumesForBalance(balance)
+        }
         val duckFactor = if (isDucked) 0.2f else 1.0f
-        return (left * duckFactor) to (right * duckFactor)
+        val fadeFactor = sleepFadeMultiplier.coerceIn(0f, 1f)
+        return (left * duckFactor * fadeFactor) to (right * duckFactor * fadeFactor)
     }
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
@@ -1200,8 +1208,8 @@ class MusicService : MediaLibraryService() {
                     }
                     lastPos = currentPos
 
-                    // If track is looping, skip crossfade so seamless loop is not interrupted
-                    if (mp.isLooping || playbackManager.shouldLoopCurrentSong()) {
+                    // If track is looping or sleep timer end-of-track is active, skip crossfade
+                    if (mp.isLooping || playbackManager.shouldLoopCurrentSong() || playbackManager.sleepTimerEndOfTrack) {
                         delay(200)
                         continue
                     }
@@ -1583,6 +1591,9 @@ class MusicService : MediaLibraryService() {
 
         try {
             isDucked = false
+            if (!pm.isSleepTimerActive()) {
+                sleepFadeMultiplier = 1.0f
+            }
             val (left, right) = getCurrentTargetVolumes()
             mediaPlayer?.setVolume(left, right)
             secondaryPlayer?.setVolume(left, right)
@@ -2490,6 +2501,43 @@ class MusicService : MediaLibraryService() {
         val (left, right) = getCurrentTargetVolumes()
         mediaPlayer?.setVolume(left, right)
         secondaryPlayer?.setVolume(left, right)
+    }
+
+    fun setSleepFadeMultiplier(multiplier: Float) {
+        sleepFadeMultiplier = multiplier.coerceIn(0f, 1f)
+        if (!isCrossfading) {
+            val (left, right) = getCurrentTargetVolumes()
+            try {
+                mediaPlayer?.setVolume(left, right)
+                secondaryPlayer?.setVolume(left, right)
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun setAutoPanVolumes(left: Float?, right: Float?) {
+        autoPanLeftGain = left
+        autoPanRightGain = right
+        if (!isCrossfading) {
+            val (l, r) = getCurrentTargetVolumes()
+            try {
+                mediaPlayer?.setVolume(l, r)
+                secondaryPlayer?.setVolume(l, r)
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun setSpatialStrength(strength: Short) {
+        spatialRampJob?.cancel()
+        try {
+            val clamped = strength.toInt().coerceIn(0, 1000).toShort()
+            if (clamped > 0) {
+                virtualizer?.enabled = true
+                secondaryVirtualizer?.enabled = true
+            }
+            if (virtualizer?.strengthSupported == true) virtualizer?.setStrength(clamped)
+            if (secondaryVirtualizer?.strengthSupported == true) secondaryVirtualizer?.setStrength(clamped)
+            currentSpatialStrength = clamped
+        } catch (_: Throwable) {}
     }
 
     fun setLoudnessEnabled(enabled: Boolean, onBeforeDisable: (() -> Unit)? = null) {

@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -41,8 +42,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.rememberScrollState
@@ -66,8 +69,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import coil.request.ImageRequest
 import android.os.Vibrator
-import com.demonlab.lune.ui.player.MiniPlayer
-import com.demonlab.lune.ui.player.MiniPlayerMinimized
+import com.demonlab.lune.ui.player.DockedMiniPlayerContent
 import com.demonlab.lune.ui.utils.bounceClick
 import com.demonlab.lune.ui.utils.fastSmoothScrollToItem
 import com.demonlab.lune.ui.utils.triggerLightVibration
@@ -221,6 +223,24 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
 
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             // Header
+            val useDarkChrome = isDarkTheme
+            val headerControlBg = if (useDarkChrome) {
+                if (isBlurActive) Color(0xFF141416).copy(alpha = 0.78f) else Color(0xFF1A1A1E)
+            } else {
+                if (isBlurActive) Color.Black.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            val headerControlBorder = if (useDarkChrome) {
+                Color.White.copy(alpha = 0.14f)
+            } else {
+                if (isBlurActive) Color.Black.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)
+            }
+            val headerDivider = if (useDarkChrome) {
+                Color.White.copy(alpha = 0.14f)
+            } else {
+                if (isBlurActive) Color.Black.copy(alpha = 0.15f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            }
+            val headerIconTint = if (useDarkChrome) Color.White else lyricsTextColor
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -230,14 +250,15 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                 IconButton(onClick = onBack) {
                     Surface(
                         shape = CircleShape,
-                        color = if (isBlurActive) (if (isDarkTheme) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.1f)) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                        color = headerControlBg,
+                        border = BorderStroke(1.dp, headerControlBorder),
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back",
-                                tint = if (isBlurActive) (if (isDarkTheme) Color.White else Color(0xFF1C1C1E)) else MaterialTheme.colorScheme.primary,
+                                tint = headerIconTint,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -262,25 +283,11 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val pillBg = if (isBlurActive) {
-                        if (isDarkTheme) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.08f)
-                    } else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-
-                    val pillBorder = if (isBlurActive) {
-                        if (isDarkTheme) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f)
-                    } else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-
-                    val pillDivider = if (isBlurActive) {
-                        if (isDarkTheme) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.15f)
-                    } else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-
-                    val itemColor = lyricsTextColor
-
-                    // Divided Pill Container (Material 3 Expressive Floating Toolbar)
+                    // Divided Pill Container (matches dark player palette)
                     Surface(
                         shape = CircleShape,
-                        color = pillBg,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, pillBorder),
+                        color = headerControlBg,
+                        border = BorderStroke(1.dp, headerControlBorder),
                         modifier = Modifier.height(38.dp)
                     ) {
                         Row(
@@ -303,7 +310,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 Icon(
                                     imageVector = if (alignments[textAlignIndex] == TextAlign.Start) Icons.AutoMirrored.Filled.FormatAlignLeft else Icons.Default.FormatAlignCenter,
                                     contentDescription = "Alineación",
-                                    tint = itemColor,
+                                    tint = headerIconTint,
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
@@ -313,7 +320,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 modifier = Modifier
                                     .width(1.dp)
                                     .height(16.dp)
-                                    .background(pillDivider)
+                                    .background(headerDivider)
                             )
 
                             // 2. Playback speed toggle
@@ -331,7 +338,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                             ) {
                                 Text(
                                     text = "${speedOptions[speedIndex]}x",
-                                    color = itemColor,
+                                    color = headerIconTint,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -342,7 +349,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 modifier = Modifier
                                     .width(1.dp)
                                     .height(16.dp)
-                                    .background(pillDivider)
+                                    .background(headerDivider)
                             )
 
                             // 3. Timing offset adjustment
@@ -353,9 +360,8 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                     .clip(CircleShape)
                                     .background(
                                         if (isOffsetActive) {
-                                            if (isBlurActive) {
-                                                if (isDarkTheme) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.15f)
-                                            } else MaterialTheme.colorScheme.primaryContainer
+                                            if (useDarkChrome) Color.White.copy(alpha = 0.16f)
+                                            else MaterialTheme.colorScheme.primaryContainer
                                         } else Color.Transparent
                                     )
                                     .clickable { showOffsetControl = !showOffsetControl }
@@ -365,28 +371,24 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 Icon(
                                     imageVector = Icons.Default.Tune,
                                     contentDescription = "Ajustar sincronización",
-                                    tint = if (isOffsetActive && !isBlurActive) MaterialTheme.colorScheme.onPrimaryContainer else itemColor,
+                                    tint = if (isOffsetActive && !useDarkChrome) MaterialTheme.colorScheme.onPrimaryContainer else headerIconTint,
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
                         }
                     }
 
-                    // Adjacent Squircle Button: Edit lyrics
+                    // Adjacent Squircle Button: Edit lyrics (dark player color)
                     val squircleBg = if (showLyricsEditor) {
-                        if (isBlurActive) {
-                            if (isDarkTheme) Color.White.copy(alpha = 0.32f) else Color.Black.copy(alpha = 0.22f)
-                        } else MaterialTheme.colorScheme.primaryContainer
-                    } else if (isBlurActive) {
-                        if (isDarkTheme) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.08f)
+                        if (useDarkChrome) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primaryContainer
                     } else {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        headerControlBg
                     }
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = squircleBg,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, pillBorder),
+                        border = BorderStroke(1.dp, headerControlBorder),
                         modifier = Modifier
                             .size(38.dp)
                             .bounceClick(0.92f)
@@ -397,7 +399,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                             Icon(
                                 Icons.Default.Edit,
                                 contentDescription = stringResource(R.string.edit_lyrics),
-                                tint = if (showLyricsEditor && !isBlurActive) MaterialTheme.colorScheme.onPrimaryContainer else itemColor,
+                                tint = if (showLyricsEditor && !useDarkChrome) MaterialTheme.colorScheme.onPrimaryContainer else headerIconTint,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -415,8 +417,9 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = if (isBlurActive) Color.Black.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceVariant,
-                    tonalElevation = 4.dp
+                    color = if (useDarkChrome) Color(0xFF1A1A1E).copy(alpha = if (isBlurActive) 0.85f else 1f) else MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, headerControlBorder),
+                    tonalElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -648,14 +651,22 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                         val isActive = index == activeIndex
                         val color by animateColorAsState(
                             targetValue = if (isActive) lyricsTextColor else lyricsMutedColor,
-                            animationSpec = tween(300),
+                            animationSpec = tween(280),
                             label = "LyricColor"
                         )
-                        val scale by animateFloatAsState(
-                            targetValue = if (isActive) 1.1f else 1.0f,
-                            animationSpec = spring(Spring.DampingRatioMediumBouncy),
-                            label = "LyricScale"
+                        val glowAlpha by animateFloatAsState(
+                            targetValue = if (isActive) 0.55f else 0f,
+                            animationSpec = tween(300),
+                            label = "LyricGlow"
                         )
+                        val glowBase = if (isDarkTheme || isBlurActive) Color.White else MaterialTheme.colorScheme.primary
+                        val lineShadow = if (glowAlpha > 0.01f) {
+                            Shadow(
+                                color = glowBase.copy(alpha = glowAlpha),
+                                offset = Offset.Zero,
+                                blurRadius = 18f
+                            )
+                        } else null
 
                         val onLineSeek = {
                             playbackManager.seekToTimeMs(line.timeMs)
@@ -671,7 +682,6 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 16.dp)
-                                    .bounceClick(0.95f)
                                     .clickable(
                                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                         indication = null
@@ -682,10 +692,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                     imageVector = androidx.compose.material.icons.Icons.Default.MusicNote,
                                     contentDescription = null,
                                     tint = color,
-                                    modifier = Modifier.size(32.dp).graphicsLayer {
-                                        scaleX = scale
-                                        scaleY = scale
-                                    }
+                                    modifier = Modifier.size(32.dp)
                                 )
                             }
                         } else if (isActive && line.words.isNotEmpty()) {
@@ -695,7 +702,8 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                     withStyle(
                                         SpanStyle(
                                             color = if (isPassed) lyricsTextColor else lyricsMuted2Color,
-                                            fontWeight = if (isPassed) FontWeight.Bold else FontWeight.Medium
+                                            fontWeight = FontWeight.SemiBold,
+                                            shadow = if (isPassed) lineShadow else null
                                         )
                                     ) {
                                         append(word.text)
@@ -710,11 +718,6 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .graphicsLayer {
-                                        scaleX = scale
-                                        scaleY = scale
-                                    }
-                                    .bounceClick(0.95f)
                                     .clickable(
                                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                         indication = null
@@ -724,11 +727,6 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .graphicsLayer {
-                                        scaleX = scale
-                                        scaleY = scale
-                                    }
-                                    .bounceClick(0.95f)
                                     .clickable(
                                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                         indication = null
@@ -739,8 +737,9 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                     text = line.text,
                                     style = MaterialTheme.typography.headlineSmall.copy(
                                         fontSize = 24.sp,
-                                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                                        textAlign = alignments[textAlignIndex]
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = alignments[textAlignIndex],
+                                        shadow = lineShadow
                                     ),
                                     color = color,
                                     modifier = Modifier.fillMaxWidth()
@@ -767,95 +766,72 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
         }
         }
 
-        // Mini Player
+        // Compact Capsule Mini Player (matches main screen dock style)
+        val capsuleBg = if (isDarkTheme || isBlurActive) {
+            Color(0xFF141416).copy(alpha = if (isBlurActive) 0.82f else 1f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+        val capsuleBorder = if (isDarkTheme || isBlurActive) {
+            BorderStroke(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.22f),
+                        Color.White.copy(alpha = 0.06f)
+                    )
+                )
+            )
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
-            AnimatedContent(
-                targetState = isLyricsMiniPlayerMinimized,
-                transitionSpec = {
-                    (fadeIn(tween(250)) + scaleIn(
-                        initialScale = 0.88f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
-                    )) togetherWith (
-                        fadeOut(tween(180)) + scaleOut(
-                            targetScale = 0.88f,
-                            animationSpec = tween(200)
-                        )
-                    ) using SizeTransform(clip = false) { _, _ ->
-                        spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = capsuleBg,
+                border = capsuleBorder,
+                shadowElevation = if (isBlurActive) 0.dp else 6.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                DockedMiniPlayerContent(
+                    song = song,
+                    isPlaying = isPlaying,
+                    progress = currentProgress,
+                    showWaveform = false,
+                    visualizerData = FloatArray(0),
+                    currentOutputIcon = playbackManager.currentOutputIcon,
+                    coverShape = lyricsSettings.coverShape,
+                    coverScale = lyricsSettings.coverScale,
+                    coverSpin = lyricsSettings.coverSpin,
+                    coverVinylEffect = lyricsSettings.coverVinylEffect,
+                    controlsIconStyle = lyricsSettings.controlsIconStyle,
+                    isControlsFilled = lyricsSettings.isControlsFilled,
+                    useCustomControlsColor = lyricsSettings.useCustomControlsColor,
+                    controlsColorPalette = lyricsSettings.controlsColorPalette,
+                    hasBlurBackground = isBlurActive,
+                    isDarkTheme = isDarkTheme,
+                    onTogglePlay = {
+                        if (lyricsSettings.isHapticVibrationEnabled) {
+                            vibrator?.triggerLightVibration()
+                        }
+                        if (isPlaying) playbackManager.pause() else playbackManager.resume()
+                    },
+                    onExpand = { onBack() },
+                    onPrevious = playPrevious,
+                    onNext = playNext,
+                    onDismiss = {
+                        playbackManager.dismissPlayback()
+                        onBack()
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                label = "lyricsMiniPlayerTransition"
-            ) { minimized ->
-                if (minimized) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(end = 16.dp),
-                        contentAlignment = Alignment.BottomEnd
-                    ) {
-                        MiniPlayerMinimized(
-                            song = song,
-                            coverShape = lyricsSettings.coverShape,
-                            coverScale = lyricsSettings.coverScale,
-                            coverSpin = lyricsSettings.coverSpin,
-                            coverVinylEffect = lyricsSettings.coverVinylEffect,
-                            hasBlurBackground = isBlurActive,
-                            isDarkTheme = isDarkTheme,
-                            isPlaying = isPlaying,
-                            onRestore = { isLyricsMiniPlayerMinimized = false },
-                            onExpandPlayer = { isLyricsMiniPlayerMinimized = false }
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp)
-                    ) {
-                        MiniPlayer(
-                            song = song,
-                            isPlaying = isPlaying,
-                            progress = currentProgress,
-                            showWaveform = false,
-                            visualizerData = FloatArray(0),
-                            currentOutputIcon = playbackManager.currentOutputIcon,
-                            coverShape = lyricsSettings.coverShape,
-                            coverScale = lyricsSettings.coverScale,
-                            coverSpin = lyricsSettings.coverSpin,
-                            coverVinylEffect = lyricsSettings.coverVinylEffect,
-                            controlsIconStyle = lyricsSettings.controlsIconStyle,
-                            isControlsFilled = lyricsSettings.isControlsFilled,
-                            useCustomControlsColor = lyricsSettings.useCustomControlsColor,
-                            controlsColorPalette = lyricsSettings.controlsColorPalette,
-                            shape = CircleShape,
-                            hasBlurBackground = isBlurActive,
-                            isDarkTheme = isDarkTheme,
-                            onTogglePlay = {
-                                if (lyricsSettings.isHapticVibrationEnabled) {
-                                    vibrator?.triggerLightVibration()
-                                }
-                                if (isPlaying) playbackManager.pause() else playbackManager.resume()
-                            },
-                            onExpand = { /* already viewing lyrics */ },
-                            onPrevious = playPrevious,
-                            onNext = playNext,
-                            onMinimize = { isLyricsMiniPlayerMinimized = true }
-                        )
-                    }
-                }
+                )
             }
         }
 

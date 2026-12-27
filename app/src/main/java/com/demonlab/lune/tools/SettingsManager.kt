@@ -461,6 +461,22 @@ class SettingsManager(context: Context) {
     var isCinematicPlayerEnabled: Boolean
         get() = prefs.getBoolean("is_cinematic_player_enabled", false)
         set(value) = prefs.edit().putBoolean("is_cinematic_player_enabled", value).apply()
+
+    private val _playerStyle = mutableIntStateOf(prefs.getInt("player_style", 0))
+    var playerStyle: Int
+        get() = _playerStyle.intValue
+        set(value) {
+            _playerStyle.intValue = value
+            prefs.edit().putInt("player_style", value).apply()
+        }
+
+    var sleepTimerFadeSeconds: Int
+        get() = prefs.getInt("sleep_timer_fade_seconds", 0)
+        set(value) = prefs.edit().putInt("sleep_timer_fade_seconds", value).apply()
+
+    var audioEffectMode: Int
+        get() = prefs.getInt("audio_effect_mode", 0)
+        set(value) = prefs.edit().putInt("audio_effect_mode", value).apply()
         
     var isHapticVibrationEnabled: Boolean
         get() = prefs.getBoolean("is_haptic_vibration_enabled", true)
