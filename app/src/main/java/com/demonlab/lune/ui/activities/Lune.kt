@@ -2711,7 +2711,6 @@ fun MainScreen(
                 }
             }
         }
-    }
 
         // Full Player
         val isFullPlayerVisible = isPlayerExpanded || expansionProgress > 0f
