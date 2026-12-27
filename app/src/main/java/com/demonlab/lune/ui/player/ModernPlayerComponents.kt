@@ -7,6 +7,8 @@ import android.os.Vibrator
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
@@ -464,7 +467,7 @@ fun ModernFullPlayer(
                             currentSong = song,
                             previousSong = prevSwipeSong,
                             nextSong = nextSwipeSong,
-                            enabled = settingsManager.isGesturesEnabled,
+                            enabled = true,
                             coverScale = coverScale.coerceIn(0.75f, 1.0f),
                             onSwipeNext = onNext,
                             onSwipePrevious = handleCoverSwipePrevious,
@@ -473,6 +476,13 @@ fun ModernFullPlayer(
                                 .fillMaxWidth()
                                 .padding(vertical = 8.dp)
                         ) { targetSong, isCurrent, itemMod ->
+                            val fixedCoverRequest = remember(targetSong.id, targetSong.coverUrl, targetSong.uri) {
+                                ImageRequest.Builder(context)
+                                    .data(targetSong.coverUrl ?: targetSong.uri)
+                                    .size(1000)
+                                    .precision(coil.size.Precision.INEXACT)
+                                    .build()
+                            }
                             Box(
                                 modifier = itemMod
                                     .then(
@@ -490,7 +500,7 @@ fun ModernFullPlayer(
                             ) {
                                 if (isVinylActive) {
                                     VinylRecordAsyncCover(
-                                        model = targetSong.coverUrl ?: targetSong.uri,
+                                        model = fixedCoverRequest,
                                         rotation = if (isCurrent && isSpinActive) spinRotation else 0f,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -504,7 +514,7 @@ fun ModernFullPlayer(
                                             .rotate(if (isCurrent && isSpinActive) spinRotation else 0f)
                                     ) {
                                         SongCoverImage(
-                                            coverUrl = targetSong.coverUrl ?: targetSong.uri,
+                                            coverUrl = fixedCoverRequest,
                                             contentDescription = targetSong.title,
                                             modifier = Modifier.fillMaxSize(),
                                             shape = activeCoverShape,
@@ -2566,250 +2576,275 @@ fun SwipeableAlbumCoverCarousel(
         val coverDimDp = with(density) { coverDimPx.toDp() }
         val maxGapDp = 12.dp
         val maxRubberPx = with(density) { 22.dp.toPx() }
-        val flingVelocityPx = with(density) { 420.dp.toPx() }
+        val flingVelocityPx = with(density) { 380.dp.toPx() }
         val currentCoverDimPx by rememberUpdatedState(coverDimPx)
 
         val liveProgress = (if (isDragging) dragProgress else animProgress.value).coerceIn(-1f, 1f)
         val liveRubberX = if (isDragging) dragRubberX else rubberBandX.value
 
-        val dragModifier = Modifier.pointerInput(Unit) {
-            val velocityTracker = VelocityTracker()
-            var rawTotalX = 0f
-            var seeded = false
+        val finishDrag: (Float, Float, Float, Boolean) -> Unit = { startP, startRubber, velocityX, wasCancelled ->
+            val dim = currentCoverDimPx.coerceAtLeast(1f)
+            val commitNext = !wasCancelled && currentNextSong != null &&
+                (velocityX < -flingVelocityPx || startP < -0.28f)
+            val commitPrev = !wasCancelled && currentPrevSong != null &&
+                (velocityX > flingVelocityPx || startP > 0.28f)
 
-            detectHorizontalDragGestures(
-                onDragStart = {
-                    if (!currentEnabled || isCommitting) return@detectHorizontalDragGestures
-                    coroutineScope.launch {
-                        animProgress.stop()
-                        rubberBandX.stop()
+            coroutineScope.launch {
+                if (abs(startRubber) > 0.5f) {
+                    launch {
+                        rubberBandX.snapTo(startRubber)
+                        rubberBandX.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = 420f
+                            )
+                        )
+                        dragRubberX = 0f
                     }
-                    val dim = currentCoverDimPx.coerceAtLeast(1f)
-                    isDragging = true
-                    rawTotalX = animProgress.value * dim
-                    dragProgress = animProgress.value
-                    dragRubberX = rubberBandX.value
-                    seeded = false
-                    velocityTracker.resetTracking()
-                },
-                onDragEnd = {
-                    if (!isDragging) return@detectHorizontalDragGestures
-                    val velocityX = velocityTracker.calculateVelocity().x
-                    val startP = dragProgress
-                    val startRubber = dragRubberX
-                    val dim = currentCoverDimPx.coerceAtLeast(1f)
-                    isDragging = false
+                } else {
+                    rubberBandX.snapTo(0f)
+                    dragRubberX = 0f
+                }
 
-                    val commitNext = currentNextSong != null &&
-                        (velocityX < -flingVelocityPx || startP < -0.32f)
-                    val commitPrev = currentPrevSong != null &&
-                        (velocityX > flingVelocityPx || startP > 0.32f)
-
-                    coroutineScope.launch {
-                        if (abs(startRubber) > 0.5f) {
-                            launch {
-                                rubberBandX.snapTo(startRubber)
-                                rubberBandX.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = 420f
-                                    )
+                animProgress.snapTo(startP)
+                val velProgress = (velocityX / dim).coerceIn(-12f, 12f)
+                when {
+                    commitNext -> {
+                        isCommitting = true
+                        try {
+                            animProgress.animateTo(
+                                targetValue = -1f,
+                                initialVelocity = velProgress.coerceAtMost(0f),
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = 420f
                                 )
-                                dragRubberX = 0f
-                            }
-                        } else {
-                            rubberBandX.snapTo(0f)
-                            dragRubberX = 0f
-                        }
-
-                        animProgress.snapTo(startP)
-                        val velProgress = (velocityX / dim).coerceIn(-12f, 12f)
-                        when {
-                            commitNext -> {
-                                isCommitting = true
-                                try {
-                                    animProgress.animateTo(
-                                        targetValue = -1f,
-                                        initialVelocity = velProgress.coerceAtMost(0f),
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = 420f
-                                        )
-                                    )
-                                    currentOnNext()
-                                    animProgress.snapTo(0f)
-                                    dragProgress = 0f
-                                } finally {
-                                    isCommitting = false
-                                }
-                            }
-                            commitPrev -> {
-                                isCommitting = true
-                                try {
-                                    animProgress.animateTo(
-                                        targetValue = 1f,
-                                        initialVelocity = velProgress.coerceAtLeast(0f),
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = 420f
-                                        )
-                                    )
-                                    currentOnPrevious()
-                                    animProgress.snapTo(0f)
-                                    dragProgress = 0f
-                                } finally {
-                                    isCommitting = false
-                                }
-                            }
-                            else -> {
-                                animProgress.animateTo(
-                                    targetValue = 0f,
-                                    initialVelocity = velProgress,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = 420f
-                                    )
-                                )
-                                dragProgress = 0f
-                            }
+                            )
+                            currentOnNext()
+                            animProgress.snapTo(0f)
+                            dragProgress = 0f
+                        } finally {
+                            isCommitting = false
                         }
                     }
-                },
-                onDragCancel = {
-                    if (!isDragging) return@detectHorizontalDragGestures
-                    val startP = dragProgress
-                    val startRubber = dragRubberX
-                    isDragging = false
-                    coroutineScope.launch {
-                        launch {
-                            rubberBandX.snapTo(startRubber)
-                            rubberBandX.animateTo(0f, spring(Spring.DampingRatioNoBouncy, 420f))
-                            dragRubberX = 0f
+                    commitPrev -> {
+                        isCommitting = true
+                        try {
+                            animProgress.animateTo(
+                                targetValue = 1f,
+                                initialVelocity = velProgress.coerceAtLeast(0f),
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = 420f
+                                )
+                            )
+                            currentOnPrevious()
+                            animProgress.snapTo(0f)
+                            dragProgress = 0f
+                        } finally {
+                            isCommitting = false
                         }
-                        animProgress.snapTo(startP)
-                        animProgress.animateTo(0f, spring(Spring.DampingRatioNoBouncy, 420f))
+                    }
+                    else -> {
+                        animProgress.animateTo(
+                            targetValue = 0f,
+                            initialVelocity = if (wasCancelled) 0f else velProgress,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = 420f
+                            )
+                        )
                         dragProgress = 0f
                     }
-                },
-                onHorizontalDrag = { change, dragAmount ->
-                    if (!currentEnabled || !isDragging) return@detectHorizontalDragGestures
-                    change.consume()
-                    if (!seeded) {
-                        seeded = true
-                        velocityTracker.addPosition(change.previousUptimeMillis, Offset(rawTotalX, 0f))
+                }
+            }
+        }
+        val currentFinishDrag by rememberUpdatedState(finishDrag)
+
+        val dragModifier = Modifier.pointerInput(Unit) {
+            val velocityTracker = VelocityTracker()
+            val touchSlop = viewConfiguration.touchSlop
+
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (!currentEnabled || isCommitting) return@awaitEachGesture
+
+                var accumX = 0f
+                var accumY = 0f
+                var horizontalLocked = false
+                var rawTotalX = 0f
+                var pointerId = down.id
+
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+
+                    if (!change.pressed) {
+                        if (horizontalLocked) {
+                            change.consume()
+                            val velX = velocityTracker.calculateVelocity().x
+                            val sp = dragProgress
+                            val sr = dragRubberX
+                            isDragging = false
+                            currentFinishDrag(sp, sr, velX, false)
+                        }
+                        break
                     }
-                    rawTotalX += dragAmount
-                    velocityTracker.addPosition(change.uptimeMillis, Offset(rawTotalX, 0f))
-                    val dim = currentCoverDimPx.coerceAtLeast(1f)
-                    when {
-                        rawTotalX < 0f && currentNextSong == null -> {
-                            dragProgress = 0f
-                            dragRubberX = (rawTotalX * 0.20f).coerceAtLeast(-maxRubberPx)
+
+                    val delta = change.position - change.previousPosition
+
+                    if (!horizontalLocked) {
+                        if (change.isConsumed) break
+                        accumX += delta.x
+                        accumY += delta.y
+
+                        // Yield immediately to parent vertical sheet collapse if vertical drag wins
+                        if (abs(accumY) > touchSlop && abs(accumY) > abs(accumX)) {
+                            break
                         }
-                        rawTotalX > 0f && currentPrevSong == null -> {
-                            dragProgress = 0f
-                            dragRubberX = (rawTotalX * 0.20f).coerceAtMost(maxRubberPx)
+
+                        // Claim horizontal swipe early (0.55x touchSlop) before parent HorizontalPager can intercept
+                        if (abs(accumX) > touchSlop * 0.55f && abs(accumX) >= abs(accumY)) {
+                            horizontalLocked = true
+                            change.consume()
+                            coroutineScope.launch {
+                                animProgress.stop()
+                                rubberBandX.stop()
+                            }
+                            val dim = currentCoverDimPx.coerceAtLeast(1f)
+                            val baseX = animProgress.value * dim
+                            isDragging = true
+                            rawTotalX = baseX + accumX
+                            velocityTracker.resetTracking()
+                            velocityTracker.addPosition(down.uptimeMillis, Offset(baseX, 0f))
+                            velocityTracker.addPosition(change.uptimeMillis, Offset(rawTotalX, 0f))
+                            when {
+                                rawTotalX < 0f && currentNextSong == null -> {
+                                    dragProgress = 0f
+                                    dragRubberX = (rawTotalX * 0.20f).coerceAtLeast(-maxRubberPx)
+                                }
+                                rawTotalX > 0f && currentPrevSong == null -> {
+                                    dragProgress = 0f
+                                    dragRubberX = (rawTotalX * 0.20f).coerceAtMost(maxRubberPx)
+                                }
+                                else -> {
+                                    dragRubberX = 0f
+                                    dragProgress = (rawTotalX / dim).coerceIn(-1f, 1f)
+                                }
+                            }
                         }
-                        else -> {
-                            dragRubberX = 0f
-                            dragProgress = (rawTotalX / dim).coerceIn(-1f, 1f)
+                    } else {
+                        change.consume()
+                        rawTotalX += delta.x
+                        velocityTracker.addPosition(change.uptimeMillis, Offset(rawTotalX, 0f))
+                        val dim = currentCoverDimPx.coerceAtLeast(1f)
+                        when {
+                            rawTotalX < 0f && currentNextSong == null -> {
+                                dragProgress = 0f
+                                dragRubberX = (rawTotalX * 0.20f).coerceAtLeast(-maxRubberPx)
+                            }
+                            rawTotalX > 0f && currentPrevSong == null -> {
+                                dragProgress = 0f
+                                dragRubberX = (rawTotalX * 0.20f).coerceAtMost(maxRubberPx)
+                            }
+                            else -> {
+                                dragRubberX = 0f
+                                dragProgress = (rawTotalX / dim).coerceIn(-1f, 1f)
+                            }
                         }
                     }
                 }
-            )
+
+                // Safety settle if pointer disappeared abnormally while locked
+                if (horizontalLocked && isDragging) {
+                    val sp = dragProgress
+                    val sr = dragRubberX
+                    isDragging = false
+                    currentFinishDrag(sp, sr, 0f, true)
+                }
+            }
         }
 
-        // Fixed single cover frame where outgoing cover shrinks horizontally and incoming cover expands horizontally
+        // Full-width hit container so swiping anywhere across the cover region triggers cover morph
         Box(
             modifier = Modifier
-                .size(coverDimDp)
-                .graphicsLayer { translationX = liveRubberX }
+                .fillMaxSize()
                 .then(dragModifier),
             contentAlignment = Alignment.Center
         ) {
             val absP = abs(liveProgress)
-            if (absP < 0.002f) {
-                coverContent(currentSong, true, Modifier.fillMaxSize())
-            } else {
-                val gapFactor = minOf(absP * 7f, (1f - absP) * 7f).coerceIn(0f, 1f)
-                val gapDp = maxGapDp * gapFactor
-                val availableDp = (coverDimDp - gapDp).coerceAtLeast(0.dp)
+            val isSplittingNext = liveProgress < -0.002f && nextSong != null
+            val isSplittingPrev = liveProgress > 0.002f && previousSong != null
+            val isSplitting = isSplittingNext || isSplittingPrev
 
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (liveProgress < 0f && nextSong != null) {
-                        // Swiping LEFT: Left panel = current (shrinking), Right panel = next (expanding)
-                        val leftW = availableDp * (1f - absP)
-                        val rightW = availableDp * absP
-                        val outAlpha = (1f - 0.28f * absP).coerceIn(0.65f, 1f)
-                        val inAlpha = (0.78f + 0.22f * absP).coerceIn(0.75f, 1f)
+            val gapFactor = if (isSplitting) minOf(absP * 7f, (1f - absP) * 7f).coerceIn(0f, 1f) else 0f
+            val gapDp = maxGapDp * gapFactor
+            val availableDp = (coverDimDp - gapDp).coerceAtLeast(0.dp)
 
-                        if (leftW > 1.dp) {
+            val currentWidth = if (isSplitting) availableDp * (1f - absP) else coverDimDp
+            val currentAlignment = if (isSplittingPrev) Alignment.CenterEnd else Alignment.CenterStart
+            val currentAlpha = if (isSplitting) (1f - 0.28f * absP).coerceIn(0.65f, 1f) else 1f
+
+            // Fixed single cover frame: current cover shrinks horizontally while neighbor expands horizontally
+            Box(
+                modifier = Modifier
+                    .size(coverDimDp)
+                    .graphicsLayer { translationX = liveRubberX }
+            ) {
+                // Outgoing / current track cover (stable key prevents AsyncImage unmount/flicker!)
+                if (currentWidth > 1.dp) {
+                    key(currentSong.id) {
+                        Box(
+                            modifier = Modifier
+                                .align(currentAlignment)
+                                .width(currentWidth)
+                                .fillMaxHeight()
+                                .clipToBounds()
+                                .graphicsLayer { alpha = currentAlpha }
+                        ) {
+                            coverContent(currentSong, true, Modifier.fillMaxSize())
+                        }
+                    }
+                }
+
+                // Incoming next track cover expanding from the right when swiping left
+                if (isSplittingNext && nextSong != null) {
+                    val nextWidth = availableDp * absP
+                    val inAlpha = (0.78f + 0.22f * absP).coerceIn(0.75f, 1f)
+                    if (nextWidth > 1.dp) {
+                        key(nextSong.id) {
                             Box(
                                 modifier = Modifier
-                                    .width(leftW)
+                                    .align(Alignment.CenterEnd)
+                                    .width(nextWidth)
                                     .fillMaxHeight()
                                     .clipToBounds()
-                                    .graphicsLayer { alpha = outAlpha }
+                                    .graphicsLayer { alpha = inAlpha }
                             ) {
-                                coverContent(currentSong, true, Modifier.fillMaxSize())
+                                coverContent(nextSong, false, Modifier.fillMaxSize())
                             }
                         }
-                        if (gapDp > 0.5.dp && leftW > 1.dp && rightW > 1.dp) {
-                            Spacer(modifier = Modifier.width(gapDp))
-                        }
-                        if (rightW > 1.dp) {
-                            key(nextSong.id) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(rightW)
-                                        .fillMaxHeight()
-                                        .clipToBounds()
-                                        .graphicsLayer { alpha = inAlpha }
-                                ) {
-                                    coverContent(nextSong, false, Modifier.fillMaxSize())
-                                }
-                            }
-                        }
-                    } else if (liveProgress > 0f && previousSong != null) {
-                        // Swiping RIGHT: Left panel = previous (expanding), Right panel = current (shrinking)
-                        val leftW = availableDp * absP
-                        val rightW = availableDp * (1f - absP)
-                        val inAlpha = (0.78f + 0.22f * absP).coerceIn(0.75f, 1f)
-                        val outAlpha = (1f - 0.28f * absP).coerceIn(0.65f, 1f)
+                    }
+                }
 
-                        if (leftW > 1.dp) {
-                            key(previousSong.id) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(leftW)
-                                        .fillMaxHeight()
-                                        .clipToBounds()
-                                        .graphicsLayer { alpha = inAlpha }
-                                ) {
-                                    coverContent(previousSong, false, Modifier.fillMaxSize())
-                                }
-                            }
-                        }
-                        if (gapDp > 0.5.dp && leftW > 1.dp && rightW > 1.dp) {
-                            Spacer(modifier = Modifier.width(gapDp))
-                        }
-                        if (rightW > 1.dp) {
+                // Incoming previous track cover expanding from the left when swiping right
+                if (isSplittingPrev && previousSong != null) {
+                    val prevWidth = availableDp * absP
+                    val inAlpha = (0.78f + 0.22f * absP).coerceIn(0.75f, 1f)
+                    if (prevWidth > 1.dp) {
+                        key(previousSong.id) {
                             Box(
                                 modifier = Modifier
-                                    .width(rightW)
+                                    .align(Alignment.CenterStart)
+                                    .width(prevWidth)
                                     .fillMaxHeight()
                                     .clipToBounds()
-                                    .graphicsLayer { alpha = outAlpha }
+                                    .graphicsLayer { alpha = inAlpha }
                             ) {
-                                coverContent(currentSong, true, Modifier.fillMaxSize())
+                                coverContent(previousSong, false, Modifier.fillMaxSize())
                             }
                         }
-                    } else {
-                        coverContent(currentSong, true, Modifier.fillMaxSize())
                     }
                 }
             }

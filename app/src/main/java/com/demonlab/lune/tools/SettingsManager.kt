@@ -590,7 +590,7 @@ class SettingsManager(context: Context) {
         get() = prefs.getInt("lyrics_speed_index", 0)
         set(value) = prefs.edit().putInt("lyrics_speed_index", value).apply()
 
-    private val _isGesturesEnabled = mutableStateOf(prefs.getBoolean("is_gestures_enabled", false))
+    private val _isGesturesEnabled = mutableStateOf(prefs.getBoolean("is_gestures_enabled", true))
     var isGesturesEnabled: Boolean
         get() = _isGesturesEnabled.value
         set(value) {

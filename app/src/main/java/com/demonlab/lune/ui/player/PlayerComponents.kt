@@ -1725,7 +1725,7 @@ fun FullPlayer(
                         currentSong = song,
                         previousSong = prevSwipeSong,
                         nextSong = nextSwipeSong,
-                        enabled = isGesturesEnabled,
+                        enabled = true,
                         coverScale = coverScale,
                         onSwipeNext = handleNext,
                         onSwipePrevious = handleSwipePrevious,
