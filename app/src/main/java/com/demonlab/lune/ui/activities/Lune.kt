@@ -691,10 +691,10 @@ fun MainScreen(
 ) {
     val context = LocalContext.current
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomPadding = if (currentSong != null && !settingsManager.isMiniPlayerMinimized) {
-        bottomInset + 160.dp
+    val bottomPadding = if (currentSong != null) {
+        bottomInset + 126.dp
     } else {
-        bottomInset + 86.dp
+        bottomInset + 70.dp
     }
     var miniCoverBounds by remember { mutableStateOf<Rect?>(null) }
     val playerExpansionFraction = remember { Animatable(if (isPlayerExpanded) 1f else 0f) }
@@ -2508,268 +2508,205 @@ fun MainScreen(
 
         // Mini Player
 
-        // Bottom Controls (Unified Pill + Mini Player)
+        // Bottom Controls (Unified Floating Dock: Mini Player + Compact Nav Bar)
         val isMiniPlayerVisible = expansionProgress < 1f
         if (isMiniPlayerVisible) {
             val miniAlpha = (1f - (expansionProgress * 3.2f)).coerceIn(0f, 1f)
+            val dockShape = RoundedCornerShape(28.dp)
+            val dockBgColor = when {
+                hasBlurBackgroundMini -> if (isDarkThemeMini) Color(0xFF141416).copy(alpha = 0.72f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+                isDarkThemeMini -> Color(0xFF141416)
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            val dockBorder = if (hasBlurBackgroundMini || isDarkThemeMini) {
+                BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.22f),
+                            Color.White.copy(alpha = 0.06f)
+                        )
+                    )
+                )
+            } else {
+                BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                )
+            }
+            val dockDividerColor = if (hasBlurBackgroundMini || isDarkThemeMini) {
+                Color.White.copy(alpha = 0.10f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            }
+            var lastDisplayedSong by remember { mutableStateOf(currentSong) }
+            if (currentSong != null) {
+                lastDisplayedSong = currentSong
+            }
+            val backdropSong = currentSong ?: lastDisplayedSong
+            val visualizerDataState = playbackManager.visualizerData.collectAsState()
+
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 8.dp)
                     .graphicsLayer {
                         alpha = miniAlpha
                     }
             ) {
-            AnimatedContent(
-                targetState = currentSong != null,
-                transitionSpec = {
-                    (fadeIn(tween(250)) + slideInVertically(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
-                        initialOffsetY = { it / 2 }
-                    ) + scaleIn(
-                        initialScale = 0.9f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
-                    )) togetherWith (
-                        fadeOut(tween(180)) + slideOutVertically(
-                            animationSpec = tween(200),
-                            targetOffsetY = { it / 2 }
-                        ) + scaleOut(
-                            targetScale = 0.9f,
-                            animationSpec = tween(200)
-                        )
-                    ) using SizeTransform(clip = false) { _, _ ->
-                        spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth(),
-                label = "bottomContainerTransition"
-            ) { hasSong ->
-                if (hasSong && currentSong != null) {
-                    val song = currentSong
-                    AnimatedContent(
-                        targetState = settingsManager.isMiniPlayerMinimized,
-                        transitionSpec = {
-                            (fadeIn(tween(250)) + scaleIn(
-                                initialScale = 0.88f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            )) togetherWith (
-                                fadeOut(tween(180)) + scaleOut(
-                                    targetScale = 0.88f,
-                                    animationSpec = tween(200)
-                                )
-                            ) using SizeTransform(clip = false) { _, _ ->
-                                spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = "miniPlayerMinimizedTransition"
-                    ) { minimized ->
-                        if (minimized) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 12.dp, bottom = bottomInset + 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(modifier = Modifier.weight(1f)) {
-                                    UnifiedHeaderPill(
-                                        selectedFolder = currentActiveFolder,
-                                        folders = folders,
-                                        onSelectedFolderChange = onSelectedFolderChange,
-                                        showSectionMenuSheet = { showSectionMenuSheet = true },
-                                        showSearchScreen = { showSearchScreen = true },
-                                        playbackManager = playbackManager,
-                                        song = song,
-                                        hasBlurBackground = hasBlurBackgroundMini,
-                                        isDarkTheme = isDarkThemeMini,
-                                        useCustomControlsColor = useCustomControlsColor,
-                                        controlsColorPalette = controlsColorPalette,
-                                        showSearchText = false,
-                                        sTabHome = sTabHome,
-                                        sTabResume = sTabHome,
-                                        sTabMixes = sTabMixes,
-                                        sTabAll = sTabAll,
-                                        sTabFavorites = sTabFavorites,
-                                        sTabAlbums = sTabAlbums,
-                                        sTabArtists = sTabArtists,
-                                        sTabGenres = sTabGenres,
-                                        sTabPlaylists = sTabPlaylists,
-                                        sTabFolders = sTabFolders
+                Surface(
+                    shape = dockShape,
+                    color = dockBgColor,
+                    border = dockBorder,
+                    shadowElevation = if (hasBlurBackgroundMini) 0.dp else 6.dp,
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        // Shared backdrop across the entire unified dock
+                        if (hasBlurBackgroundMini && backdropSong != null) {
+                            Crossfade(
+                                targetState = backdropSong.toArtwork(),
+                                animationSpec = tween(durationMillis = 350, easing = LinearOutSlowInEasing),
+                                label = "DockBlurCrossfade",
+                                modifier = Modifier.matchParentSize()
+                            ) { targetSong ->
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .blur(60.dp)
+                                            .alpha(if (isDarkThemeMini) 0.28f else 0.35f)
+                                    ) {
+                                        val dockBlurRequest = remember(targetSong.id, targetSong.coverUrl) {
+                                            ImageRequest.Builder(context)
+                                                .data(targetSong.coverUrl ?: targetSong.uri)
+                                                .size(150, 150)
+                                                .crossfade(true)
+                                                .build()
+                                        }
+                                        AsyncImage(
+                                            model = dockBlurRequest,
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                if (isDarkThemeMini) Color.Black.copy(alpha = 0.45f)
+                                                else Color.Black.copy(alpha = 0.22f)
+                                            )
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                MiniPlayerMinimized(
-                                    song = song,
-                                    coverShape = coverShape,
-                                    coverScale = coverScale,
-                                    coverSpin = coverSpin,
-                                    coverVinylEffect = coverVinylEffect,
-                                    hasBlurBackground = hasBlurBackgroundMini,
-                                    isDarkTheme = isDarkThemeMini,
-                                    isPlaying = isPlaying,
-                                    onRestore = { settingsManager.isMiniPlayerMinimized = false },
-                                    onExpandPlayer = { onIsPlayerExpandedChange(true) },
-                                    onCoverPositioned = { bounds -> if (expansionProgress <= 0.05f) miniCoverBounds = bounds }
-                                )
                             }
-                        } else {
-                            Column(
+                        } else if (isDarkThemeMini) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = bottomInset + 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                val isCurrentPlaybackListViewed = remember(
-                                    selectedPlaylist,
-                                    selectedAlbum,
-                                    selectedFolderItem,
-                                    currentActiveFolder,
-                                    playbackManager.activeCategory,
-                                    playbackManager.activePlaylistId,
-                                    playbackManager.currentSong
-                                ) {
-                                    if (playbackManager.currentSong == null) return@remember false
-                                    val activeCat = playbackManager.activeCategory
-                                    val activeId = playbackManager.activePlaylistId
+                                    .matchParentSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = 0.08f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+                        }
 
-                                    when {
-                                        selectedPlaylist != null -> {
-                                            activeCat == "PLAYLISTS" && activeId == selectedPlaylist?.id
-                                        }
-                                        selectedAlbum != null -> {
-                                            (activeCat == "ALBUMS" || activeCat == "ARTISTS" || activeCat == "GENRES") && activeId == selectedAlbum?.id
-                                        }
-                                        selectedFolderItem != null -> {
-                                            activeCat == "FOLDERS" && activeId == selectedFolderItem?.hashCode()?.toLong()
-                                        }
-                                        else -> {
-                                            when (currentActiveFolder) {
-                                                "ALL" -> activeCat == "ALL" && activeId == -100L
-                                                "FAVORITES" -> activeCat == "FAVORITES" && activeId == -200L
-                                                "HOME", "RESUME", "MIXES", "ALBUMS", "ARTISTS", "GENRES", "FOLDERS", "PLAYLISTS" -> false
-                                                else -> activeCat == currentActiveFolder && activeId == currentActiveFolder.hashCode().toLong()
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AnimatedVisibility(
+                                visible = currentSong != null,
+                                enter = expandVertically(
+                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                    expandFrom = Alignment.Bottom
+                                ) + fadeIn(tween(220)),
+                                exit = shrinkVertically(
+                                    animationSpec = tween(160, easing = FastOutSlowInEasing),
+                                    shrinkTowards = Alignment.Bottom
+                                ) + fadeOut(tween(160))
+                            ) {
+                                val miniSong = currentSong ?: lastDisplayedSong
+                                if (miniSong != null) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        DockedMiniPlayerContent(
+                                            song = miniSong,
+                                            isPlaying = isPlaying,
+                                            progress = playbackProgress,
+                                            showWaveform = playbackManager.isMiniPlayerVisualizerEnabled,
+                                            visualizerData = visualizerDataState.value,
+                                            currentOutputIcon = playbackManager.currentOutputIcon,
+                                            coverShape = coverShape,
+                                            coverScale = coverScale,
+                                            coverSpin = coverSpin,
+                                            coverVinylEffect = coverVinylEffect,
+                                            controlsIconStyle = controlsIconStyle,
+                                            isControlsFilled = isControlsFilled,
+                                            useCustomControlsColor = useCustomControlsColor,
+                                            controlsColorPalette = controlsColorPalette,
+                                            hasBlurBackground = hasBlurBackgroundMini,
+                                            isDarkTheme = isDarkThemeMini,
+                                            onTogglePlay = {
+                                                if (settingsManager.isHapticVibrationEnabled) {
+                                                    vibrator.triggerLightVibration()
+                                                }
+                                                if (isPlaying) playbackManager.pause() else playbackManager.resume()
+                                                onIsPlayingChange(!isPlaying)
+                                            },
+                                            onExpand = { onIsPlayerExpandedChange(true) },
+                                            onPrevious = playPrevious,
+                                            onNext = playNext,
+                                            onDismiss = {
+                                                playbackManager.dismissPlayback()
+                                                onCurrentSongChange(null)
+                                                onIsPlayingChange(false)
+                                                onPlaybackProgressChange(0f)
+                                            },
+                                            onCoverPositioned = { bounds ->
+                                                if (expansionProgress <= 0.05f) miniCoverBounds = bounds
                                             }
-                                        }
+                                        )
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                            thickness = 0.7.dp,
+                                            color = dockDividerColor
+                                        )
                                     }
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp)
-                                ) {
-                                    MiniPlayer(
-                                        song = song,
-                                        isPlaying = isPlaying,
-                                        progress = playbackProgress,
-                                        showWaveform = playbackManager.isMiniPlayerVisualizerEnabled,
-                                        visualizerData = playbackManager.visualizerData.collectAsState().value,
-                                        currentOutputIcon = playbackManager.currentOutputIcon,
-                                        coverShape = coverShape,
-                                        coverScale = coverScale,
-                                        coverSpin = coverSpin,
-                                        coverVinylEffect = coverVinylEffect,
-                                        controlsIconStyle = controlsIconStyle,
-                                        isControlsFilled = isControlsFilled,
-                                        useCustomControlsColor = useCustomControlsColor,
-                                        controlsColorPalette = controlsColorPalette,
-                                        shape = miniPlayerShape,
-                                        hasBlurBackground = hasBlurBackgroundMini,
-                                        isDarkTheme = isDarkThemeMini,
-                                        onTogglePlay = { 
-                                            if (settingsManager.isHapticVibrationEnabled) {
-                                                vibrator.triggerLightVibration()
-                                            }
-                                            if (isPlaying) playbackManager.pause() else playbackManager.resume()
-                                             onIsPlayingChange(!isPlaying)
-                                        },
-                                        onExpand = { onIsPlayerExpandedChange(true) },
-                                        onPrevious = playPrevious,
-                                        onNext = playNext,
-                                        onSearchClick = { showSearchScreen = true },
-                                        onScrollToCurrent = if (isCurrentPlaybackListViewed) { { scrollToCurrentTrigger.value++ } } else null,
-                                        onMinimize = { settingsManager.isMiniPlayerMinimized = true },
-                                        onCoverPositioned = { bounds -> if (expansionProgress <= 0.05f) miniCoverBounds = bounds }
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp)
-                                ) {
-                                    UnifiedHeaderPill(
-                                        selectedFolder = currentActiveFolder,
-                                        folders = folders,
-                                        onSelectedFolderChange = onSelectedFolderChange,
-                                        showSectionMenuSheet = { showSectionMenuSheet = true },
-                                        showSearchScreen = { showSearchScreen = true },
-                                        playbackManager = playbackManager,
-                                        song = song,
-                                        hasBlurBackground = hasBlurBackgroundMini,
-                                        isDarkTheme = isDarkThemeMini,
-                                        useCustomControlsColor = useCustomControlsColor,
-                                        controlsColorPalette = controlsColorPalette,
-                                        showSearchText = true,
-                                        sTabHome = sTabHome,
-                                        sTabResume = sTabHome,
-                                        sTabMixes = sTabMixes,
-                                        sTabAll = sTabAll,
-                                        sTabFavorites = sTabFavorites,
-                                        sTabAlbums = sTabAlbums,
-                                        sTabArtists = sTabArtists,
-                                        sTabGenres = sTabGenres,
-                                        sTabPlaylists = sTabPlaylists,
-                                        sTabFolders = sTabFolders
-                                    )
-                                }
                             }
+
+                            UnifiedHeaderPill(
+                                selectedFolder = currentActiveFolder,
+                                folders = folders,
+                                onSelectedFolderChange = onSelectedFolderChange,
+                                showSectionMenuSheet = { showSectionMenuSheet = true },
+                                showSearchScreen = { showSearchScreen = true },
+                                playbackManager = playbackManager,
+                                song = currentSong,
+                                hasBlurBackground = hasBlurBackgroundMini,
+                                isDarkTheme = isDarkThemeMini,
+                                useCustomControlsColor = useCustomControlsColor,
+                                controlsColorPalette = controlsColorPalette,
+                                showSearchText = false,
+                                sTabHome = sTabHome,
+                                sTabResume = sTabHome,
+                                sTabMixes = sTabMixes,
+                                sTabAll = sTabAll,
+                                sTabFavorites = sTabFavorites,
+                                sTabAlbums = sTabAlbums,
+                                sTabArtists = sTabArtists,
+                                sTabGenres = sTabGenres,
+                                sTabPlaylists = sTabPlaylists,
+                                sTabFolders = sTabFolders
+                            )
                         }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp, bottom = bottomInset + 8.dp)
-                    ) {
-                        UnifiedHeaderPill(
-                            selectedFolder = currentActiveFolder,
-                            folders = folders,
-                            onSelectedFolderChange = onSelectedFolderChange,
-                            showSectionMenuSheet = { showSectionMenuSheet = true },
-                            showSearchScreen = { showSearchScreen = true },
-                            playbackManager = playbackManager,
-                            song = null,
-                            hasBlurBackground = hasBlurBackgroundMini,
-                            isDarkTheme = isDarkThemeMini,
-                            useCustomControlsColor = useCustomControlsColor,
-                            controlsColorPalette = controlsColorPalette,
-                            sTabHome = sTabHome,
-                            sTabResume = sTabHome,
-                            sTabMixes = sTabMixes,
-                            sTabAll = sTabAll,
-                            sTabFavorites = sTabFavorites,
-                            sTabAlbums = sTabAlbums,
-                            sTabArtists = sTabArtists,
-                            sTabGenres = sTabGenres,
-                            sTabPlaylists = sTabPlaylists,
-                            sTabFolders = sTabFolders
-                        )
                     }
                 }
             }
@@ -3403,7 +3340,7 @@ fun UnifiedHeaderPill(
     isDarkTheme: Boolean = false,
     useCustomControlsColor: Boolean = false,
     controlsColorPalette: Int = 0,
-    showSearchText: Boolean = true,
+    showSearchText: Boolean = false,
     sTabHome: String = "",
     sTabResume: String = sTabHome,
     sTabMixes: String,
@@ -3416,268 +3353,166 @@ fun UnifiedHeaderPill(
     sTabFolders: String,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
     val surfaceColor = MaterialTheme.colorScheme.surface
     val luma = surfaceColor.red * 0.299f + surfaceColor.green * 0.587f + surfaceColor.blue * 0.114f
     val isDark = if (hasBlurBackground) isDarkTheme else luma < 0.5f
 
-    val outerPillColor = if (hasBlurBackground) {
-        MaterialTheme.colorScheme.surface
-    } else if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    } else {
-        MaterialTheme.colorScheme.secondaryContainer
+    val selectedPillBg = when {
+        useCustomControlsColor -> activePrimary
+        hasBlurBackground || isDark -> Color.White
+        else -> MaterialTheme.colorScheme.primary
     }
 
-    val selectedBg = if (useCustomControlsColor) {
-        activePrimary
-    } else if (hasBlurBackground) {
-        if (isDark) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.35f)
-    } else if (isDark) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.primary
+    val onSelectedIconTint = when {
+        useCustomControlsColor -> if (selectedPillBg.luminance() > 0.45f) Color(0xFF141416) else Color.White
+        hasBlurBackground || isDark -> Color(0xFF141416)
+        else -> MaterialTheme.colorScheme.onPrimary
     }
 
-    val onSelected = if (hasBlurBackground) {
-        Color.White
-    } else if (useCustomControlsColor) {
-        if (selectedBg.luminance() > 0.45f) Color(0xFF141316) else Color.White
-    } else if (isDark) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+    val centerTextColor = if (hasBlurBackground || isDark) Color.White else MaterialTheme.colorScheme.onSurface
+    val searchButtonBg = if (hasBlurBackground || isDark) {
+        Color.White.copy(alpha = 0.08f)
     } else {
-        MaterialTheme.colorScheme.onPrimary
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
     }
-
-    val searchTextColor = if (hasBlurBackground) {
-        Color.White.copy(alpha = 0.85f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    val searchIconBg = if (useCustomControlsColor) {
-        activePrimary.copy(alpha = 0.25f)
-    } else if (hasBlurBackground) {
-        Color.White.copy(alpha = 0.2f)
-    } else {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-    }
-
-    val searchIconTint = if (useCustomControlsColor) {
-        activePrimary
-    } else if (hasBlurBackground) {
-        Color.White
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
-
-    val entranceNudge = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        entranceNudge.animateTo(
-            targetValue = 28f,
-            animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing)
-        )
-        entranceNudge.animateTo(
-            targetValue = 0f,
-            animationSpec = spring(dampingRatio = 0.5f, stiffness = 300f)
-        )
-    }
+    val navIconTint = if (hasBlurBackground || isDark) Color.White else MaterialTheme.colorScheme.onSurface
 
     val sectionPillScale = remember { Animatable(1f) }
     LaunchedEffect(selectedFolder) {
-        sectionPillScale.snapTo(0.88f)
+        sectionPillScale.snapTo(0.90f)
         sectionPillScale.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.45f, stiffness = 350f)
+            animationSpec = spring(dampingRatio = 0.5f, stiffness = 360f)
         )
     }
 
-    Surface(
-        shape = RoundedCornerShape(35.dp),
-        color = outerPillColor,
-        tonalElevation = if (hasBlurBackground) 0.dp else 6.dp,
+    val activeLabel = when (selectedFolder) {
+        "HOME", "RESUME" -> if (sTabHome.isNotBlank()) sTabHome else sTabResume
+        "MIXES" -> sTabMixes
+        "ALL" -> sTabAll
+        "FAVORITES" -> sTabFavorites
+        "ALBUMS" -> sTabAlbums
+        "ARTISTS" -> sTabArtists
+        "GENRES" -> sTabGenres
+        "PLAYLISTS" -> sTabPlaylists
+        "FOLDERS" -> sTabFolders
+        else -> selectedFolder
+    }
+
+    val isCurrentContext = playbackManager.activeCategory == selectedFolder &&
+        playbackManager.currentSong != null &&
+        playbackManager.activePlaylistId != -300L
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(70.dp)
+            .height(54.dp)
+            .padding(5.dp)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (hasBlurBackground) {
-                if (song != null) {
+        // LEFT: Active section icon-only pill (no text label)
+        Surface(
+            onClick = { showSectionMenuSheet() },
+            shape = CircleShape,
+            color = selectedPillBg,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .width(56.dp)
+                .fillMaxHeight()
+                .graphicsLayer {
+                    scaleX = sectionPillScale.value
+                    scaleY = sectionPillScale.value
+                }
+                .bounceClick()
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                when (selectedFolder) {
+                    "HOME", "RESUME" -> Icon(Icons.Default.Home, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "MIXES" -> Icon(Icons.Default.AutoAwesome, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "ALL" -> Icon(Icons.Default.LibraryMusic, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "ALBUMS" -> Icon(Icons.Default.Album, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "ARTISTS" -> Icon(Icons.Default.Person, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "GENRES" -> Icon(Icons.Default.Category, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "PLAYLISTS" -> Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "FOLDERS" -> Icon(Icons.Default.Folder, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    "FAVORITES" -> Icon(Icons.Default.FavoriteBorder, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                    else -> Icon(Icons.Default.Folder, contentDescription = activeLabel, tint = onSelectedIconTint, modifier = Modifier.size(22.dp))
+                }
+            }
+        }
+
+        // CENTER: Current section label + chevron (opens section selector sheet)
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 66.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                modifier = Modifier
+                    .bounceClick()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { showSectionMenuSheet() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                AnimatedContent(
+                    targetState = activeLabel,
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(200)) + slideInVertically { it / 3 } togetherWith
+                            fadeOut(animationSpec = tween(150)) + slideOutVertically { -it / 3 }
+                    },
+                    modifier = Modifier.weight(1f, fill = false),
+                    label = "section_label"
+                ) { label ->
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = centerTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.width(3.dp))
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = centerTextColor.copy(alpha = 0.7f),
+                    modifier = Modifier.size(16.dp)
+                )
+                if (isCurrentContext) {
+                    Spacer(modifier = Modifier.width(5.dp))
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .blur(80.dp)
-                            .alpha(if (isDark) 0.2f else 0.35f)
-                    ) {
-                        val pillBlurRequest = remember(song.id, song.coverUrl) {
-                            ImageRequest.Builder(context)
-                                .data(song.coverUrl ?: song.uri)
-                                .crossfade(true)
-                                .build()
-                        }
-                        AsyncImage(
-                            model = pillBlurRequest,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    if (!isDark) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.28f))
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.06f))
+                            .size(6.dp)
+                            .background(
+                                if (useCustomControlsColor) activePrimary else centerTextColor.copy(alpha = 0.85f),
+                                CircleShape
+                            )
                     )
                 }
             }
+        }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // LEFT SIDE: Active Section Pill
-                val activeLabel = when(selectedFolder) {
-                    "HOME", "RESUME" -> if (sTabHome.isNotBlank()) sTabHome else sTabResume
-                    "MIXES" -> sTabMixes
-                    "ALL" -> sTabAll
-                    "FAVORITES" -> sTabFavorites
-                    "ALBUMS" -> sTabAlbums
-                    "ARTISTS" -> sTabArtists
-                    "GENRES" -> sTabGenres
-                    "PLAYLISTS" -> sTabPlaylists
-                    "FOLDERS" -> sTabFolders
-                    else -> selectedFolder
-                }
-
-                val isCurrentContext = playbackManager.activeCategory == selectedFolder && playbackManager.currentSong != null && playbackManager.activePlaylistId != -300L
-
-                Surface(
-                    onClick = { showSectionMenuSheet() },
-                    shape = RoundedCornerShape(35.dp),
-                    color = selectedBg,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            translationX = entranceNudge.value
-                            scaleX = sectionPillScale.value
-                            scaleY = sectionPillScale.value
-                        }
-                        .bounceClick()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier.size(30.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            when (selectedFolder) {
-                                "HOME", "RESUME" -> Icon(Icons.Default.Home, contentDescription = activeLabel, tint = onSelected, modifier = Modifier.size(22.dp))
-                                "MIXES" -> Icon(Icons.Default.AutoAwesome, contentDescription = activeLabel, tint = onSelected, modifier = Modifier.size(22.dp))
-                                "ALL" -> Icon(Icons.Default.LibraryMusic, contentDescription = activeLabel, tint = onSelected, modifier = Modifier.size(22.dp))
-                                "ALBUMS" -> Icon(Icons.Default.Album, contentDescription = activeLabel, tint = onSelected, modifier = Modifier.size(22.dp))
-                                "ARTISTS" -> Icon(Icons.Default.Person, contentDescription = activeLabel, tint = onSelected, modifier = Modifier.size(22.dp))
-                                "GENRES" -> Icon(Icons.Default.Category, contentDescription = activeLabel, tint = onSelected, modifier = Modifier.size(22.dp))
-                                "PLAYLISTS" -> Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = activeLabel, tint = onSelected, modifier = Modifier.size(22.dp))
-                                "FOLDERS" -> Icon(Icons.Default.Folder, contentDescription = activeLabel, tint = onSelected, modifier = Modifier.size(22.dp))
-                                "FAVORITES" -> Icon(Icons.Default.FavoriteBorder, contentDescription = activeLabel, tint = onSelected, modifier = Modifier.size(22.dp))
-                                else -> Icon(Icons.Default.Folder, contentDescription = activeLabel, tint = onSelected, modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        AnimatedContent(
-                            targetState = activeLabel,
-                            transitionSpec = {
-                                fadeIn(animationSpec = tween(200)) + slideInHorizontally { it / 2 } togetherWith
-                                    fadeOut(animationSpec = tween(150)) + slideOutHorizontally { -it / 2 }
-                            },
-                            label = "section_label"
-                        ) { label ->
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = onSelected
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = onSelected.copy(alpha = 0.8f),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        if (isCurrentContext) {
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .background(onSelected, CircleShape)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                // RIGHT SIDE: Search Bar (Text + Icon)
-                Row(
-                    modifier = Modifier
-                        .bounceClick()
-                        .clip(RoundedCornerShape(26.dp))
-                        .clickable { showSearchScreen() }
-                        .padding(
-                            start = if (showSearchText) 12.dp else 6.dp,
-                            end = if (showSearchText) 10.dp else 6.dp,
-                            top = 6.dp,
-                            bottom = 6.dp
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AnimatedVisibility(
-                        visible = showSearchText,
-                        enter = fadeIn(tween(200)) + expandHorizontally(),
-                        exit = fadeOut(tween(150)) + shrinkHorizontally()
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(R.string.search),
-                                color = searchTextColor,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = searchIconBg,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = stringResource(R.string.search),
-                                tint = searchIconTint,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
+        // RIGHT: Search icon-only button (no text label)
+        Surface(
+            onClick = { showSearchScreen() },
+            shape = CircleShape,
+            color = searchButtonBg,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .size(44.dp)
+                .bounceClick()
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = stringResource(R.string.search),
+                    tint = navIconTint,
+                    modifier = Modifier.size(21.dp)
+                )
             }
         }
     }

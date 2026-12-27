@@ -1022,6 +1022,40 @@ class PlaybackManager private constructor(private val context: Context) {
         settings.activeCategory = ""
     }
 
+    fun dismissPlayback() {
+        flushPendingStats()
+        isPlaying = false
+        isTransitioning = false
+        isQueueFinished = true
+        pendingPlaySong = null
+        pendingRestoreSong = null
+        currentLyrics = null
+        stopVisualizer()
+        stopStatsTracking()
+        try {
+            musicService?.pause()
+        } catch (_: Exception) {}
+        activePlaylist = emptyList()
+        activePlaylistId = null
+        activePlaylistName = null
+        activeCategory = null
+        queueSections = emptyList()
+        shuffledIndices = emptyList()
+        currentShufflePosition = -1
+        frontQueueInsertCount = 0
+        currentSong = null
+        stateRestored = true
+        settings.activeCategory = ""
+        settings.isMiniPlayerMinimized = false
+        playbackStateSaver.clear()
+        try {
+            val intent = Intent(context, MusicService::class.java).apply {
+                action = MusicService.ACTION_DISMISS
+            }
+            context.startService(intent)
+        } catch (_: Exception) {}
+    }
+
     private fun startStatsTracking() {
         if (statsJob != null) return
         statsJob = managerScope.launch {

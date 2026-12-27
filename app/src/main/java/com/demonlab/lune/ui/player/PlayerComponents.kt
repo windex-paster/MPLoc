@@ -1561,12 +1561,11 @@ fun FullPlayer(
                     }
                 }
 
-                val fallbackMiniBounds = remember(screenWidthPx, screenHeightPx, settingsManager.isMiniPlayerMinimized) {
-                    val miniW = with(density) { 70.dp.toPx() }
-                    val miniRight = screenWidthPx - with(density) { 14.dp.toPx() }
-                    val miniBottomOffset = if (settingsManager.isMiniPlayerMinimized) 86.dp else 142.dp
-                    val miniBottom = screenHeightPx - with(density) { miniBottomOffset.toPx() }
-                    Rect(miniRight - miniW, miniBottom - miniW, miniRight, miniBottom)
+                val fallbackMiniBounds = remember(screenWidthPx, screenHeightPx) {
+                    val miniSize = with(density) { 40.dp.toPx() }
+                    val miniLeft = with(density) { 26.dp.toPx() }
+                    val miniBottom = screenHeightPx - with(density) { 104.dp.toPx() }
+                    Rect(miniLeft, miniBottom - miniSize, miniLeft + miniSize, miniBottom)
                 }
 
                 val activeMiniBounds = miniCoverBounds ?: fallbackMiniBounds
@@ -3055,6 +3054,408 @@ fun MiniPlayer(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DockedMiniPlayerContent(
+    song: Song,
+    isPlaying: Boolean,
+    progress: Float = 0f,
+    showWaveform: Boolean,
+    visualizerData: FloatArray = remember { FloatArray(0) },
+    currentOutputIcon: ImageVector,
+    coverShape: Int,
+    coverScale: Float,
+    coverSpin: Boolean,
+    coverVinylEffect: Boolean,
+    controlsIconStyle: Int,
+    isControlsFilled: Boolean,
+    useCustomControlsColor: Boolean,
+    controlsColorPalette: Int,
+    hasBlurBackground: Boolean = false,
+    isDarkTheme: Boolean = false,
+    onTogglePlay: () -> Unit,
+    onExpand: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onDismiss: () -> Unit,
+    onCoverPositioned: ((Rect) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val settingsManager = remember(context) { SettingsManager.getInstance(context) }
+    val vibrator = remember(context) { context.getSystemService(Vibrator::class.java) }
+    val coroutineScope = rememberCoroutineScope()
+
+    val isDark = if (hasBlurBackground) isDarkTheme else MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
+    val accentColor = if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary
+    val primaryContentColor = if (hasBlurBackground || isDark) Color.White else MaterialTheme.colorScheme.onSurface
+    val secondaryContentColor = primaryContentColor.copy(alpha = 0.72f)
+    val trackColor = primaryContentColor.copy(alpha = 0.16f)
+
+    val infiniteSpinTransition = rememberInfiniteTransition(label = "DockedMiniSpin")
+    val spinRotation by infiniteSpinTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(12000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "DockedMiniSpinAnim"
+    )
+
+    val dismissThresholdPx = with(density) { 42.dp.toPx() }
+    val dismissMaxPx = with(density) { 64.dp.toPx() }
+    val axisLockPx = 8f
+
+    val offsetX = remember(song.id) { Animatable(0f) }
+    val offsetY = remember(song.id) { Animatable(0f) }
+    val dismissAlpha = remember(song.id) { Animatable(1f) }
+    var isDragging by remember(song.id) { mutableStateOf(false) }
+    var dragX by remember(song.id) { mutableFloatStateOf(0f) }
+    var dragY by remember(song.id) { mutableFloatStateOf(0f) }
+    var dragAlpha by remember(song.id) { mutableFloatStateOf(1f) }
+    var isDismissing by remember(song.id) { mutableStateOf(false) }
+
+    LaunchedEffect(song.id) {
+        offsetX.snapTo(0f)
+        offsetY.snapTo(0f)
+        dismissAlpha.snapTo(1f)
+        isDragging = false
+        dragX = 0f
+        dragY = 0f
+        dragAlpha = 1f
+        isDismissing = false
+    }
+
+    val gestureModifier = Modifier.pointerInput(song.id) {
+        var dragAxis = 0 // 0 = undecided, 1 = horizontal, 2 = vertical
+        var accumX = 0f
+        var accumY = 0f
+        var rawY = 0f
+        var horizontalTriggered = false
+        var hasVibratedDismiss = false
+
+        detectDragGestures(
+            onDragStart = {
+                if (isDismissing) return@detectDragGestures
+                isDragging = true
+                dragX = 0f
+                dragY = 0f
+                dragAlpha = 1f
+                dragAxis = 0
+                accumX = 0f
+                accumY = 0f
+                rawY = 0f
+                horizontalTriggered = false
+                hasVibratedDismiss = false
+            },
+            onDragEnd = {
+                if (isDismissing) return@detectDragGestures
+                val endX = dragX
+                val endY = dragY
+                val endAlpha = dragAlpha
+                isDragging = false
+                coroutineScope.launch {
+                    offsetX.snapTo(endX)
+                    offsetY.snapTo(endY)
+                    dismissAlpha.snapTo(endAlpha)
+                    if (endY >= dismissThresholdPx) {
+                        isDismissing = true
+                        launch { offsetY.animateTo(dismissMaxPx, tween(140)) }
+                        dismissAlpha.animateTo(0f, tween(140))
+                        onDismiss()
+                    } else {
+                        if (endY <= -18f) {
+                            onExpand()
+                        }
+                        launch {
+                            offsetX.animateTo(
+                                0f,
+                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+                            )
+                        }
+                        launch {
+                            offsetY.animateTo(
+                                0f,
+                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+                            )
+                        }
+                        dismissAlpha.animateTo(1f, tween(150))
+                    }
+                }
+            },
+            onDragCancel = {
+                if (isDismissing) return@detectDragGestures
+                val endX = dragX
+                val endY = dragY
+                val endAlpha = dragAlpha
+                isDragging = false
+                coroutineScope.launch {
+                    offsetX.snapTo(endX)
+                    offsetY.snapTo(endY)
+                    dismissAlpha.snapTo(endAlpha)
+                    launch {
+                        offsetX.animateTo(
+                            0f,
+                            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+                        )
+                    }
+                    launch {
+                        offsetY.animateTo(
+                            0f,
+                            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+                        )
+                    }
+                    dismissAlpha.animateTo(1f, tween(150))
+                }
+            },
+            onDrag = { change, dragAmount ->
+                if (isDismissing) return@detectDragGestures
+                accumX += dragAmount.x
+                accumY += dragAmount.y
+                if (dragAxis == 0) {
+                    if (abs(accumX) > axisLockPx || abs(accumY) > axisLockPx) {
+                        dragAxis = if (abs(accumX) > abs(accumY)) 1 else 2
+                    }
+                }
+                when (dragAxis) {
+                    1 -> {
+                        change.consume()
+                        dragX = (dragX + dragAmount.x * 0.45f).coerceIn(-65f, 65f)
+                        if (!horizontalTriggered && abs(dragX) >= 40f) {
+                            horizontalTriggered = true
+                            if (dragX < 0f) onNext() else onPrevious()
+                        }
+                    }
+                    2 -> {
+                        change.consume()
+                        rawY += dragAmount.y
+                        if (rawY >= 0f) {
+                            dragY = rawY.coerceIn(0f, dismissMaxPx)
+                            dragAlpha = (1f - (dragY / dismissThresholdPx) * 0.7f).coerceIn(0.25f, 1f)
+                            if (dragY >= dismissThresholdPx && !hasVibratedDismiss) {
+                                hasVibratedDismiss = true
+                                if (settingsManager.isHapticVibrationEnabled) {
+                                    vibrator?.triggerLightVibration()
+                                }
+                            }
+                        } else {
+                            dragY = (rawY * 0.25f).coerceAtLeast(-24f)
+                            dragAlpha = 1f
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .graphicsLayer {
+                translationX = if (isDragging) dragX else offsetX.value
+                translationY = if (isDragging) dragY else offsetY.value
+                alpha = if (isDragging) dragAlpha else dismissAlpha.value
+            }
+            .then(gestureModifier)
+            .clickable(enabled = !isDismissing) { onExpand() }
+    ) {
+        if (showWaveform) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(0.35f)
+            ) {
+                MiniPlayerWaveform(
+                    context = context,
+                    passedMagnitudes = visualizerData,
+                    color = accentColor
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 10.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left: Circular album cover with progress ring
+            Box(
+                modifier = Modifier.size(42.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val clampedProgress = progress.coerceIn(0f, 1f)
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokePx = 2.2.dp.toPx()
+                    val inset = strokePx / 2f
+                    val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                    val topLeft = Offset(inset, inset)
+                    drawArc(
+                        color = trackColor,
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+                    if (clampedProgress > 0f) {
+                        drawArc(
+                            color = accentColor,
+                            startAngle = -90f,
+                            sweepAngle = clampedProgress * 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                    }
+                }
+
+                val isVinylActive = coverShape == 2 && coverVinylEffect
+                val isSpinActive = coverShape == 2 && coverSpin && isPlaying
+
+                Box(
+                    modifier = Modifier
+                        .size(35.dp)
+                        .clip(CircleShape)
+                        .onGloballyPositioned { coordinates ->
+                            val bounds = coordinates.boundsInRoot()
+                            if (bounds.width > 0 && bounds.height > 0) {
+                                onCoverPositioned?.invoke(bounds)
+                            }
+                        }
+                        .scale(coverScale.coerceIn(0.85f, 1.0f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Crossfade(
+                        targetState = song.toArtwork(),
+                        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                        label = "DockedMiniCoverCrossfade"
+                    ) { targetSong ->
+                        if (isVinylActive) {
+                            VinylRecordAsyncCover(
+                                model = targetSong.coverUrl ?: targetSong.uri,
+                                rotation = if (isSpinActive) spinRotation else 0f,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .rotate(if (isSpinActive) spinRotation else 0f)
+                            ) {
+                                SongCoverImage(
+                                    coverUrl = targetSong.coverUrl ?: targetSong.uri,
+                                    contentDescription = song.title,
+                                    modifier = Modifier.fillMaxSize(),
+                                    shape = CircleShape,
+                                    iconScale = 0.65f
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Center: Track title + output icon & artist
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 10.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = song.title,
+                    modifier = Modifier.basicMarquee(),
+                    color = primaryContentColor,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    lineHeight = 16.sp
+                )
+                Spacer(modifier = Modifier.height(1.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = currentOutputIcon,
+                        contentDescription = null,
+                        tint = secondaryContentColor,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = song.artist,
+                        modifier = Modifier.basicMarquee(),
+                        color = secondaryContentColor,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        lineHeight = 14.sp
+                    )
+                }
+            }
+
+            // Right: Compact Previous / Play-Pause / Next controls
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .bounceClick()
+                        .clickable { onPrevious() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    ReusableSkipIcon(
+                        isNext = false,
+                        controlsIconStyle = controlsIconStyle,
+                        isControlsFilled = isControlsFilled,
+                        tint = primaryContentColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .bounceClick()
+                        .clickable { onTogglePlay() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        tint = primaryContentColor,
+                        modifier = Modifier.size(25.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .bounceClick()
+                        .clickable { onNext() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    ReusableSkipIcon(
+                        isNext = true,
+                        controlsIconStyle = controlsIconStyle,
+                        isControlsFilled = isControlsFilled,
+                        tint = primaryContentColor,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
