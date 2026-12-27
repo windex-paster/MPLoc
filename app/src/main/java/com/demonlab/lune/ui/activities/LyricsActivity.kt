@@ -684,7 +684,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = androidx.compose.material.icons.SolarIcons.MusicNote,
+                                    imageVector = SolarIcons.MusicNote,
                                     contentDescription = null,
                                     tint = color,
                                     modifier = Modifier.size(32.dp)

@@ -1227,7 +1227,7 @@ fun PermissionsReminderStep(onNext: () -> Unit) {
                     modifier = Modifier.size(136.dp)
                 ) {}
                 Icon(
-                    imageVector = androidx.compose.material.icons.SolarIcons.Security,
+                    imageVector = SolarIcons.Security,
                     contentDescription = null,
                     tint = iconColor,
                     modifier = Modifier.size(50.dp)

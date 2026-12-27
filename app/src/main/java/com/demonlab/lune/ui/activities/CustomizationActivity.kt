@@ -566,7 +566,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.haptic_vibration),
                     supportingText = stringResource(R.string.haptic_vibration_desc),
-                    icon = androidx.compose.material.icons.SolarIcons.Smartphone,
+                    icon = SolarIcons.Smartphone,
                     position = SectionPosition.FIRST,
                     trailingContent = {
                         BouncySwitch(
@@ -634,7 +634,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.cinematic_player),
                     supportingText = stringResource(R.string.cinematic_player_desc),
-                    icon = androidx.compose.material.icons.SolarIcons.Sparkles,
+                    icon = SolarIcons.Sparkles,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
