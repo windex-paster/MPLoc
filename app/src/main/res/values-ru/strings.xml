@@ -685,4 +685,10 @@
     <string name="modern_queue_now_playing">СЕЙЧАС ИГРАЕТ</string>
     <string name="queue_tracks_header">ТРЕКИ В ОЧЕРЕДИ</string>
     <string name="queue_tracks_count">%1$d треков</string>
+    <string name="crossfade_sheet_title">Кроссфейд</string>
+    <string name="crossfade_sheet_subtitle">Плавный переход между треками</string>
+    <string name="crossfade_current_track">Текущий трек</string>
+    <string name="crossfade_next_track">Следующий трек</string>
+    <string name="crossfade_duration_label">Длительность</string>
+    <string name="crossfade_hint">Плеер переключится в конце текущего трека. Следующий продолжится с позиции, проигранной за время перехода.</string>
 </resources>

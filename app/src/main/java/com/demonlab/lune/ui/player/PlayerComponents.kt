@@ -1694,7 +1694,82 @@ fun FullPlayer(
                     }
 
                 val isCoverLyricsActive = isLyricsOnCoverEnabled && showCoverLyrics
-                if (isFloatingWindow) {
+                val prevSwipeSong = remember(song.id, playbackManager.activePlaylist, playbackManager.isShuffle, playbackManager.repeatMode) {
+                    playbackManager.getPreviousSongForSwipe()
+                }
+                val nextSwipeSong = remember(song.id, playbackManager.activePlaylist, playbackManager.isShuffle, playbackManager.repeatMode) {
+                    playbackManager.getNextSongForSwipe()
+                }
+                val swipeVibrator = remember(context) { context.getSystemService(Vibrator::class.java) }
+                val handleSwipePrevious: () -> Unit = {
+                    if (settingsManager.isHapticVibrationEnabled) {
+                        swipeVibrator?.triggerLightVibration()
+                    }
+                    playbackManager.playPreviousFromService(forcePrevious = true)
+                }
+
+                if (!isCinematic && !isCoverLyricsActive) {
+                    val carouselModifier = when {
+                        isFloatingWindow -> Modifier
+                            .weight(1f, fill = true)
+                            .fillMaxWidth()
+                        isLandscape -> Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxHeight()
+                        else -> Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                    }
+                    SwipeableAlbumCoverCarousel(
+                        currentSong = song,
+                        previousSong = prevSwipeSong,
+                        nextSong = nextSwipeSong,
+                        enabled = isGesturesEnabled,
+                        onSwipeNext = handleNext,
+                        onSwipePrevious = handleSwipePrevious,
+                        modifier = carouselModifier
+                    ) { targetSong, isCurrent, itemMod ->
+                        if (isCurrent) {
+                            coverContent(itemMod.scale(coverScale))
+                        } else {
+                            val neighborShape = remember(coverShape, isFloatingWindow) {
+                                when (coverShape) {
+                                    1 -> RoundedCornerShape(0.dp)
+                                    2 -> CircleShape
+                                    else -> RoundedCornerShape(if (isFloatingWindow) 18.dp else 28.dp)
+                                }
+                            }
+                            Box(
+                                modifier = itemMod.scale(coverScale),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (coverShape == 2 && coverVinylEffect) {
+                                    VinylRecordAsyncCover(
+                                        model = targetSong.coverUrl ?: targetSong.uri,
+                                        rotation = 0f,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Surface(
+                                        shape = neighborShape,
+                                        modifier = Modifier.fillMaxSize(),
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        tonalElevation = 8.dp,
+                                        shadowElevation = 6.dp
+                                    ) {
+                                        SongCoverImage(
+                                            coverUrl = targetSong.coverUrl ?: targetSong.uri,
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(),
+                                            shape = neighborShape,
+                                            iconScale = 0.68f
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (isFloatingWindow) {
                     BoxWithConstraints(
                         modifier = Modifier
                             .weight(1f, fill = true)

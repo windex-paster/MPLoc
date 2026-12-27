@@ -1181,8 +1181,8 @@ class MusicService : MediaLibraryService() {
     fun crossfadeToSong(song: Song) {
         if (!isCrossfading) {
             val mp = mediaPlayer
-            val fadeMs = if (settingsManager.isCrossfadeCustomDuration)
-                settingsManager.crossfadeDurationSeconds * 1000L else 12000L
+            val configuredSec = settingsManager.crossfadeDurationSeconds
+            val fadeMs = if (configuredSec > 0) configuredSec.coerceIn(1, 12) * 1000L else 12000L
             val remaining = if (mp != null) (mp.duration - mp.currentPosition).toLong() else fadeMs
             performCrossfade(song, if (remaining in 1..fadeMs) remaining else fadeMs)
         }
@@ -1218,11 +1218,17 @@ class MusicService : MediaLibraryService() {
 
                     if ((playbackManager.isCrossfade || playbackManager.isAutomix) && !isCrossfading) {
                         val remaining = duration - currentPos
-                        val maxTriggerMs = if (settingsManager.isCrossfadeCustomDuration)
-                            settingsManager.crossfadeDurationSeconds * 1000L else 12000L
+                        val configuredSec = settingsManager.crossfadeDurationSeconds
+                        val maxTriggerMs = if (playbackManager.isCrossfade && configuredSec > 0) {
+                            configuredSec.coerceIn(1, 12) * 1000L
+                        } else if (playbackManager.isAutomix) {
+                            12000L
+                        } else {
+                            0L
+                        }
 
                         // Only fire if we have enough time left and are nearing the end
-                        if (duration > maxTriggerMs && remaining in 1..maxTriggerMs && currentPos > (duration / 2)) {
+                        if (maxTriggerMs > 0L && duration > maxTriggerMs && remaining in 1..maxTriggerMs && currentPos > (duration / 2)) {
                             val nextSong = playbackManager.getNextSong()
                             if (nextSong != null) {
                                 Log.d("MusicService", "Crossfade triggered with duration: $remaining ms")
@@ -1343,9 +1349,10 @@ class MusicService : MediaLibraryService() {
 
                     val progress = i.toFloat() / steps
 
-                    // Smooth equal-power volume curves: fading out (1 - progress)^2, fading in progress^2
-                    val volCurrent = ((1f - progress) * (1f - progress)).coerceIn(0f, 1f)
-                    val volNext = (progress * progress).coerceIn(0f, 1f)
+                    // Smooth equal-power volume curves: cos(p * pi/2) fade-out, sin(p * pi/2) fade-in
+                    val angle = progress * (Math.PI / 2.0)
+                    val volCurrent = kotlin.math.cos(angle).toFloat().coerceIn(0f, 1f)
+                    val volNext = kotlin.math.sin(angle).toFloat().coerceIn(0f, 1f)
 
                     if (isPlayerPrepared) mediaPlayer?.setVolume(volCurrent, volCurrent)
                     if (isSecondaryPrepared) secondaryPlayer?.setVolume(volNext, volNext)

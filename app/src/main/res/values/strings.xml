@@ -687,4 +687,10 @@
     <string name="modern_queue_now_playing">NOW PLAYING</string>
     <string name="queue_tracks_header">TRACKS IN QUEUE</string>
     <string name="queue_tracks_count">%1$d tracks</string>
+    <string name="crossfade_sheet_title">Crossfade</string>
+    <string name="crossfade_sheet_subtitle">Smooth transition between tracks</string>
+    <string name="crossfade_current_track">Current track</string>
+    <string name="crossfade_next_track">Next track</string>
+    <string name="crossfade_duration_label">Duration</string>
+    <string name="crossfade_hint">The player will switch at the end of the current track. The next track will continue from the position played during the transition.</string>
 </resources>

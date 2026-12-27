@@ -95,73 +95,13 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     if (showCrossfadeDialog) {
-        var tempCrossfade by remember { mutableIntStateOf(crossfadeDurationSeconds) }
-        AlertDialog(
-            onDismissRequest = { showCrossfadeDialog = false },
-            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = {
-                Text(
-                    stringResource(R.string.crossfade_time),
-                    fontWeight = FontWeight.Bold,
-                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = if (tempCrossfade > 0) "${tempCrossfade}s" else stringResource(R.string.disabled),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Slider(
-                        state = rememberSliderState(
-                            value = tempCrossfade.toFloat(),
-                            steps = 11,
-                            trackRange = 0f..12f
-                        ),
-                        onValueChange = { tempCrossfade = it.toInt() },
-                        colors = SliderDefaults.colors(
-                            thumbColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                            activeTrackColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = if (hasBlurBackground) Color.White.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        crossfadeDurationSeconds = tempCrossfade
-                        settingsManager.crossfadeDurationSeconds = tempCrossfade
-                        val isEnabled = tempCrossfade > 0
-                        isCrossfade = isEnabled
-                        settingsManager.isCrossfade = isEnabled
-                        showCrossfadeDialog = false
-                    },
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                        contentColor = if (hasBlurBackground) Color.Black else MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Text(stringResource(R.string.save), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                Button(
-                    onClick = { showCrossfadeDialog = false },
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-            shape = RoundedCornerShape(28.dp)
+        com.demonlab.lune.ui.player.CrossfadeBottomSheet(
+            playbackManager = playbackManager,
+            onDismiss = {
+                crossfadeDurationSeconds = playbackManager.crossfadeDurationSeconds
+                isCrossfade = playbackManager.isCrossfade
+                showCrossfadeDialog = false
+            }
         )
     }
 

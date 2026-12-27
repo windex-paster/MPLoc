@@ -6,13 +6,16 @@ import android.os.Vibrator
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,14 +30,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -68,13 +78,13 @@ import com.demonlab.lune.ui.utils.formatDuration
 import com.demonlab.lune.ui.utils.rememberReorderableState
 import com.demonlab.lune.ui.utils.reorderable
 import com.demonlab.lune.ui.utils.reorderableItem
-import com.demonlab.lune.ui.utils.songSwipeGestures
 import com.demonlab.lune.ui.utils.triggerLightVibration
 import com.demonlab.lune.ui.viewmodels.MusicViewModel
 import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 private fun formatRemainingTime(remainingMs: Long): String {
     val totalSec = (remainingMs / 1000L).coerceAtLeast(0L)
@@ -176,11 +186,11 @@ fun ModernFullPlayer(
         MaterialTheme.colorScheme.surfaceContainerHighest
     }
     val tabTrackBg = if (useDarkVisuals) {
-        if (hasBlurBackground) Color(0xFF171719).copy(alpha = 0.76f) else Color(0xFF171719)
+        if (hasBlurBackground) Color(0xFF141416).copy(alpha = 0.80f) else Color(0xFF141416)
     } else {
         MaterialTheme.colorScheme.surfaceContainerHighest
     }
-    val tabSelectedBg = if (useDarkVisuals) Color(0xFF2A2A2F) else MaterialTheme.colorScheme.surface
+    val tabSelectedBg = if (useDarkVisuals) Color(0xFF2C2C2E) else MaterialTheme.colorScheme.surface
     val textPrimary = if (useDarkVisuals) Color(0xFFEAEAEF) else MaterialTheme.colorScheme.onSurface
     val textSecondary = if (useDarkVisuals) Color(0xFF7D7D84) else MaterialTheme.colorScheme.onSurfaceVariant
     val mutedIconTint = if (useDarkVisuals) Color(0xFFA0A0A6) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -192,12 +202,14 @@ fun ModernFullPlayer(
     }
     val playIconTint = if (activeAccent.luminance() > 0.45f) Color(0xFF0E1116) else Color.White
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Player, 2=Queue (Lyrics opens directly!)
+    val tabPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
+    val tabCoroutineScope = rememberCoroutineScope()
     var showFilterDurationDialog by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showOutputSheet by remember { mutableStateOf(false) }
+    var showCrossfadeSheet by remember { mutableStateOf(false) }
     var showCustomRepeatDialog by remember { mutableStateOf(false) }
     var showArtistOrAlbumSheet by remember { mutableStateOf(false) }
 
@@ -322,47 +334,68 @@ fun ModernFullPlayer(
                     )
                 }
 
-                // Segmented tab pill (clicking "Текст" opens LyricsActivity directly!)
+                // Squarer segmented tab bar synced 1:1 with HorizontalPager (Плеер | Текст | Очередь)
                 val tabs = listOf(
                     0 to stringResource(R.string.player_tab_player),
                     1 to stringResource(R.string.player_tab_lyrics),
                     2 to stringResource(R.string.player_tab_queue)
                 )
+                val activeTabTextColor = if (useDarkVisuals) Color.White else MaterialTheme.colorScheme.onSurface
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(14.dp),
                     color = tabTrackBg,
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
+                        .height(42.dp)
                 ) {
-                    Row(
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(3.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(3.dp)
                     ) {
-                        tabs.forEach { (tabId, label) ->
-                            val isSelected = selectedTab == tabId
-                            Surface(
-                                onClick = {
-                                    if (tabId == 1) {
-                                        onShowLyrics()
-                                    } else {
-                                        selectedTab = tabId
-                                    }
-                                },
-                                shape = CircleShape,
-                                color = if (isSelected) tabSelectedBg else Color.Transparent,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
+                        val tabWidthDp = maxWidth / tabs.size
+                        val tabWidthPx = with(density) { tabWidthDp.toPx() }
+                        val pagePos = (tabPagerState.currentPage + tabPagerState.currentPageOffsetFraction)
+                            .coerceIn(0f, (tabs.size - 1).toFloat())
+
+                        // Smoothly sliding squarer selection pill
+                        Box(
+                            modifier = Modifier
+                                .width(tabWidthDp)
+                                .fillMaxHeight()
+                                .graphicsLayer {
+                                    translationX = pagePos * tabWidthPx
+                                }
+                                .background(tabSelectedBg, RoundedCornerShape(11.dp))
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            tabs.forEach { (tabId, label) ->
+                                val selectedFrac = (1f - abs(pagePos - tabId)).coerceIn(0f, 1f)
+                                val labelColor = lerp(textSecondary, activeTabTextColor, selectedFrac)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            tabCoroutineScope.launch {
+                                                tabPagerState.animateScrollToPage(tabId)
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Text(
                                         text = label,
-                                        color = if (isSelected) textPrimary else textSecondary,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = labelColor,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp),
+                                        fontWeight = if (selectedFrac > 0.5f) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -390,83 +423,92 @@ fun ModernFullPlayer(
                 }
             }
 
-            // Tab body (0 = Player, 2 = Queue)
-            AnimatedContent(
-                targetState = selectedTab,
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+            // Swipeable tab body (0 = Player, 1 = Lyrics, 2 = Queue)
+            HorizontalPager(
+                state = tabPagerState,
+                beyondViewportPageCount = 1,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
-                label = "ModernPlayerTabContent"
+                    .fillMaxWidth()
             ) { tab ->
                 if (tab == 0) {
                     // TAB 0: Main Player
+                    val prevSwipeSong = remember(song.id, playbackManager.activePlaylist, playbackManager.isShuffle, playbackManager.repeatMode) {
+                        playbackManager.getPreviousSongForSwipe()
+                    }
+                    val nextSwipeSong = remember(song.id, playbackManager.activePlaylist, playbackManager.isShuffle, playbackManager.repeatMode) {
+                        playbackManager.getNextSongForSwipe()
+                    }
+                    val handleCoverSwipePrevious: () -> Unit = {
+                        if (settingsManager.isHapticVibrationEnabled) {
+                            vibrator?.triggerLightVibration()
+                        }
+                        playbackManager.playPreviousFromService(forcePrevious = true)
+                    }
+
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Album Cover
-                        Box(
+                        // Swipeable Album Cover Carousel (peeks next/previous cover)
+                        val activeCoverShape = when (coverShape) {
+                            1 -> RoundedCornerShape(0.dp)
+                            2 -> CircleShape
+                            else -> RoundedCornerShape(20.dp)
+                        }
+                        val isVinylActive = coverShape == 2 && coverVinylEffect
+                        val isSpinActive = coverShape == 2 && coverSpin && isPlaying
+
+                        SwipeableAlbumCoverCarousel(
+                            currentSong = song,
+                            previousSong = prevSwipeSong,
+                            nextSong = nextSwipeSong,
+                            enabled = settingsManager.isGesturesEnabled,
+                            onSwipeNext = onNext,
+                            onSwipePrevious = handleCoverSwipePrevious,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val activeCoverShape = when (coverShape) {
-                                1 -> RoundedCornerShape(0.dp)
-                                2 -> CircleShape
-                                else -> RoundedCornerShape(20.dp)
-                            }
-                            val isVinylActive = coverShape == 2 && coverVinylEffect
-                            val isSpinActive = coverShape == 2 && coverSpin && isPlaying
-
+                                .padding(vertical = 8.dp)
+                        ) { targetSong, isCurrent, itemMod ->
                             Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                                    .widthIn(max = 360.dp)
+                                modifier = itemMod
                                     .scale(coverScale.coerceIn(0.75f, 1.0f))
-                                    .onGloballyPositioned { coords ->
-                                        val b = coords.boundsInRoot()
-                                        if (b.width > 0 && b.height > 0) {
-                                            onCoverPositioned?.invoke(b)
+                                    .then(
+                                        if (isCurrent && onCoverPositioned != null) {
+                                            Modifier.onGloballyPositioned { coords ->
+                                                val b = coords.boundsInRoot()
+                                                if (b.width > 0 && b.height > 0) {
+                                                    onCoverPositioned.invoke(b)
+                                                }
+                                            }
+                                        } else {
+                                            Modifier
                                         }
-                                    }
-                                    .songSwipeGestures(
-                                        enabled = settingsManager.isGesturesEnabled,
-                                        onNext = onNext,
-                                        onPrevious = onPrevious
                                     )
                             ) {
-                                Crossfade(
-                                    targetState = song.toArtwork(),
-                                    animationSpec = tween(durationMillis = 300, easing = LinearOutSlowInEasing),
-                                    label = "ModernCoverCrossfade"
-                                ) { targetSong ->
-                                    if (isVinylActive) {
-                                        VinylRecordAsyncCover(
-                                            model = targetSong.coverUrl ?: targetSong.uri,
-                                            rotation = if (isSpinActive) spinRotation else 0f,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
-                                        Surface(
+                                if (isVinylActive) {
+                                    VinylRecordAsyncCover(
+                                        model = targetSong.coverUrl ?: targetSong.uri,
+                                        rotation = if (isCurrent && isSpinActive) spinRotation else 0f,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Surface(
+                                        shape = activeCoverShape,
+                                        color = cardBg,
+                                        shadowElevation = 10.dp,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .rotate(if (isCurrent && isSpinActive) spinRotation else 0f)
+                                    ) {
+                                        SongCoverImage(
+                                            coverUrl = targetSong.coverUrl ?: targetSong.uri,
+                                            contentDescription = targetSong.title,
+                                            modifier = Modifier.fillMaxSize(),
                                             shape = activeCoverShape,
-                                            color = cardBg,
-                                            shadowElevation = 10.dp,
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .rotate(if (isSpinActive) spinRotation else 0f)
-                                        ) {
-                                            SongCoverImage(
-                                                coverUrl = targetSong.coverUrl ?: targetSong.uri,
-                                                contentDescription = song.title,
-                                                modifier = Modifier.fillMaxSize(),
-                                                shape = activeCoverShape,
-                                                iconScale = 0.6f
-                                            )
-                                        }
+                                            iconScale = 0.6f
+                                        )
                                     }
                                 }
                             }
@@ -595,7 +637,7 @@ fun ModernFullPlayer(
                                 // 4) Crossfade
                                 IconButton(
                                     onClick = {
-                                        playbackManager.toggleCrossfade()
+                                        showCrossfadeSheet = true
                                         if (settingsManager.isHapticVibrationEnabled) {
                                             vibrator?.triggerLightVibration()
                                         }
@@ -607,7 +649,7 @@ fun ModernFullPlayer(
                                     Icon(
                                         imageVector = Icons.Rounded.CompareArrows,
                                         contentDescription = stringResource(R.string.option_crossfade),
-                                        tint = if (playbackManager.isCrossfade) textPrimary else mutedIconTint,
+                                        tint = if (playbackManager.isCrossfade && playbackManager.crossfadeDurationSeconds > 0) activeAccent else mutedIconTint,
                                         modifier = Modifier.size(23.dp)
                                     )
                                 }
@@ -933,6 +975,25 @@ fun ModernFullPlayer(
                             }
                         }
                     }
+                } else if (tab == 1) {
+                    // TAB 1: Inline Synced Lyrics
+                    ModernLyricsTab(
+                        song = song,
+                        playbackManager = playbackManager,
+                        isPlaying = isPlaying,
+                        isDarkTheme = isDarkTheme,
+                        hasBlurBackground = hasBlurBackground,
+                        isGradientEnabled = isGradientEnabled,
+                        isAmoled = isAmoled,
+                        cardBg = cardBg,
+                        textPrimary = textPrimary,
+                        textSecondary = textSecondary,
+                        useDarkVisuals = useDarkVisuals,
+                        onTogglePlay = onTogglePlay,
+                        onPrevious = onPrevious,
+                        onNext = onNext,
+                        onOpenFullLyrics = onShowLyrics
+                    )
                 } else {
                     // TAB 2: Redesigned Queue (matching 19-49-52-47.jpg)
                     ModernQueueTab(
@@ -995,6 +1056,13 @@ fun ModernFullPlayer(
             AudioOutputBottomSheet(
                 playbackManager = playbackManager,
                 onDismiss = { showOutputSheet = false }
+            )
+        }
+
+        if (showCrossfadeSheet) {
+            CrossfadeBottomSheet(
+                playbackManager = playbackManager,
+                onDismiss = { showCrossfadeSheet = false }
             )
         }
 
@@ -2115,6 +2183,682 @@ fun SpeedAndEffectsBottomSheet(
                 color = textSecondary.copy(alpha = 0.78f),
                 fontSize = 12.sp
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CrossfadeBottomSheet(
+    playbackManager: PlaybackManager,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val settingsManager = remember { SettingsManager.getInstance(context) }
+    val vibrator = remember(context) { context.getSystemService(Vibrator::class.java) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val sheetBg = Color(0xFF141414)
+    val previewCardBg = Color(0xFF222224)
+    val presetTrackBg = Color(0xFF1F1F21)
+    val presetSelectedBg = Color(0xFF2C2C2F)
+    val textPrimary = Color.White
+    val textSecondary = Color(0xFF8E8E93)
+
+    val secShort = stringResource(R.string.sleep_timer_sec_short)
+    val offLabel = stringResource(R.string.player_off)
+
+    var durationSec by remember {
+        mutableIntStateOf(
+            if (playbackManager.isCrossfade) playbackManager.crossfadeDurationSeconds.coerceIn(0, 12) else 0
+        )
+    }
+    LaunchedEffect(playbackManager.isCrossfade, playbackManager.crossfadeDurationSeconds) {
+        val synced = if (playbackManager.isCrossfade) playbackManager.crossfadeDurationSeconds.coerceIn(0, 12) else 0
+        if (synced != durationSec) {
+            durationSec = synced
+        }
+    }
+
+    val sliderState = remember { SliderState((durationSec / 12f).coerceIn(0f, 1f)) }
+    LaunchedEffect(durationSec) {
+        sliderState.value = (durationSec / 12f).coerceIn(0f, 1f)
+    }
+
+    val overlapFraction by animateFloatAsState(
+        targetValue = (durationSec / 12f) * 0.42f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "CrossfadeOverlapAnim"
+    )
+
+    val applyDuration: (Int) -> Unit = { target ->
+        val clamped = target.coerceIn(0, 12)
+        if (clamped != durationSec) {
+            durationSec = clamped
+            playbackManager.setCrossfadeDuration(clamped)
+            if (settingsManager.isHapticVibrationEnabled) {
+                vibrator?.triggerLightVibration()
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = sheetBg,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = Color(0xFF3A3A3C),
+                width = 36.dp,
+                height = 4.dp
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 26.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.crossfade_sheet_title),
+                color = textPrimary,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.crossfade_sheet_subtitle),
+                color = textSecondary,
+                fontSize = 15.sp
+            )
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // Transition overlap preview card
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = previewCardBg,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.crossfade_current_track),
+                            color = textSecondary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Normal
+                        )
+                        Text(
+                            text = stringResource(R.string.crossfade_next_track),
+                            color = textSecondary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Normal
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(32.dp)
+                    ) {
+                        val barH = 6.dp.toPx()
+                        val radius = CornerRadius(barH / 2f, barH / 2f)
+                        val w = size.width
+
+                        val bar1EndFrac = if (overlapFraction <= 0.001f) 0.495f else (0.50f + overlapFraction / 2f).coerceAtMost(0.75f)
+                        val bar2StartFrac = if (overlapFraction <= 0.001f) 0.505f else (0.50f - overlapFraction / 2f).coerceAtLeast(0.25f)
+
+                        val bar1Width = (w * bar1EndFrac).coerceAtLeast(barH)
+                        val bar2StartX = w * bar2StartFrac
+                        val bar2Width = (w - bar2StartX).coerceAtLeast(barH)
+
+                        val brightTone = if (durationSec > 0) Color(0xFFDCDCE0) else Color(0xFFB5B5B9)
+                        val midTone = if (durationSec > 0) Color(0xFF9A9AA0) else Color(0xFF7D7D82)
+                        val dimTone = Color(0xFF3B3B3E)
+
+                        if (overlapFraction > 0.005f) {
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = 0.05f),
+                                topLeft = Offset(bar2StartX, 0f),
+                                size = Size((bar1Width - bar2StartX).coerceAtLeast(0f), size.height),
+                                cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                            )
+                        }
+
+                        // Current track bar (top, fades out to right)
+                        drawRoundRect(
+                            brush = Brush.horizontalGradient(
+                                0.0f to brightTone,
+                                0.55f to midTone,
+                                1.0f to dimTone,
+                                startX = 0f,
+                                endX = bar1Width
+                            ),
+                            topLeft = Offset(0f, 3.dp.toPx()),
+                            size = Size(bar1Width, barH),
+                            cornerRadius = radius
+                        )
+
+                        // Next track bar (bottom, fades in from left)
+                        drawRoundRect(
+                            brush = Brush.horizontalGradient(
+                                0.0f to dimTone,
+                                0.45f to midTone,
+                                1.0f to brightTone,
+                                startX = bar2StartX,
+                                endX = w
+                            ),
+                            topLeft = Offset(bar2StartX, size.height - barH - 3.dp.toPx()),
+                            size = Size(bar2Width, barH),
+                            cornerRadius = radius
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(26.dp))
+
+            // Duration label + current value
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.crossfade_duration_label),
+                    color = textPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (durationSec == 0) offLabel else "$durationSec $secShort",
+                    color = textPrimary,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Clean thin ticked slider (0..12 seconds)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                        .height(12.dp)
+                ) {
+                    val centerY = size.height / 2f
+                    val trackH = 2.5.dp.toPx()
+                    val activeFrac = (durationSec / 12f).coerceIn(0f, 1f)
+                    drawRoundRect(
+                        color = Color(0xFF2C2C2E),
+                        topLeft = Offset(0f, centerY - trackH / 2f),
+                        size = Size(size.width, trackH),
+                        cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
+                    )
+                    if (activeFrac > 0f) {
+                        drawRoundRect(
+                            color = Color.White,
+                            topLeft = Offset(0f, centerY - trackH / 2f),
+                            size = Size(size.width * activeFrac, trackH),
+                            cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
+                        )
+                    }
+                    val dotRadius = 1.1.dp.toPx()
+                    for (i in 0..12) {
+                        val x = (i / 12f) * size.width
+                        val isPassed = i <= durationSec
+                        drawCircle(
+                            color = if (isPassed) Color.Black.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.55f),
+                            radius = dotRadius,
+                            center = Offset(x, centerY)
+                        )
+                    }
+                }
+                Slider(
+                    state = sliderState,
+                    onValueChange = { raw ->
+                        val sec = (raw * 12f).roundToInt().coerceIn(0, 12)
+                        sliderState.value = sec / 12f
+                        applyDuration(sec)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    thumb = { _ ->
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .background(Color.White, CircleShape)
+                        )
+                    },
+                    colors = SliderDefaults.colors(
+                        activeTrackColor = Color.Transparent,
+                        inactiveTrackColor = Color.Transparent,
+                        activeTickColor = Color.Transparent,
+                        inactiveTickColor = Color.Transparent
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Preset selector bar: Выкл | 3 с | 6 с | 12 с
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = presetTrackBg,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val presets = listOf(
+                        0 to offLabel,
+                        3 to "3 $secShort",
+                        6 to "6 $secShort",
+                        12 to "12 $secShort"
+                    )
+                    presets.forEach { (sec, label) ->
+                        val isSelected = durationSec == sec
+                        Surface(
+                            onClick = { applyDuration(sec) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) presetSelectedBg else Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .bounceClick(0.96f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    color = if (isSelected) textPrimary else textSecondary,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Text(
+                text = stringResource(R.string.crossfade_hint),
+                color = textSecondary,
+                fontSize = 14.sp,
+                lineHeight = 20.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun SwipeableAlbumCoverCarousel(
+    currentSong: Song,
+    previousSong: Song?,
+    nextSong: Song?,
+    enabled: Boolean,
+    onSwipeNext: () -> Unit,
+    onSwipePrevious: () -> Unit,
+    modifier: Modifier = Modifier,
+    coverContent: @Composable (song: Song, isCurrent: Boolean, modifier: Modifier) -> Unit
+) {
+    val density = LocalDensity.current
+    val coroutineScope = rememberCoroutineScope()
+    val animOffsetX = remember { Animatable(0f) }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var isCommitting by remember { mutableStateOf(false) }
+
+    val currentPrevSong by rememberUpdatedState(previousSong)
+    val currentNextSong by rememberUpdatedState(nextSong)
+    val currentOnNext by rememberUpdatedState(onSwipeNext)
+    val currentOnPrevious by rememberUpdatedState(onSwipePrevious)
+    val currentEnabled by rememberUpdatedState(enabled)
+
+    LaunchedEffect(currentSong.id) {
+        if (!isDragging && !isCommitting) {
+            animOffsetX.snapTo(0f)
+            dragOffsetX = 0f
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .clipToBounds(),
+        contentAlignment = Alignment.Center
+    ) {
+        val coverGapPx = with(density) { 18.dp.toPx() }
+        val maxW = with(density) { maxWidth.toPx() }
+        val maxH = with(density) { maxHeight.toPx() }
+        val maxCoverCapPx = with(density) { 360.dp.toPx() }
+        val coverDimPx = minOf(maxW, maxH, maxCoverCapPx).coerceAtLeast(1f)
+        val coverDimDp = with(density) { coverDimPx.toDp() }
+        val slotSpacingPx = coverDimPx + coverGapPx
+        val flingVelocityPx = with(density) { 420.dp.toPx() }
+        val currentSlotSpacingPx by rememberUpdatedState(slotSpacingPx)
+
+        val liveOffsetX = if (isDragging) dragOffsetX else animOffsetX.value
+        val progressFraction = (abs(liveOffsetX) / slotSpacingPx).coerceIn(0f, 1f)
+
+        val dragModifier = Modifier.pointerInput(Unit) {
+            val velocityTracker = VelocityTracker()
+            var rawTotalX = 0f
+            var seeded = false
+
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    if (!currentEnabled || isCommitting) return@detectHorizontalDragGestures
+                    coroutineScope.launch { animOffsetX.stop() }
+                    isDragging = true
+                    rawTotalX = animOffsetX.value
+                    dragOffsetX = rawTotalX
+                    seeded = false
+                    velocityTracker.resetTracking()
+                },
+                onDragEnd = {
+                    if (!isDragging) return@detectHorizontalDragGestures
+                    val velocityX = velocityTracker.calculateVelocity().x
+                    val startX = dragOffsetX
+                    val spacing = currentSlotSpacingPx
+                    isDragging = false
+
+                    val commitNext = currentNextSong != null &&
+                        (velocityX < -flingVelocityPx || startX < -spacing * 0.28f)
+                    val commitPrev = currentPrevSong != null &&
+                        (velocityX > flingVelocityPx || startX > spacing * 0.28f)
+
+                    coroutineScope.launch {
+                        animOffsetX.snapTo(startX)
+                        when {
+                            commitNext -> {
+                                isCommitting = true
+                                try {
+                                    animOffsetX.animateTo(
+                                        targetValue = -spacing,
+                                        initialVelocity = velocityX.coerceIn(-4500f, 0f),
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = 460f
+                                        )
+                                    )
+                                    currentOnNext()
+                                    animOffsetX.snapTo(0f)
+                                    dragOffsetX = 0f
+                                } finally {
+                                    isCommitting = false
+                                }
+                            }
+                            commitPrev -> {
+                                isCommitting = true
+                                try {
+                                    animOffsetX.animateTo(
+                                        targetValue = spacing,
+                                        initialVelocity = velocityX.coerceIn(0f, 4500f),
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = 460f
+                                        )
+                                    )
+                                    currentOnPrevious()
+                                    animOffsetX.snapTo(0f)
+                                    dragOffsetX = 0f
+                                } finally {
+                                    isCommitting = false
+                                }
+                            }
+                            else -> {
+                                animOffsetX.animateTo(
+                                    targetValue = 0f,
+                                    initialVelocity = velocityX.coerceIn(-3000f, 3000f),
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = 420f
+                                    )
+                                )
+                                dragOffsetX = 0f
+                            }
+                        }
+                    }
+                },
+                onDragCancel = {
+                    if (!isDragging) return@detectHorizontalDragGestures
+                    val startX = dragOffsetX
+                    isDragging = false
+                    coroutineScope.launch {
+                        animOffsetX.snapTo(startX)
+                        animOffsetX.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = 420f
+                            )
+                        )
+                        dragOffsetX = 0f
+                    }
+                },
+                onHorizontalDrag = { change, dragAmount ->
+                    if (!currentEnabled || !isDragging) return@detectHorizontalDragGestures
+                    change.consume()
+                    if (!seeded) {
+                        seeded = true
+                        velocityTracker.addPosition(change.previousUptimeMillis, Offset(rawTotalX, 0f))
+                    }
+                    rawTotalX += dragAmount
+                    velocityTracker.addPosition(change.uptimeMillis, Offset(rawTotalX, 0f))
+                    val spacing = currentSlotSpacingPx
+                    dragOffsetX = when {
+                        rawTotalX < 0f && currentNextSong == null -> (rawTotalX * 0.25f).coerceAtLeast(-spacing * 0.22f)
+                        rawTotalX > 0f && currentPrevSong == null -> (rawTotalX * 0.25f).coerceAtMost(spacing * 0.22f)
+                        else -> rawTotalX.coerceIn(-spacing, spacing)
+                    }
+                }
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(dragModifier),
+            contentAlignment = Alignment.Center
+        ) {
+            // Previous song cover peeking from left when dragging right
+            if (previousSong != null && liveOffsetX > 0.5f) {
+                val incomingScale = 0.92f + 0.08f * progressFraction
+                val incomingAlpha = (0.65f + 0.35f * progressFraction).coerceIn(0f, 1f)
+                key(previousSong.id) {
+                    Box(
+                        modifier = Modifier
+                            .size(coverDimDp)
+                            .graphicsLayer {
+                                translationX = liveOffsetX - slotSpacingPx
+                                scaleX = incomingScale
+                                scaleY = incomingScale
+                                alpha = incomingAlpha
+                            }
+                    ) {
+                        coverContent(previousSong, false, Modifier.fillMaxSize())
+                    }
+                }
+            }
+
+            // Next song cover peeking from right when dragging left
+            if (nextSong != null && liveOffsetX < -0.5f) {
+                val incomingScale = 0.92f + 0.08f * progressFraction
+                val incomingAlpha = (0.65f + 0.35f * progressFraction).coerceIn(0f, 1f)
+                key(nextSong.id) {
+                    Box(
+                        modifier = Modifier
+                            .size(coverDimDp)
+                            .graphicsLayer {
+                                translationX = liveOffsetX + slotSpacingPx
+                                scaleX = incomingScale
+                                scaleY = incomingScale
+                                alpha = incomingAlpha
+                            }
+                    ) {
+                        coverContent(nextSong, false, Modifier.fillMaxSize())
+                    }
+                }
+            }
+
+            // Current song cover
+            val currentScale = 1f - 0.06f * progressFraction
+            Box(
+                modifier = Modifier
+                    .size(coverDimDp)
+                    .graphicsLayer {
+                        translationX = liveOffsetX
+                        scaleX = currentScale
+                        scaleY = currentScale
+                    }
+            ) {
+                coverContent(currentSong, true, Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernLyricsTab(
+    song: Song,
+    playbackManager: PlaybackManager,
+    isPlaying: Boolean,
+    isDarkTheme: Boolean,
+    hasBlurBackground: Boolean,
+    isGradientEnabled: Boolean,
+    isAmoled: Boolean,
+    cardBg: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    useDarkVisuals: Boolean,
+    onTogglePlay: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onOpenFullLyrics: () -> Unit
+) {
+    val playBtnBg = if (useDarkVisuals) Color.White else MaterialTheme.colorScheme.primary
+    val playBtnIcon = if (useDarkVisuals) Color(0xFF141416) else MaterialTheme.colorScheme.onPrimary
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        CoverLyricsView(
+            song = song,
+            playbackManager = playbackManager,
+            isDarkTheme = isDarkTheme,
+            hasBlurBackground = hasBlurBackground,
+            isGradientEnabled = isGradientEnabled,
+            isAmoled = isAmoled,
+            onOpenFullLyrics = onOpenFullLyrics,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Compact playback footer while reading lyrics
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = if (useDarkVisuals) Color(0xFF1A1A1D) else cardBg,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SongCoverImage(
+                    coverUrl = song.coverUrl ?: song.uri,
+                    contentDescription = song.title,
+                    modifier = Modifier.size(44.dp),
+                    shape = RoundedCornerShape(10.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = song.title,
+                        color = textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = song.artist,
+                        color = textSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onPrevious,
+                    modifier = Modifier.size(36.dp).bounceClick()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipPrevious,
+                        contentDescription = "Previous",
+                        tint = textPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Surface(
+                    onClick = onTogglePlay,
+                    shape = CircleShape,
+                    color = playBtnBg,
+                    modifier = Modifier.size(40.dp).bounceClick()
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = stringResource(R.string.cd_play_pause),
+                            tint = playBtnIcon,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onNext,
+                    modifier = Modifier.size(36.dp).bounceClick()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipNext,
+                        contentDescription = "Next",
+                        tint = textPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
         }
     }
 }

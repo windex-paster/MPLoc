@@ -73,6 +73,9 @@ class PlaybackManager private constructor(private val context: Context) {
 
     var isShuffle by mutableStateOf(settings.isShuffle)
     var isCrossfade by mutableStateOf(settings.isCrossfade)
+    var crossfadeDurationSeconds by mutableIntStateOf(
+        if (settings.isCrossfade) settings.crossfadeDurationSeconds.coerceIn(1, 12) else 0
+    )
     var isAutomix by mutableStateOf(settings.isAutomix)
     var repeatMode by mutableStateOf(settings.repeatMode) // 0: Off, 1: One, 2: All
     var isQueueFinished by mutableStateOf(false) // true when last song ended naturally
@@ -968,7 +971,7 @@ class PlaybackManager private constructor(private val context: Context) {
         }
     }
 
-    fun playPreviousFromService() {
+    fun playPreviousFromService(forcePrevious: Boolean = false) {
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastManualSkipTime < 350L) {
             Log.d("PlaybackManager", "playPreviousFromService debounced (${now - lastManualSkipTime}ms)")
@@ -979,14 +982,16 @@ class PlaybackManager private constructor(private val context: Context) {
             restorePlaybackState()
         }
         if (activePlaylist.isEmpty()) return
-        
-        // Spotify-style: if > 3s into song, restart it; otherwise go to previous
-        val currentPos = musicService?.currentPosition() ?: 0
-        if (currentPos > 3000) {
-            musicService?.seekTo(0)
-            return
+
+        // Spotify-style: if > 3s into song, restart it; otherwise go to previous (bypassed on explicit cover swipe)
+        if (!forcePrevious) {
+            val currentPos = musicService?.currentPosition() ?: 0
+            if (currentPos > 3000) {
+                musicService?.seekTo(0)
+                return
+            }
         }
-        
+
         val prevSong = if (isShuffle) {
             if (shuffledIndices.size != activePlaylist.size) {
                 updateShuffledQueue()
@@ -1055,10 +1060,53 @@ class PlaybackManager private constructor(private val context: Context) {
         }
     }
 
+    /** Returns the song that manual cover swipe-left will transition to (matches playNextFromService(false)). */
+    fun getNextSongForSwipe(): Song? {
+        if (activePlaylist.size <= 1 || currentSong == null) return null
+        return if (isShuffle) {
+            if (shuffledIndices.size != activePlaylist.size) {
+                updateShuffledQueue()
+            }
+            if (shuffledIndices.isEmpty()) return null
+            val nextPos = currentShufflePosition + 1
+            val idx = if (nextPos >= shuffledIndices.size) 0 else nextPos
+            activePlaylist.getOrNull(shuffledIndices[idx])
+        } else {
+            val currentIndex = activePlaylist.indexOfFirst { it.id == currentSong?.id }
+            if (currentIndex != -1 && currentIndex < activePlaylist.size - 1) {
+                activePlaylist[currentIndex + 1]
+            } else {
+                activePlaylist.firstOrNull()
+            }
+        }
+    }
+
+    /** Returns the song that manual cover swipe-right will transition to (matches playPreviousFromService(true)). */
+    fun getPreviousSongForSwipe(): Song? {
+        if (activePlaylist.size <= 1 || currentSong == null) return null
+        return if (isShuffle) {
+            if (shuffledIndices.size != activePlaylist.size) {
+                updateShuffledQueue()
+            }
+            if (shuffledIndices.isEmpty()) return null
+            val prevPos = if (currentShufflePosition > 0) currentShufflePosition - 1 else shuffledIndices.size - 1
+            activePlaylist.getOrNull(shuffledIndices[prevPos])
+        } else {
+            val currentIndex = activePlaylist.indexOfFirst { it.id == currentSong?.id }
+            if (currentIndex > 0) {
+                activePlaylist[currentIndex - 1]
+            } else if (repeatMode == 2 || activeCategory == "MIXES") {
+                activePlaylist.lastOrNull()
+            } else {
+                null
+            }
+        }
+    }
+
     /** Preloads the next and previous album artwork into Coil memory cache for instantaneous transitions */
     fun preloadSurroundingArtwork() {
-        val next = getNextSong()
-        val prev = getPreviousSong()
+        val next = getNextSongForSwipe() ?: getNextSong()
+        val prev = getPreviousSongForSwipe() ?: getPreviousSong()
         managerScope.launch(Dispatchers.IO) {
             try {
                 val imageLoader = coil.Coil.imageLoader(context)
@@ -1367,9 +1415,22 @@ class PlaybackManager private constructor(private val context: Context) {
         _refreshNotification.tryEmit(Unit)
     }
 
+    fun setCrossfadeDuration(seconds: Int) {
+        val clamped = seconds.coerceIn(0, 12)
+        crossfadeDurationSeconds = clamped
+        isCrossfade = clamped > 0
+        settings.isCrossfade = clamped > 0
+        settings.isCrossfadeCustomDuration = clamped > 0
+        settings.crossfadeDurationSeconds = clamped
+    }
+
     fun toggleCrossfade() {
-        isCrossfade = !isCrossfade
-        settings.isCrossfade = isCrossfade
+        if (isCrossfade) {
+            setCrossfadeDuration(0)
+        } else {
+            val restored = settings.crossfadeDurationSeconds.takeIf { it > 0 } ?: 6
+            setCrossfadeDuration(restored)
+        }
     }
 
     fun toggleAutomix() {

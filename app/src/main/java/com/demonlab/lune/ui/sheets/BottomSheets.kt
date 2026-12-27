@@ -1318,6 +1318,7 @@ fun PlayerOptionsBottomSheet(
         ) {
             var showCustomTimerDialog by remember { mutableStateOf(false) }
             var showFilterDurationDialog by remember { mutableStateOf(false) }
+            var showCrossfadeSheet by remember { mutableStateOf(false) }
 
             if (showCustomTimerDialog) {
                 CustomSleepTimerDialog(
@@ -1336,6 +1337,13 @@ fun PlayerOptionsBottomSheet(
                     settingsManager = settingsManager,
                     onDismiss = { showFilterDurationDialog = false },
                     onRefreshSongs = onRefreshSongs
+                )
+            }
+
+            if (showCrossfadeSheet) {
+                com.demonlab.lune.ui.player.CrossfadeBottomSheet(
+                    playbackManager = playbackManager,
+                    onDismiss = { showCrossfadeSheet = false }
                 )
             }
 
@@ -1648,11 +1656,17 @@ fun PlayerOptionsBottomSheet(
 
                     // 2. Crossfade
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        val secShort = stringResource(R.string.sleep_timer_sec_short)
                         OptionButton(
                             icon = Icons.Default.Tune,
-                            label = stringResource(R.string.option_crossfade),
+                            label = if (playbackManager.isCrossfade && playbackManager.crossfadeDurationSeconds > 0) {
+                                "${playbackManager.crossfadeDurationSeconds} $secShort"
+                            } else {
+                                stringResource(R.string.option_crossfade)
+                            },
                             active = playbackManager.isCrossfade,
-                            onClick = { playbackManager.toggleCrossfade() }
+                            onClick = { showCrossfadeSheet = true },
+                            onLongClick = { showCrossfadeSheet = true }
                         )
                     }
 
