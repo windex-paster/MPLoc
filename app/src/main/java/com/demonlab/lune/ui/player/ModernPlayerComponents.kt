@@ -81,6 +81,7 @@ import com.demonlab.lune.ui.utils.bounceClick
 import com.demonlab.lune.ui.utils.formatDuration
 import com.demonlab.lune.ui.utils.rememberReorderableState
 import com.demonlab.lune.ui.utils.reorderable
+import com.demonlab.lune.ui.utils.reorderableDragHandle
 import com.demonlab.lune.ui.utils.reorderableItem
 import com.demonlab.lune.ui.utils.triggerLightVibration
 import com.demonlab.lune.ui.viewmodels.MusicViewModel
@@ -1175,6 +1176,10 @@ private fun ModernQueueTab(
     useDarkVisuals: Boolean,
     onTogglePlay: () -> Unit
 ) {
+    val context = LocalContext.current
+    val settingsManager = remember { SettingsManager.getInstance(context) }
+    val vibrator = remember(context) { context.getSystemService(Vibrator::class.java) }
+
     val fullQueue = playbackManager.getCurrentQueue()
     val currentIdx = fullQueue.indexOfFirst { it.id == song.id }
     val upNext = remember(fullQueue, currentIdx) {
@@ -1182,17 +1187,38 @@ private fun ModernQueueTab(
             fullQueue.subList(currentIdx + 1, fullQueue.size)
         } else emptyList()
     }
+    val keyedUpNext = remember(upNext) {
+        val counts = HashMap<Long, Int>(upNext.size)
+        upNext.map { item ->
+            val occ = counts.getOrDefault(item.id, 0)
+            counts[item.id] = occ + 1
+            "${item.id}_$occ" to item
+        }
+    }
 
     val headerOffset = 2 // 0 = NOW PLAYING card, 1 = TRACKS IN QUEUE header
     val listState = rememberLazyListState()
     val reorderState = rememberReorderableState(
         listState = listState,
         canDragOver = { it >= headerOffset && it < headerOffset + upNext.size },
+        onDragStart = {
+            if (settingsManager.isHapticVibrationEnabled) {
+                vibrator?.triggerLightVibration()
+            }
+        },
+        onItemSwap = {
+            if (settingsManager.isHapticVibrationEnabled) {
+                vibrator?.triggerLightVibration()
+            }
+        },
+        onDragEnd = {
+            playbackManager.savePlaybackState()
+        },
         onMove = { from, to ->
             val fromIdx = from - headerOffset
             val toIdx = to - headerOffset
             if (fromIdx in upNext.indices && toIdx in upNext.indices && currentIdx >= 0) {
-                playbackManager.reorderQueue(fromIdx + currentIdx + 1, toIdx + currentIdx + 1)
+                playbackManager.reorderQueue(fromIdx + currentIdx + 1, toIdx + currentIdx + 1, saveState = false)
             }
         }
     )
@@ -1210,7 +1236,7 @@ private fun ModernQueueTab(
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
     ) {
         // Item 0: СЕЙЧАС ИГРАЕТ + Card
-        item {
+        item(key = "queue_now_playing_card") {
             Text(
                 text = stringResource(R.string.modern_queue_now_playing),
                 color = textSecondary,
@@ -1335,7 +1361,7 @@ private fun ModernQueueTab(
         }
 
         // Item 1: ТРЕКИ В ОЧЕРЕДИ header
-        item {
+        item(key = "queue_up_next_header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1358,18 +1384,51 @@ private fun ModernQueueTab(
             }
         }
 
-        // Queue items (flat dark list, NO borders, NO 3-dots, drag handle to reorder)
+        // Queue items (flat dark list, NO borders, NO 3-dots, smooth drag handle to reorder)
         itemsIndexed(
-            items = upNext,
-            key = { index, item -> "${item.id}_$index" }
-        ) { index, item ->
-            Box(modifier = Modifier.reorderableItem(reorderState, index + headerOffset)) {
+            items = keyedUpNext,
+            key = { _, pair -> pair.first }
+        ) { index, (_, item) ->
+            val lazyIndex = index + headerOffset
+            val isDragged = reorderState.isItemDragged(lazyIndex)
+            val isDraggedOrSettling = reorderState.isItemDraggedOrSettling(lazyIndex)
+            val rowBgColor by animateColorAsState(
+                targetValue = if (isDragged) {
+                    if (useDarkVisuals) Color(0xFF232329) else cardBg
+                } else {
+                    Color.Transparent
+                },
+                animationSpec = tween(180),
+                label = "queueRowBg"
+            )
+            val handleTint by animateColorAsState(
+                targetValue = if (isDragged) textPrimary else mutedIconTint,
+                animationSpec = tween(180),
+                label = "queueHandleTint"
+            )
+
+            Box(
+                modifier = Modifier
+                    .then(
+                        if (isDraggedOrSettling) Modifier
+                        else Modifier.animateItem(
+                            fadeInSpec = null,
+                            fadeOutSpec = null,
+                            placementSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        )
+                    )
+                    .reorderableItem(reorderState, lazyIndex)
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
+                        .background(rowBgColor)
                         .clickable { playbackManager.play(item, fromQueue = true) }
-                        .padding(vertical = 7.dp, horizontal = 2.dp),
+                        .padding(vertical = 7.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SongCoverImage(
@@ -1406,15 +1465,22 @@ private fun ModernQueueTab(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = SolarIcons.DragHandle,
-                        contentDescription = null,
-                        tint = mutedIconTint,
+                    Box(
                         modifier = Modifier
-                            .size(24.dp)
-                            .padding(end = 2.dp)
-                    )
+                            .width(42.dp)
+                            .height(44.dp)
+                            .reorderableDragHandle(reorderState, lazyIndex),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Icon(
+                            imageVector = SolarIcons.DragHandle,
+                            contentDescription = null,
+                            tint = handleTint,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .padding(end = 2.dp)
+                        )
+                    }
                 }
             }
         }

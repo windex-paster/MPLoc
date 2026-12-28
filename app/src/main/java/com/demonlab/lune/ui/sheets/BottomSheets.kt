@@ -9,8 +9,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -1160,9 +1162,20 @@ fun QueueBottomSheet(
                         )
                     }
 
-                    itemsIndexed(upNextSongs, key = { index, s -> "song_${s.id}_$index" }) { index, song ->
+                    val keyedUpNextSongs = run {
+                        val counts = HashMap<Long, Int>(upNextSongs.size)
+                        upNextSongs.map { s ->
+                            val occ = counts.getOrDefault(s.id, 0)
+                            counts[s.id] = occ + 1
+                            "song_${s.id}_$occ" to s
+                        }
+                    }
+
+                    itemsIndexed(keyedUpNextSongs, key = { _, pair -> pair.first }) { index, (_, song) ->
                         val isFirst = index == 0
                         val isLast = index == upNextSongs.lastIndex
+                        val lazyIndex = index + upNextOffset
+                        val isDraggedOrSettling = reorderState.isItemDraggedOrSettling(lazyIndex)
                         
                         var rawOffset by remember { mutableFloatStateOf(0f) }
                         var isSwiping by remember { mutableStateOf(false) }
@@ -1174,7 +1187,21 @@ fun QueueBottomSheet(
                         val threshold = with(LocalDensity.current) { 80.dp.toPx() }
                         val maxOffset = with(LocalDensity.current) { 150.dp.toPx() }
 
-                        Box(modifier = Modifier.reorderableItem(reorderState, index + upNextOffset)) {
+                        Box(
+                            modifier = Modifier
+                                .then(
+                                    if (isDraggedOrSettling) Modifier
+                                    else Modifier.animateItem(
+                                        fadeInSpec = null,
+                                        fadeOutSpec = null,
+                                        placementSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        )
+                                    )
+                                )
+                                .reorderableItem(reorderState, lazyIndex)
+                        ) {
                             val swipeProgress = (abs(displayOffset) / threshold).coerceAtMost(1f)
                             if (displayOffset > 0f) {
                                 Box(

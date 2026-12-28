@@ -840,7 +840,18 @@ fun MainScreen(
     val lastVersionName = settingsManager.lastKnownVersionName
 
     var showUpdateSheet by remember {
-        mutableStateOf(!settingsManager.isFirstRun && lastVersionCode < currentVersionCode)
+        mutableStateOf(
+            !settingsManager.isFirstRun &&
+                lastVersionName.isNotBlank() &&
+                lastVersionName != currentVersionName
+        )
+    }
+
+    LaunchedEffect(currentVersionCode, currentVersionName) {
+        if (!showUpdateSheet && (settingsManager.lastKnownVersionCode != currentVersionCode || settingsManager.lastKnownVersionName != currentVersionName)) {
+            settingsManager.lastKnownVersionCode = currentVersionCode
+            settingsManager.lastKnownVersionName = currentVersionName
+        }
     }
 
     val updateChangelog = remember(currentVersionCode) {

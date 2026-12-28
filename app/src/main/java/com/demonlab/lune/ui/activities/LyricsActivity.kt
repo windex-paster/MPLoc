@@ -39,14 +39,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.rememberScrollState
@@ -72,7 +77,7 @@ import coil.request.ImageRequest
 import android.os.Vibrator
 import com.demonlab.lune.ui.player.DockedMiniPlayerContent
 import com.demonlab.lune.ui.utils.bounceClick
-import com.demonlab.lune.ui.utils.fastSmoothScrollToItem
+import com.demonlab.lune.ui.utils.smoothCenterItem
 import com.demonlab.lune.ui.utils.triggerLightVibration
 import com.demonlab.lune.ui.theme.getControlsPrimaryColor
 import com.demonlab.lune.ui.lyrics.LyricWord
@@ -80,6 +85,7 @@ import com.demonlab.lune.ui.lyrics.LyricsLine
 import com.demonlab.lune.ui.lyrics.parseLyrics
 import com.demonlab.lune.ui.lyrics.TIME_TAG_PATTERN
 import java.util.regex.Pattern
+import kotlin.math.abs
 
 class LyricsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -167,11 +173,37 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
         lyricsLines.indexOfLast { it.timeMs <= adjustedPositionMs }.coerceAtLeast(0)
     }
     
-    LaunchedEffect(activeIndex) {
+    val isUserDragged by listState.interactionSource.collectIsDraggedAsState()
+    var isUserInteracting by remember { mutableStateOf(false) }
+    var lastInteractionTime by remember { mutableLongStateOf(0L) }
+    var seekTrigger by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(isUserDragged) {
+        if (isUserDragged) {
+            isUserInteracting = true
+            lastInteractionTime = System.currentTimeMillis()
+        } else if (isUserInteracting) {
+            lastInteractionTime = System.currentTimeMillis()
+        }
+    }
+
+    LaunchedEffect(isUserDragged, lastInteractionTime) {
+        if (!isUserDragged && isUserInteracting && lyricsLines.isNotEmpty()) {
+            delay(3200L)
+            if (!isUserDragged) {
+                isUserInteracting = false
+                listState.smoothCenterItem(activeIndex, durationMs = 560)
+            }
+        }
+    }
+
+    LaunchedEffect(activeIndex, lyricsLines.size, song.id, seekTrigger) {
         if (lyricsLines.isNotEmpty()) {
-            listState.fastSmoothScrollToItem(
-                (activeIndex - 2).coerceAtLeast(0)
-            )
+            val now = System.currentTimeMillis()
+            if (!isUserInteracting || (now - lastInteractionTime > 3200L)) {
+                isUserInteracting = false
+                listState.smoothCenterItem(activeIndex, durationMs = 520)
+            }
         }
     }
 
@@ -636,121 +668,176 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                     }
                 }
             } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 100.dp, bottom = 300.dp, start = 24.dp, end = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp)
-                ) {
-                    itemsIndexed(lyricsLines) { index, line ->
-                        val isActive = index == activeIndex
-                        val color by animateColorAsState(
-                            targetValue = if (isActive) lyricsTextColor else lyricsMutedColor,
-                            animationSpec = tween(280),
-                            label = "LyricColor"
-                        )
-                        val glowAlpha by animateFloatAsState(
-                            targetValue = if (isActive) 0.55f else 0f,
-                            animationSpec = tween(300),
-                            label = "LyricGlow"
-                        )
-                        val glowBase = if (isDarkTheme || isBlurActive) Color.White else MaterialTheme.colorScheme.primary
-                        val lineShadow = if (glowAlpha > 0.01f) {
-                            Shadow(
-                                color = glowBase.copy(alpha = glowAlpha),
-                                offset = Offset.Zero,
-                                blurRadius = 18f
-                            )
-                        } else null
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val verticalCenterPad = (maxHeight / 2f - 32.dp).coerceAtLeast(64.dp)
+                    val lineTransformOrigin = if (alignments[textAlignIndex] == TextAlign.Center) {
+                        TransformOrigin(0.5f, 0.5f)
+                    } else {
+                        TransformOrigin(0f, 0.5f)
+                    }
 
-                        val onLineSeek = {
-                            playbackManager.seekToTimeMs(line.timeMs)
-                            if (song.duration > 0) {
-                                currentProgress = (line.timeMs.toFloat() / song.duration.toFloat()).coerceIn(0f, 1f)
-                            }
-                            vibrator?.triggerLightVibration()
-                            Unit
-                        }
-
-                        if (line.text.isBlank()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 16.dp)
-                                    .clickable(
-                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                                        indication = null
-                                    ) { onLineSeek() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = SolarIcons.MusicNote,
-                                    contentDescription = null,
-                                    tint = color,
-                                    modifier = Modifier.size(32.dp)
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0.00f to Color.Transparent,
+                                        0.14f to Color.Black,
+                                        0.86f to Color.Black,
+                                        1.00f to Color.Transparent
+                                    ),
+                                    blendMode = BlendMode.DstIn
                                 )
+                            },
+                        contentPadding = PaddingValues(
+                            top = verticalCenterPad,
+                            bottom = verticalCenterPad,
+                            start = 24.dp,
+                            end = 24.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(26.dp)
+                    ) {
+                        itemsIndexed(lyricsLines) { index, line ->
+                            val isActive = index == activeIndex
+                            val distance = abs(index - activeIndex)
+                            val targetAlpha = when {
+                                isActive -> 1f
+                                distance == 1 -> 0.48f
+                                distance == 2 -> 0.32f
+                                else -> 0.20f
                             }
-                        } else if (isActive && line.words.isNotEmpty()) {
-                            val annotatedText = buildAnnotatedString {
-                                for (word in line.words) {
-                                    val isPassed = word.timeMs <= adjustedPositionMs
-                                    withStyle(
-                                        SpanStyle(
-                                            color = if (isPassed) lyricsTextColor else lyricsMuted2Color,
-                                            fontWeight = FontWeight.SemiBold,
-                                            shadow = if (isPassed) lineShadow else null
-                                        )
-                                    ) {
-                                        append(word.text)
+                            val lineAlpha by animateFloatAsState(
+                                targetValue = targetAlpha,
+                                animationSpec = tween(420, easing = FastOutSlowInEasing),
+                                label = "LyricAlpha"
+                            )
+                            val lineScale by animateFloatAsState(
+                                targetValue = if (isActive) 1.04f else 0.95f,
+                                animationSpec = spring(
+                                    dampingRatio = 0.80f,
+                                    stiffness = Spring.StiffnessLow
+                                ),
+                                label = "LyricScale"
+                            )
+                            val glowAlpha by animateFloatAsState(
+                                targetValue = if (isActive) 0.55f else 0f,
+                                animationSpec = tween(460, easing = FastOutSlowInEasing),
+                                label = "LyricGlow"
+                            )
+                            val glowBase = if (isDarkTheme || isBlurActive) Color.White else MaterialTheme.colorScheme.primary
+                            val lineShadow = if (glowAlpha > 0.01f) {
+                                Shadow(
+                                    color = glowBase.copy(alpha = glowAlpha),
+                                    offset = Offset.Zero,
+                                    blurRadius = 18f
+                                )
+                            } else null
+
+                            val onLineSeek = {
+                                isUserInteracting = false
+                                playbackManager.seekToTimeMs(line.timeMs)
+                                if (song.duration > 0) {
+                                    currentProgress = (line.timeMs.toFloat() / song.duration.toFloat()).coerceIn(0f, 1f)
+                                }
+                                seekTrigger++
+                                vibrator?.triggerLightVibration()
+                                Unit
+                            }
+
+                            val lineTransformModifier = Modifier.graphicsLayer {
+                                scaleX = lineScale
+                                scaleY = lineScale
+                                alpha = lineAlpha
+                                transformOrigin = lineTransformOrigin
+                            }
+
+                            if (line.text.isBlank()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .then(lineTransformModifier)
+                                        .padding(vertical = 16.dp)
+                                        .clickable(
+                                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                            indication = null
+                                        ) { onLineSeek() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = SolarIcons.MusicNote,
+                                        contentDescription = null,
+                                        tint = lyricsTextColor,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                }
+                            } else if (isActive && line.words.isNotEmpty()) {
+                                val annotatedText = buildAnnotatedString {
+                                    for (word in line.words) {
+                                        val isPassed = word.timeMs <= adjustedPositionMs
+                                        withStyle(
+                                            SpanStyle(
+                                                color = if (isPassed) lyricsTextColor else lyricsMuted2Color,
+                                                fontWeight = FontWeight.SemiBold,
+                                                shadow = if (isPassed) lineShadow else null
+                                            )
+                                        ) {
+                                            append(word.text)
+                                        }
                                     }
                                 }
-                            }
-                            Text(
-                                text = annotatedText,
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontSize = 24.sp,
-                                    textAlign = alignments[textAlignIndex]
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                                        indication = null
-                                    ) { onLineSeek() }
-                            )
-                        } else {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                                        indication = null
-                                    ) { onLineSeek() },
-                                horizontalAlignment = if (alignments[textAlignIndex] == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start
-                            ) {
                                 Text(
-                                    text = line.text,
+                                    text = annotatedText,
                                     style = MaterialTheme.typography.headlineSmall.copy(
                                         fontSize = 24.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        textAlign = alignments[textAlignIndex],
-                                        shadow = lineShadow
+                                        textAlign = alignments[textAlignIndex]
                                     ),
-                                    color = color,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .then(lineTransformModifier)
+                                        .clickable(
+                                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                            indication = null
+                                        ) { onLineSeek() }
                                 )
-                                if (!line.translation.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .then(lineTransformModifier)
+                                        .clickable(
+                                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                            indication = null
+                                        ) { onLineSeek() },
+                                    horizontalAlignment = if (alignments[textAlignIndex] == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start
+                                ) {
                                     Text(
-                                        text = line.translation,
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Normal,
-                                            textAlign = alignments[textAlignIndex]
+                                        text = line.text,
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            textAlign = alignments[textAlignIndex],
+                                            shadow = lineShadow
                                         ),
-                                        color = color.copy(alpha = if (isActive) 0.85f else 0.5f),
+                                        color = lyricsTextColor,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                    if (!line.translation.isNullOrBlank()) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = line.translation,
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Normal,
+                                                textAlign = alignments[textAlignIndex]
+                                            ),
+                                            color = lyricsTextColor.copy(alpha = if (isActive) 0.85f else 0.65f),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
                                 }
                             }
                         }

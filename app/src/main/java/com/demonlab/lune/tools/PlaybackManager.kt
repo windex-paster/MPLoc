@@ -2340,7 +2340,7 @@ class PlaybackManager private constructor(private val context: Context) {
         }
     }
 
-    fun reorderQueue(fromIndex: Int, toIndex: Int) {
+    fun reorderQueue(fromIndex: Int, toIndex: Int, saveState: Boolean = true) {
         if (isShuffle) {
             val mutable = shuffledIndices.toMutableList()
             if (fromIndex in mutable.indices && toIndex in mutable.indices) {
@@ -2361,7 +2361,9 @@ class PlaybackManager private constructor(private val context: Context) {
                 activePlaylist = mutable
             }
         }
-        savePlaybackState()
+        if (saveState) {
+            savePlaybackState()
+        }
     }
 }
 

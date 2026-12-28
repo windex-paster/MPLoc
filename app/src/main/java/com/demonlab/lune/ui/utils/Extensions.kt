@@ -4,10 +4,12 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -273,4 +275,59 @@ suspend fun LazyGridState.fastSmoothScrollToItem(
     }
     animateScrollToItem(targetIndex)
 }
+
+/**
+ * Smoothly scrolls [LazyListState] so that [index] sits centered vertically within the viewport.
+ * Uses [animateScrollBy] with a gentle cubic-bezier curve when the target is already laid out,
+ * or scrolls near center and refines smoothly when jumping across a long list.
+ */
+suspend fun LazyListState.smoothCenterItem(
+    index: Int,
+    durationMs: Int = 520
+) {
+    val total = layoutInfo.totalItemsCount
+    if (total == 0 || index !in 0 until total) return
+
+    val easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+
+    val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+    if (visibleItem != null) {
+        val itemCenter = visibleItem.offset + visibleItem.size / 2
+        val delta = (itemCenter - viewportCenter).toFloat()
+        if (kotlin.math.abs(delta) > 2f) {
+            animateScrollBy(
+                value = delta,
+                animationSpec = tween(
+                    durationMillis = durationMs,
+                    easing = easing
+                )
+            )
+        }
+    } else {
+        val avgItemHeight = layoutInfo.visibleItemsInfo
+            .takeIf { it.isNotEmpty() }
+            ?.map { it.size }
+            ?.average()
+            ?.toInt()
+            ?: 110
+        val targetScrollOffset = -(viewportCenter - avgItemHeight / 2)
+        animateScrollToItem(index = index, scrollOffset = targetScrollOffset)
+        val settled = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+        if (settled != null) {
+            val refinedCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+            val delta = (settled.offset + settled.size / 2 - refinedCenter).toFloat()
+            if (kotlin.math.abs(delta) > 2f) {
+                animateScrollBy(
+                    value = delta,
+                    animationSpec = tween(
+                        durationMillis = 260,
+                        easing = easing
+                    )
+                )
+            }
+        }
+    }
+}
+
 
