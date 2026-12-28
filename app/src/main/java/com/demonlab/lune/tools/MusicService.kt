@@ -149,6 +149,9 @@ class MusicService : MediaLibraryService() {
     }
 
     private var effectTransitionJob: Job? = null
+    @Volatile private var isEffectTransitioning: Boolean = false
+    private var currentAppliedLeft: Float = 1.0f
+    private var currentAppliedRight: Float = 1.0f
     private var widgetUpdateJob: Job? = null
     private var spatialRampJob: Job? = null
     private var currentSpatialStrength: Short = 0
@@ -163,6 +166,17 @@ class MusicService : MediaLibraryService() {
     private var currentNotificationArt: Bitmap? = null
     private var currentNotificationArtSongId: Long? = null
     private var becomingNoisyReceiver: BroadcastReceiver? = null
+
+    internal fun applyPlayerVolume(left: Float, right: Float) {
+        val l = left.coerceIn(0f, 1f)
+        val r = right.coerceIn(0f, 1f)
+        currentAppliedLeft = l
+        currentAppliedRight = r
+        try {
+            mediaPlayer?.setVolume(l, r)
+            secondaryPlayer?.setVolume(l, r)
+        } catch (_: Exception) {}
+    }
 
     internal fun getCurrentTargetVolumes(): Pair<Float, Float> {
         val balance = PlaybackManager.getInstance(applicationContext).balance
@@ -200,17 +214,19 @@ class MusicService : MediaLibraryService() {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                 // Notification/brief sound: lower volume
                 isDucked = true
-                val (left, right) = getCurrentTargetVolumes()
-                mediaPlayer?.setVolume(left, right)
-                secondaryPlayer?.setVolume(left, right)
+                if (!isEffectTransitioning) {
+                    val (left, right) = getCurrentTargetVolumes()
+                    applyPlayerVolume(left, right)
+                }
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
                 // Regained focus: restore volume and resume if we were playing or waiting for delayed focus
                 hasAudioFocus = true
                 isDucked = false
-                val (left, right) = getCurrentTargetVolumes()
-                mediaPlayer?.setVolume(left, right)
-                secondaryPlayer?.setVolume(left, right)
+                if (!isEffectTransitioning) {
+                    val (left, right) = getCurrentTargetVolumes()
+                    applyPlayerVolume(left, right)
+                }
                 val shouldResume = resumeOnFocusGain || wasPlayingBeforeLoss
                 resumeOnFocusGain = false
                 wasPlayingBeforeLoss = false
@@ -1606,8 +1622,7 @@ class MusicService : MediaLibraryService() {
                 sleepFadeMultiplier = 1.0f
             }
             val (left, right) = getCurrentTargetVolumes()
-            mediaPlayer?.setVolume(left, right)
-            secondaryPlayer?.setVolume(left, right)
+            applyPlayerVolume(left, right)
 
             mediaPlayer?.start()
             secondaryPlayer?.start()
@@ -1659,17 +1674,21 @@ class MusicService : MediaLibraryService() {
                 val wasPlaying = isPlaying()
                 mediaPlayer?.let {
                     val params = it.playbackParams
-                    params.speed = speed
-                    params.pitch = pitch
-                    it.playbackParams = params
-                    if (!wasPlaying) it.pause()
+                    if (kotlin.math.abs(params.speed - speed) > 0.001f || kotlin.math.abs(params.pitch - pitch) > 0.001f) {
+                        params.speed = speed
+                        params.pitch = pitch
+                        it.playbackParams = params
+                        if (!wasPlaying) it.pause()
+                    }
                 }
                 secondaryPlayer?.let {
                     val params = it.playbackParams
-                    params.speed = speed
-                    params.pitch = pitch
-                    it.playbackParams = params
-                    if (!wasPlaying) it.pause()
+                    if (kotlin.math.abs(params.speed - speed) > 0.001f || kotlin.math.abs(params.pitch - pitch) > 0.001f) {
+                        params.speed = speed
+                        params.pitch = pitch
+                        it.playbackParams = params
+                        if (!wasPlaying) it.pause()
+                    }
                 }
             } catch (e: Throwable) {
                 e.printStackTrace()
@@ -2422,42 +2441,45 @@ class MusicService : MediaLibraryService() {
         }
 
         effectTransitionJob?.cancel()
+        isEffectTransitioning = true
         val transitionJob = serviceScope.launch {
+            val myJob = coroutineContext[Job]
             var completedNormally = false
-            val (baseLeft, baseRight) = getCurrentTargetVolumes()
+            val baseLeft = currentAppliedLeft
+            val baseRight = currentAppliedRight
             try {
-                // Micro fade-out: smoothly attenuate to 0 over ~18ms (3 steps x 6ms)
-                val steps = 3
+                // Micro fade-out: smoothly attenuate to 0 over ~24ms (4 steps x 6ms)
+                val steps = 4
                 val stepDelay = 6L
                 for (step in (steps - 1) downTo 0) {
                     val scale = step.toFloat() / steps
-                    mediaPlayer?.setVolume(baseLeft * scale, baseRight * scale)
-                    secondaryPlayer?.setVolume(baseLeft * scale, baseRight * scale)
+                    applyPlayerVolume(baseLeft * scale, baseRight * scale)
                     delay(stepDelay)
                 }
-                mediaPlayer?.setVolume(0f, 0f)
-                secondaryPlayer?.setVolume(0f, 0f)
+                applyPlayerVolume(0f, 0f)
+                delay(15L)
 
                 // Perform the DSP teardown / disable while DAC output is completely muted
                 action()
 
-                // Settle window (15ms) to allow hardware DMA / AAudio ringbuffers to clear
-                delay(15L)
+                // Settle window to allow hardware DMA / AAudio ringbuffers to clear
+                delay(25L)
 
-                // Micro fade-in: smoothly ramp back up to target volume over ~18ms
+                // Micro fade-in: smoothly ramp back up to target volume
                 for (step in 1..steps) {
                     val scale = step.toFloat() / steps
                     val (curLeft, curRight) = getCurrentTargetVolumes()
-                    mediaPlayer?.setVolume(curLeft * scale, curRight * scale)
-                    secondaryPlayer?.setVolume(curLeft * scale, curRight * scale)
+                    applyPlayerVolume(curLeft * scale, curRight * scale)
                     delay(stepDelay)
                 }
                 completedNormally = true
             } finally {
-                if (completedNormally && !isCrossfading) {
-                    val (curLeft, curRight) = getCurrentTargetVolumes()
-                    mediaPlayer?.setVolume(curLeft, curRight)
-                    secondaryPlayer?.setVolume(curLeft, curRight)
+                if (effectTransitionJob === myJob) {
+                    isEffectTransitioning = false
+                    if (completedNormally && !isCrossfading) {
+                        val (curLeft, curRight) = getCurrentTargetVolumes()
+                        applyPlayerVolume(curLeft, curRight)
+                    }
                 }
             }
         }
@@ -2520,17 +2542,35 @@ class MusicService : MediaLibraryService() {
         }
     }
 
+    private fun setVirtualizerStrengthRaw(strength: Short) {
+        val clamped = strength.toInt().coerceIn(0, 1000).toShort()
+        try {
+            if (virtualizer?.strengthSupported == true) virtualizer?.setStrength(clamped)
+        } catch (_: Throwable) {}
+        try {
+            if (secondaryVirtualizer?.strengthSupported == true) secondaryVirtualizer?.setStrength(clamped)
+        } catch (_: Throwable) {}
+        currentSpatialStrength = clamped
+    }
+
     fun setReverbPreset(preset: Int) {
-        if (preset != 0 && !settingsManager.isSpatialAudioEnabled) {
-            setSpatialAudioEnabled(true)
-        }
         if (preset == 0) {
-            executeEffectTransition(true) {
-                reverbEffect?.setPreset(0)
-            }
+            applySpatialAndReverbAtomically(
+                spatialEnabled = settingsManager.isSpatialAudioEnabled,
+                spatialStrength = if (settingsManager.isSpatialAudioEnabled) currentSpatialStrength.takeIf { it > 0 } ?: 800.toShort() else 0.toShort(),
+                reverbPreset = 0
+            )
         } else {
-            effectTransitionJob?.cancel()
-            reverbEffect?.setPreset(preset)
+            val targetStrength = if (settingsManager.isSpatialAudioEnabled) {
+                currentSpatialStrength.takeIf { it > 0 } ?: 800.toShort()
+            } else {
+                800.toShort()
+            }
+            applySpatialAndReverbAtomically(
+                spatialEnabled = true,
+                spatialStrength = targetStrength,
+                reverbPreset = preset
+            )
         }
     }
 
@@ -2541,36 +2581,32 @@ class MusicService : MediaLibraryService() {
             }
         } else {
             effectTransitionJob?.cancel()
+            isEffectTransitioning = false
             dynamicsEffect?.setPreset(preset)
         }
     }
 
     fun applyBalance(balance: Float) {
-        val (left, right) = getCurrentTargetVolumes()
-        mediaPlayer?.setVolume(left, right)
-        secondaryPlayer?.setVolume(left, right)
+        if (!isCrossfading && !isEffectTransitioning) {
+            val (left, right) = getCurrentTargetVolumes()
+            applyPlayerVolume(left, right)
+        }
     }
 
     fun setSleepFadeMultiplier(multiplier: Float) {
         sleepFadeMultiplier = multiplier.coerceIn(0f, 1f)
-        if (!isCrossfading) {
+        if (!isCrossfading && !isEffectTransitioning) {
             val (left, right) = getCurrentTargetVolumes()
-            try {
-                mediaPlayer?.setVolume(left, right)
-                secondaryPlayer?.setVolume(left, right)
-            } catch (_: Exception) {}
+            applyPlayerVolume(left, right)
         }
     }
 
     fun setAutoPanVolumes(left: Float?, right: Float?) {
         autoPanLeftGain = left
         autoPanRightGain = right
-        if (!isCrossfading) {
+        if (!isCrossfading && !isEffectTransitioning) {
             val (l, r) = getCurrentTargetVolumes()
-            try {
-                mediaPlayer?.setVolume(l, r)
-                secondaryPlayer?.setVolume(l, r)
-            } catch (_: Exception) {}
+            applyPlayerVolume(l, r)
         }
     }
 
@@ -2582,36 +2618,48 @@ class MusicService : MediaLibraryService() {
                 virtualizer?.enabled = true
                 secondaryVirtualizer?.enabled = true
             }
-            if (virtualizer?.strengthSupported == true) virtualizer?.setStrength(clamped)
-            if (secondaryVirtualizer?.strengthSupported == true) secondaryVirtualizer?.setStrength(clamped)
-            currentSpatialStrength = clamped
+            setVirtualizerStrengthRaw(clamped)
         } catch (_: Throwable) {}
     }
 
     fun applySpatialAndReverbAtomically(
         spatialEnabled: Boolean,
         spatialStrength: Short,
-        reverbPreset: Int
+        reverbPreset: Int,
+        clearAutoPan: Boolean = false,
+        pendingSpeed: Float? = null,
+        pendingPitch: Float? = null
     ) {
         spatialRampJob?.cancel()
         effectTransitionJob?.cancel()
-        val applyDsp: () -> Unit = {
+
+        val clampedStrength = if (spatialEnabled) spatialStrength.toInt().coerceIn(0, 1000).toShort() else 0.toShort()
+        val effectiveReverbPreset = if (spatialEnabled) reverbPreset else 0
+
+        val applyImmediate: () -> Unit = {
             try {
+                if (clearAutoPan) {
+                    autoPanLeftGain = null
+                    autoPanRightGain = null
+                }
+                if (pendingSpeed != null && pendingPitch != null) {
+                    setPlaybackParams(pendingSpeed, pendingPitch)
+                }
                 if (!spatialEnabled) {
-                    reverbEffect?.setPreset(0)
-                    if (virtualizer?.strengthSupported == true) virtualizer?.setStrength(0.toShort())
-                    if (secondaryVirtualizer?.strengthSupported == true) secondaryVirtualizer?.setStrength(0.toShort())
+                    reverbEffect?.silenceKeepEnabled()
+                    reverbEffect?.disableAfterSilence()
+                    setVirtualizerStrengthRaw(0.toShort())
                     virtualizer?.enabled = false
                     secondaryVirtualizer?.enabled = false
-                    currentSpatialStrength = 0.toShort()
                 } else {
-                    val clamped = spatialStrength.toInt().coerceIn(0, 1000).toShort()
                     virtualizer?.enabled = true
                     secondaryVirtualizer?.enabled = true
-                    if (virtualizer?.strengthSupported == true) virtualizer?.setStrength(clamped)
-                    if (secondaryVirtualizer?.strengthSupported == true) secondaryVirtualizer?.setStrength(clamped)
-                    currentSpatialStrength = clamped
-                    reverbEffect?.setPreset(reverbPreset)
+                    setVirtualizerStrengthRaw(clampedStrength)
+                    reverbEffect?.setPreset(effectiveReverbPreset)
+                }
+                if (!isCrossfading) {
+                    val (curLeft, curRight) = getCurrentTargetVolumes()
+                    applyPlayerVolume(curLeft, curRight)
                 }
             } catch (t: Throwable) {
                 Log.e("MusicService", "applySpatialAndReverbAtomically failed: ${t.message}", t)
@@ -2619,47 +2667,116 @@ class MusicService : MediaLibraryService() {
         }
 
         if (!isPlaying() || isCrossfading) {
-            applyDsp()
+            isEffectTransitioning = false
+            applyImmediate()
             return
         }
 
+        isEffectTransitioning = true
+        val startLeft = currentAppliedLeft
+        val startRight = currentAppliedRight
+        val startStrength = currentSpatialStrength
+        val hadActiveSpatialOrReverb =
+            (try { virtualizer?.enabled == true } catch (_: Throwable) { false }) ||
+                (reverbEffect?.isActive() == true) ||
+                startStrength > 0
+
         val transitionJob = serviceScope.launch {
+            val myJob = coroutineContext[Job]
             var completedNormally = false
-            val (baseLeft, baseRight) = getCurrentTargetVolumes()
             try {
-                // Smooth fade-out to zero over 50ms (5 x 10ms)
-                val outSteps = 5
-                for (step in (outSteps - 1) downTo 0) {
-                    val scale = step.toFloat() / outSteps
-                    mediaPlayer?.setVolume(baseLeft * scale, baseRight * scale)
-                    secondaryPlayer?.setVolume(baseLeft * scale, baseRight * scale)
+                // Stage 1: Smoothly fade out input volume AND ramp down Virtualizer + Reverb wet levels together (80ms)
+                val outSteps = 8
+                for (step in 1..outSteps) {
+                    val t = step.toFloat() / outSteps
+                    val rem = 1f - t
+                    val volCurve = rem * rem
+                    applyPlayerVolume(startLeft * volCurve, startRight * volCurve)
+                    if (hadActiveSpatialOrReverb) {
+                        if (startStrength > 0) {
+                            setVirtualizerStrengthRaw((startStrength * rem).toInt().toShort())
+                        }
+                        reverbEffect?.setWetScale(rem)
+                    }
                     delay(10L)
                 }
-                mediaPlayer?.setVolume(0f, 0f)
-                secondaryPlayer?.setVolume(0f, 0f)
-                delay(25L)
+                applyPlayerVolume(0f, 0f)
+                if (hadActiveSpatialOrReverb) {
+                    setVirtualizerStrengthRaw(0.toShort())
+                    reverbEffect?.silenceKeepEnabled()
+                }
 
-                // Perform atomic DSP teardown / switch while completely muted
-                applyDsp()
+                // Stage 2: Silent drain window while effects stay enabled at 0 strength / -9000 mB / 100ms decay
+                // so AudioFlinger flushes Reverb FDN delay lines and Virtualizer filter buffers to digital zero.
+                delay(if (hadActiveSpatialOrReverb) 130L else 25L)
 
-                // Settle window so HAL / Bluetooth A2DP ringbuffers clear cleanly
-                delay(65L)
+                // Stage 3: Staggered silent DSP commit while volume is 0f and buffers are drained
+                if (!spatialEnabled) {
+                    reverbEffect?.disableAfterSilence()
+                    delay(35L)
+                    try { virtualizer?.enabled = false } catch (_: Throwable) {}
+                    try { secondaryVirtualizer?.enabled = false } catch (_: Throwable) {}
+                    currentSpatialStrength = 0.toShort()
+                    delay(35L)
+                } else {
+                    if (effectiveReverbPreset == 0) {
+                        reverbEffect?.disableAfterSilence()
+                        delay(25L)
+                    } else {
+                        reverbEffect?.prepareForFadeIn(effectiveReverbPreset)
+                    }
+                    try { virtualizer?.enabled = true } catch (_: Throwable) {}
+                    try { secondaryVirtualizer?.enabled = true } catch (_: Throwable) {}
+                    setVirtualizerStrengthRaw(0.toShort())
+                    delay(30L)
+                }
 
-                // Smooth fade-in back to target volumes over 60ms (6 x 10ms)
-                val inSteps = 6
+                if (clearAutoPan) {
+                    autoPanLeftGain = null
+                    autoPanRightGain = null
+                }
+                if (pendingSpeed != null && pendingPitch != null) {
+                    setPlaybackParams(pendingSpeed, pendingPitch)
+                }
+
+                // Final HAL / Bluetooth A2DP settle window before fading back in
+                delay(30L)
+
+                // Stage 4: Smooth cosine S-curve fade-in (90ms), ramping Virtualizer & Reverb wet levels up together
+                val inSteps = 9
                 for (step in 1..inSteps) {
-                    val scale = step.toFloat() / inSteps
+                    val t = step.toFloat() / inSteps
+                    val ease = (0.5 - 0.5 * kotlin.math.cos(kotlin.math.PI * t)).toFloat()
                     val (curLeft, curRight) = getCurrentTargetVolumes()
-                    mediaPlayer?.setVolume(curLeft * scale, curRight * scale)
-                    secondaryPlayer?.setVolume(curLeft * scale, curRight * scale)
+                    applyPlayerVolume(curLeft * ease, curRight * ease)
+                    if (spatialEnabled) {
+                        if (clampedStrength > 0) {
+                            setVirtualizerStrengthRaw((clampedStrength * ease).toInt().toShort())
+                        }
+                        if (effectiveReverbPreset != 0) {
+                            reverbEffect?.setWetScale(ease, effectiveReverbPreset)
+                        }
+                    }
                     delay(10L)
+                }
+                if (spatialEnabled) {
+                    setVirtualizerStrengthRaw(clampedStrength)
+                    if (effectiveReverbPreset != 0) {
+                        reverbEffect?.setWetScale(1f, effectiveReverbPreset)
+                    }
                 }
                 completedNormally = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.e("MusicService", "applySpatialAndReverbAtomically transition failed: ${t.message}", t)
             } finally {
-                if (completedNormally && !isCrossfading) {
-                    val (curLeft, curRight) = getCurrentTargetVolumes()
-                    mediaPlayer?.setVolume(curLeft, curRight)
-                    secondaryPlayer?.setVolume(curLeft, curRight)
+                if (effectTransitionJob === myJob) {
+                    isEffectTransitioning = false
+                    if (completedNormally && !isCrossfading) {
+                        val (curLeft, curRight) = getCurrentTargetVolumes()
+                        applyPlayerVolume(curLeft, curRight)
+                    }
                 }
             }
         }
@@ -2690,6 +2807,7 @@ class MusicService : MediaLibraryService() {
             }
         } else {
             effectTransitionJob?.cancel()
+            isEffectTransitioning = false
             loudnessEffect?.setEnabled(true)
         }
     }
@@ -2699,48 +2817,19 @@ class MusicService : MediaLibraryService() {
     }
 
     fun setSpatialAudioEnabled(enabled: Boolean) {
-        spatialRampJob?.cancel()
-        spatialRampJob = serviceScope.launch {
-            if (!enabled) {
-                // When disabling spatial audio, Reverb must also be turned off immediately
-                // inside executeEffectTransition to avoid DSP feedback loop / loud pops on Android 11 / MIUI 12.5 HALs.
-                settingsManager.reverbPreset = 0
-                executeEffectTransition(true) {
-                    reverbEffect?.setPreset(0)
-                    if (virtualizer?.strengthSupported == true) {
-                        virtualizer?.setStrength(0.toShort())
-                    }
-                    if (secondaryVirtualizer?.strengthSupported == true) {
-                        secondaryVirtualizer?.setStrength(0.toShort())
-                    }
-                    virtualizer?.enabled = false
-                    secondaryVirtualizer?.enabled = false
-                }
-                currentSpatialStrength = 0.toShort()
-            } else {
-                val target = 800.toShort()
-                val start = currentSpatialStrength
-                val steps = 15
-
-                virtualizer?.enabled = true
-                secondaryVirtualizer?.enabled = true
-
-                for (i in 0..steps) {
-                    val progress = i.toFloat() / steps
-                    val eased = 1f - (1f - progress) * (1f - progress)
-                    val value = (start + (target - start) * eased)
-                        .toInt().coerceIn(0, 1000).toShort()
-                    if (virtualizer?.strengthSupported == true) {
-                        virtualizer?.setStrength(value)
-                    }
-                    if (secondaryVirtualizer?.strengthSupported == true) {
-                        secondaryVirtualizer?.setStrength(value)
-                    }
-                    delay(10)
-                }
-
-                currentSpatialStrength = target
-            }
+        if (!enabled) {
+            settingsManager.reverbPreset = 0
+            applySpatialAndReverbAtomically(
+                spatialEnabled = false,
+                spatialStrength = 0.toShort(),
+                reverbPreset = 0
+            )
+        } else {
+            applySpatialAndReverbAtomically(
+                spatialEnabled = true,
+                spatialStrength = 800.toShort(),
+                reverbPreset = settingsManager.reverbPreset
+            )
         }
     }
 

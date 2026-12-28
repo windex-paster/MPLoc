@@ -1,17 +1,48 @@
 package com.demonlab.lune.audio
 
-import android.media.audiofx.PresetReverb
 import android.media.audiofx.EnvironmentalReverb
+import android.media.audiofx.PresetReverb
 import android.os.Build
 import android.util.Log
+import kotlin.math.roundToInt
 
 class ReverbEffect {
+    private data class EnvPresetParams(
+        val decayTime: Int,
+        val density: Short,
+        val diffusion: Short,
+        val reverbLevel: Short,
+        val roomLevel: Short
+    )
+
     private var reverbLegacy: PresetReverb? = null
     private var reverb: EnvironmentalReverb? = null
     private var secondaryReverbLegacy: PresetReverb? = null
     private var secondaryReverb: EnvironmentalReverb? = null
     private var currentPreset: Int = 0
     private val tag = "ReverbEffect"
+
+    private fun presetParams(preset: Int): EnvPresetParams? = when (preset) {
+        1 -> EnvPresetParams(500, 300, 300, -2000, -1000) // Small Room
+        2 -> EnvPresetParams(1000, 500, 500, -1100, -700) // Medium Room (8D)
+        3 -> EnvPresetParams(1500, 700, 700, -800, -500)  // Large Room
+        4 -> EnvPresetParams(1500, 700, 750, -1000, -750) // Medium Hall (16D)
+        5 -> EnvPresetParams(2200, 800, 850, -1000, -800) // Large Hall / Concert
+        6 -> EnvPresetParams(1500, 500, 1000, -700, -1000) // Plate
+        else -> null
+    }
+
+    fun isActive(): Boolean {
+        if (currentPreset != 0) return true
+        return try {
+            reverb?.enabled == true ||
+                secondaryReverb?.enabled == true ||
+                reverbLegacy?.enabled == true ||
+                secondaryReverbLegacy?.enabled == true
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     fun setup(sessionId: Int, isSecondary: Boolean, preset: Int) {
         release(isSecondary)
@@ -20,8 +51,13 @@ class ReverbEffect {
             if (Build.VERSION.SDK_INT >= 31) {
                 try {
                     val r = EnvironmentalReverb(0, sessionId).apply {
-                        applyPreset(preset)
-                        enabled = preset != 0
+                        if (preset != 0) {
+                            applyPreset(preset)
+                            enabled = true
+                        } else {
+                            applySilentLevels()
+                            enabled = false
+                        }
                     }
                     if (isSecondary) {
                         secondaryReverb = r
@@ -47,6 +83,115 @@ class ReverbEffect {
         }
     }
 
+    /**
+     * Smoothly scales wet reverb energy between silent (-9000 mB, 100ms decay) and the active preset
+     * WITHOUT toggling enabled, so the AudioFlinger DSP filter state ramps smoothly without pops.
+     */
+    fun setWetScale(scale: Float, targetPreset: Int = currentPreset) {
+        val clamped = scale.coerceIn(0f, 1f)
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                val params = presetParams(targetPreset)
+                val applyScale: (EnvironmentalReverb) -> Unit = { env ->
+                    if (params == null || clamped <= 0.001f) {
+                        env.applySilentLevels()
+                    } else {
+                        val revLvl = (-9000f + (params.reverbLevel + 9000f) * clamped).roundToInt().coerceIn(-9000, 2000).toShort()
+                        val roomLvl = (-9000f + (params.roomLevel + 9000f) * clamped).roundToInt().coerceIn(-9000, 0).toShort()
+                        val decay = (100f + (params.decayTime - 100f) * clamped).roundToInt().coerceIn(100, 20000)
+                        try { env.setReverbLevel(revLvl) } catch (_: Throwable) {}
+                        try { env.setRoomLevel(roomLvl) } catch (_: Throwable) {}
+                        try { env.setReflectionsLevel((-9000).toShort()) } catch (_: Throwable) {}
+                        try { env.decayTime = decay } catch (_: Throwable) {}
+                    }
+                }
+                reverb?.let { if (it.enabled) applyScale(it) }
+                secondaryReverb?.let { if (it.enabled) applyScale(it) }
+            } else if (clamped <= 0.05f) {
+                reverbLegacy?.let { if (it.enabled) try { it.setPreset(0.toShort()) } catch (_: Throwable) {} }
+                secondaryReverbLegacy?.let { if (it.enabled) try { it.setPreset(0.toShort()) } catch (_: Throwable) {} }
+            }
+        } catch (t: Throwable) {
+            Log.w(tag, "setWetScale failed: ${t.message}")
+        }
+    }
+
+    /**
+     * Mutes reverb wet output and minimizes decay time while keeping the effect enabled so
+     * subsequent silent audio blocks flush the FDN delay lines completely to zero.
+     */
+    fun silenceKeepEnabled() {
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                reverb?.applySilentLevels()
+                secondaryReverb?.applySilentLevels()
+            } else {
+                reverbLegacy?.let { try { it.setPreset(0.toShort()) } catch (_: Throwable) {} }
+                secondaryReverbLegacy?.let { try { it.setPreset(0.toShort()) } catch (_: Throwable) {} }
+            }
+        } catch (t: Throwable) {
+            Log.w(tag, "silenceKeepEnabled failed: ${t.message}")
+        }
+    }
+
+    /**
+     * Disables the reverb effect AFTER its internal FDN buffers have drained to digital zero.
+     */
+    fun disableAfterSilence() {
+        currentPreset = 0
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                reverb?.let { try { it.enabled = false } catch (_: Throwable) {} }
+                secondaryReverb?.let { try { it.enabled = false } catch (_: Throwable) {} }
+            } else {
+                reverbLegacy?.let { try { it.enabled = false } catch (_: Throwable) {} }
+                secondaryReverbLegacy?.let { try { it.enabled = false } catch (_: Throwable) {} }
+            }
+        } catch (t: Throwable) {
+            Log.w(tag, "disableAfterSilence failed: ${t.message}")
+        }
+    }
+
+    /**
+     * Enables the effect starting at silent wet levels so callers can smoothly ramp up with [setWetScale].
+     */
+    fun prepareForFadeIn(preset: Int) {
+        currentPreset = preset
+        if (preset == 0) {
+            silenceKeepEnabled()
+            disableAfterSilence()
+            return
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                val params = presetParams(preset) ?: return
+                val prep: (EnvironmentalReverb) -> Unit = { env ->
+                    try { env.setDensity(params.density) } catch (_: Throwable) {}
+                    try { env.setDiffusion(params.diffusion) } catch (_: Throwable) {}
+                    env.applySilentLevels()
+                    try { env.enabled = true } catch (_: Throwable) {}
+                }
+                reverb?.let(prep)
+                secondaryReverb?.let(prep)
+            } else {
+                reverbLegacy?.let {
+                    try {
+                        it.setPreset(preset.toShort())
+                        it.enabled = true
+                    } catch (_: Throwable) {}
+                }
+                secondaryReverbLegacy?.let {
+                    try {
+                        it.setPreset(preset.toShort())
+                        it.enabled = true
+                    } catch (_: Throwable) {}
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(tag, "prepareForFadeIn failed: ${t.message}")
+        }
+    }
+
     fun setPreset(preset: Int) {
         try {
             currentPreset = preset
@@ -54,8 +199,7 @@ class ReverbEffect {
             if (Build.VERSION.SDK_INT >= 31) {
                 reverb?.let {
                     if (!enabled) {
-                        it.setReverbLevel((-9000).toShort())
-                        it.setRoomLevel((-9000).toShort())
+                        it.applySilentLevels()
                         it.enabled = false
                     } else {
                         it.applyPreset(preset)
@@ -64,8 +208,7 @@ class ReverbEffect {
                 }
                 secondaryReverb?.let {
                     if (!enabled) {
-                        it.setReverbLevel((-9000).toShort())
-                        it.setRoomLevel((-9000).toShort())
+                        it.applySilentLevels()
                         it.enabled = false
                     } else {
                         it.applyPreset(preset)
@@ -74,14 +217,12 @@ class ReverbEffect {
                 }
             } else {
                 reverbLegacy?.let {
-                    if (!enabled) it.enabled = false
                     it.setPreset(preset.toShort())
-                    if (enabled) it.enabled = true
+                    it.enabled = enabled
                 }
                 secondaryReverbLegacy?.let {
-                    if (!enabled) it.enabled = false
                     it.setPreset(preset.toShort())
-                    if (enabled) it.enabled = true
+                    it.enabled = enabled
                 }
             }
         } catch (t: Throwable) {
@@ -89,51 +230,21 @@ class ReverbEffect {
         }
     }
 
+    private fun EnvironmentalReverb.applySilentLevels() {
+        try { setReverbLevel((-9000).toShort()) } catch (_: Throwable) {}
+        try { setRoomLevel((-9000).toShort()) } catch (_: Throwable) {}
+        try { setReflectionsLevel((-9000).toShort()) } catch (_: Throwable) {}
+        try { decayTime = 100 } catch (_: Throwable) {}
+    }
+
     private fun EnvironmentalReverb.applyPreset(preset: Int) {
-        when (preset) {
-            1 -> { // Small Room
-                decayTime = 500
-                setDensity(300.toShort())
-                setDiffusion(300.toShort())
-                setReverbLevel((-2000).toShort())
-                setRoomLevel((-1000).toShort())
-            }
-            2 -> { // Medium Room
-                decayTime = 1000
-                setDensity(500.toShort())
-                setDiffusion(500.toShort())
-                setReverbLevel((-1000).toShort())
-                setRoomLevel((-500).toShort())
-            }
-            3 -> { // Large Room
-                decayTime = 1500
-                setDensity(700.toShort())
-                setDiffusion(700.toShort())
-                setReverbLevel((-500).toShort())
-                setRoomLevel((-200).toShort())
-            }
-            4 -> { // Medium Hall
-                decayTime = 1600
-                setDensity(700.toShort())
-                setDiffusion(750.toShort())
-                setReverbLevel((-900).toShort())
-                setRoomLevel((-600).toShort())
-            }
-            5 -> { // Large Hall / Concert
-                decayTime = 2400
-                setDensity(850.toShort())
-                setDiffusion(900.toShort())
-                setReverbLevel((-600).toShort())
-                setRoomLevel((-400).toShort())
-            }
-            6 -> { // Plate
-                decayTime = 1500
-                setDensity(500.toShort())
-                setDiffusion(1000.toShort())
-                setReverbLevel((-500).toShort())
-                setRoomLevel((-1000).toShort())
-            }
-        }
+        val params = presetParams(preset) ?: return
+        try { decayTime = params.decayTime } catch (_: Throwable) {}
+        try { setDensity(params.density) } catch (_: Throwable) {}
+        try { setDiffusion(params.diffusion) } catch (_: Throwable) {}
+        try { setReflectionsLevel((-9000).toShort()) } catch (_: Throwable) {}
+        try { setReverbLevel(params.reverbLevel) } catch (_: Throwable) {}
+        try { setRoomLevel(params.roomLevel) } catch (_: Throwable) {}
     }
 
     fun handover() {

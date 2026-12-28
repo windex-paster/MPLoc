@@ -396,35 +396,15 @@ fun PlayerCustomizationScreen(
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            // Song Info + Optional Quality Badge
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = currentSong?.title?.takeIf { it.isNotBlank() } ?: "Starlight Sonata",
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = previewTextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                if (showAudioBadge) {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = previewChipBg
-                                    ) {
-                                        Text(
-                                            text = "FLAC • 984k",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = previewTextSecondary,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
+                            // Song Info
+                            Text(
+                                text = currentSong?.title?.takeIf { it.isNotBlank() } ?: "Starlight Sonata",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = previewTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = currentSong?.artist?.takeIf { it.isNotBlank() } ?: "MPLoc",
@@ -455,22 +435,37 @@ fun PlayerCustomizationScreen(
 
                             Spacer(modifier = Modifier.height(4.dp))
 
-                            Row(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(horizontal = 10.dp)
                             ) {
                                 Text(
                                     text = "1:24",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = previewTextSecondary
+                                    color = previewTextSecondary,
+                                    modifier = Modifier.align(Alignment.CenterStart)
                                 )
+                                if (showAudioBadge) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = previewChipBg,
+                                        modifier = Modifier.align(Alignment.Center)
+                                    ) {
+                                        Text(
+                                            text = "FLAC • 984 kbps",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = previewTextSecondary,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = if (showRemainingTime) "-2:21" else "3:45",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = previewTextSecondary
+                                    color = previewTextSecondary,
+                                    modifier = Modifier.align(Alignment.CenterEnd)
                                 )
                             }
 

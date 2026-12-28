@@ -1956,38 +1956,70 @@ class PlaybackManager private constructor(private val context: Context) {
 
     fun applyAudioEffect(mode: Int) {
         val previousMode = audioEffectMode
-        stopAutoPan()
+        val previousSpeed = playbackSpeed
+        val previousPitch = playbackPitch
+        // Cancel auto-pan loop without snapping volume back to 1.0 before the fade-out starts
+        autoPanJob?.cancel()
+        autoPanJob = null
+
         audioEffectMode = mode
         settings.audioEffectMode = mode
         val basePitch = if (isTuning432) 432f / 440f else 1.0f
         val wasSpeedEffect = previousMode == AUDIO_EFFECT_SPED_UP || previousMode == AUDIO_EFFECT_SLOWED
         val wasSpatialEffect = previousMode == AUDIO_EFFECT_8D || previousMode == AUDIO_EFFECT_16D || previousMode == AUDIO_EFFECT_CONCERT
+        val hadSpatialOrReverb = wasSpatialEffect || isSpatialAudioEnabled || reverbPreset != 0
 
         when (mode) {
             AUDIO_EFFECT_NONE -> {
+                val needsParamsChange =
+                    kotlin.math.abs(previousSpeed - 1.0f) > 0.001f ||
+                        kotlin.math.abs(previousPitch - basePitch) > 0.001f
                 playbackSpeed = 1.0f
                 playbackPitch = basePitch
                 settings.playbackSpeed = 1.0f
                 settings.playbackPitch = basePitch
-                musicService?.setPlaybackParams(1.0f, basePitch)
                 reverbPreset = 0
                 isSpatialAudioEnabled = false
                 settings.reverbPreset = 0
                 settings.isSpatialAudioEnabled = false
-                musicService?.applySpatialAndReverbAtomically(false, 0.toShort(), 0)
+
+                if (hadSpatialOrReverb) {
+                    musicService?.applySpatialAndReverbAtomically(
+                        spatialEnabled = false,
+                        spatialStrength = 0.toShort(),
+                        reverbPreset = 0,
+                        clearAutoPan = true,
+                        pendingSpeed = if (needsParamsChange) 1.0f else null,
+                        pendingPitch = if (needsParamsChange) basePitch else null
+                    )
+                } else {
+                    musicService?.setAutoPanVolumes(null, null)
+                    if (needsParamsChange) {
+                        musicService?.setPlaybackParams(1.0f, basePitch)
+                    }
+                }
             }
             AUDIO_EFFECT_SPED_UP -> {
                 playbackSpeed = 1.25f
                 playbackPitch = 1.25f
                 settings.playbackSpeed = 1.25f
                 settings.playbackPitch = 1.25f
-                musicService?.setPlaybackParams(1.25f, 1.25f)
-                if (wasSpatialEffect) {
+                if (hadSpatialOrReverb) {
                     reverbPreset = 0
                     isSpatialAudioEnabled = false
                     settings.reverbPreset = 0
                     settings.isSpatialAudioEnabled = false
-                    musicService?.applySpatialAndReverbAtomically(false, 0.toShort(), 0)
+                    musicService?.applySpatialAndReverbAtomically(
+                        spatialEnabled = false,
+                        spatialStrength = 0.toShort(),
+                        reverbPreset = 0,
+                        clearAutoPan = true,
+                        pendingSpeed = 1.25f,
+                        pendingPitch = 1.25f
+                    )
+                } else {
+                    musicService?.setAutoPanVolumes(null, null)
+                    musicService?.setPlaybackParams(1.25f, 1.25f)
                 }
             }
             AUDIO_EFFECT_SLOWED -> {
@@ -1995,58 +2027,94 @@ class PlaybackManager private constructor(private val context: Context) {
                 playbackPitch = 0.85f
                 settings.playbackSpeed = 0.85f
                 settings.playbackPitch = 0.85f
-                musicService?.setPlaybackParams(0.85f, 0.85f)
-                if (wasSpatialEffect) {
+                if (hadSpatialOrReverb) {
                     reverbPreset = 0
                     isSpatialAudioEnabled = false
                     settings.reverbPreset = 0
                     settings.isSpatialAudioEnabled = false
-                    musicService?.applySpatialAndReverbAtomically(false, 0.toShort(), 0)
+                    musicService?.applySpatialAndReverbAtomically(
+                        spatialEnabled = false,
+                        spatialStrength = 0.toShort(),
+                        reverbPreset = 0,
+                        clearAutoPan = true,
+                        pendingSpeed = 0.85f,
+                        pendingPitch = 0.85f
+                    )
+                } else {
+                    musicService?.setAutoPanVolumes(null, null)
+                    musicService?.setPlaybackParams(0.85f, 0.85f)
                 }
             }
             AUDIO_EFFECT_8D -> {
+                val needsResetSpeed = wasSpeedEffect ||
+                    kotlin.math.abs(previousSpeed - 1.0f) > 0.001f ||
+                    kotlin.math.abs(previousPitch - basePitch) > 0.001f
                 if (wasSpeedEffect) {
                     playbackSpeed = 1.0f
                     playbackPitch = basePitch
                     settings.playbackSpeed = 1.0f
                     settings.playbackPitch = basePitch
-                    musicService?.setPlaybackParams(1.0f, basePitch)
                 }
                 isSpatialAudioEnabled = true
                 reverbPreset = 2
                 settings.isSpatialAudioEnabled = true
                 settings.reverbPreset = 2
-                musicService?.applySpatialAndReverbAtomically(true, 750.toShort(), 2)
+                musicService?.applySpatialAndReverbAtomically(
+                    spatialEnabled = true,
+                    spatialStrength = 700.toShort(),
+                    reverbPreset = 2,
+                    clearAutoPan = false,
+                    pendingSpeed = if (wasSpeedEffect && needsResetSpeed) 1.0f else null,
+                    pendingPitch = if (wasSpeedEffect && needsResetSpeed) basePitch else null
+                )
                 startAutoPanLoop(is16D = false)
             }
             AUDIO_EFFECT_16D -> {
+                val needsResetSpeed = wasSpeedEffect ||
+                    kotlin.math.abs(previousSpeed - 1.0f) > 0.001f ||
+                    kotlin.math.abs(previousPitch - basePitch) > 0.001f
                 if (wasSpeedEffect) {
                     playbackSpeed = 1.0f
                     playbackPitch = basePitch
                     settings.playbackSpeed = 1.0f
                     settings.playbackPitch = basePitch
-                    musicService?.setPlaybackParams(1.0f, basePitch)
                 }
                 isSpatialAudioEnabled = true
                 reverbPreset = 4
                 settings.isSpatialAudioEnabled = true
                 settings.reverbPreset = 4
-                musicService?.applySpatialAndReverbAtomically(true, 1000.toShort(), 4)
+                musicService?.applySpatialAndReverbAtomically(
+                    spatialEnabled = true,
+                    spatialStrength = 900.toShort(),
+                    reverbPreset = 4,
+                    clearAutoPan = false,
+                    pendingSpeed = if (wasSpeedEffect && needsResetSpeed) 1.0f else null,
+                    pendingPitch = if (wasSpeedEffect && needsResetSpeed) basePitch else null
+                )
                 startAutoPanLoop(is16D = true)
             }
             AUDIO_EFFECT_CONCERT -> {
+                val needsResetSpeed = wasSpeedEffect ||
+                    kotlin.math.abs(previousSpeed - 1.0f) > 0.001f ||
+                    kotlin.math.abs(previousPitch - basePitch) > 0.001f
                 if (wasSpeedEffect) {
                     playbackSpeed = 1.0f
                     playbackPitch = basePitch
                     settings.playbackSpeed = 1.0f
                     settings.playbackPitch = basePitch
-                    musicService?.setPlaybackParams(1.0f, basePitch)
                 }
                 isSpatialAudioEnabled = true
                 reverbPreset = 5
                 settings.isSpatialAudioEnabled = true
                 settings.reverbPreset = 5
-                musicService?.applySpatialAndReverbAtomically(true, 700.toShort(), 5)
+                musicService?.applySpatialAndReverbAtomically(
+                    spatialEnabled = true,
+                    spatialStrength = 650.toShort(),
+                    reverbPreset = 5,
+                    clearAutoPan = true,
+                    pendingSpeed = if (wasSpeedEffect && needsResetSpeed) 1.0f else null,
+                    pendingPitch = if (wasSpeedEffect && needsResetSpeed) basePitch else null
+                )
             }
         }
     }
@@ -2091,15 +2159,15 @@ class PlaybackManager private constructor(private val context: Context) {
     private fun syncAudioEffectAfterConnect() {
         when (audioEffectMode) {
             AUDIO_EFFECT_8D -> {
-                musicService?.applySpatialAndReverbAtomically(true, 750.toShort(), 2)
+                musicService?.applySpatialAndReverbAtomically(true, 700.toShort(), 2)
                 startAutoPanLoop(is16D = false)
             }
             AUDIO_EFFECT_16D -> {
-                musicService?.applySpatialAndReverbAtomically(true, 1000.toShort(), 4)
+                musicService?.applySpatialAndReverbAtomically(true, 900.toShort(), 4)
                 startAutoPanLoop(is16D = true)
             }
             AUDIO_EFFECT_CONCERT -> {
-                musicService?.applySpatialAndReverbAtomically(true, 700.toShort(), 5)
+                musicService?.applySpatialAndReverbAtomically(true, 650.toShort(), 5, clearAutoPan = true)
             }
         }
     }

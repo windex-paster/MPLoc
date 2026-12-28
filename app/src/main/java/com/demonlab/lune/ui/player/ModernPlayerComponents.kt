@@ -656,36 +656,8 @@ fun ModernFullPlayer(
                                         color = textSecondary,
                                         fontSize = 14.sp,
                                         maxLines = 1,
-                                        modifier = Modifier
-                                            .weight(1f, fill = false)
-                                            .basicMarquee()
+                                        modifier = Modifier.basicMarquee()
                                     )
-                                    if (liveShowBitrate && (song.format.isNotBlank() || (song.bitrate ?: 0) > 0)) {
-                                        val badgeLabel = buildString {
-                                            if (song.format.isNotBlank()) append(song.format.uppercase())
-                                            val br = song.bitrate ?: 0
-                                            if (br > 0) {
-                                                if (isNotEmpty()) append(" • ")
-                                                append("${br}k")
-                                            }
-                                        }
-                                        if (badgeLabel.isNotBlank()) {
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = if (useDarkVisuals) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHighest
-                                            ) {
-                                                Text(
-                                                    text = badgeLabel,
-                                                    color = textSecondary,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                        }
-                                    }
                                 }
                             }
 
@@ -802,22 +774,52 @@ fun ModernFullPlayer(
                             } else {
                                 formatDuration(song.duration)
                             }
-                            Row(
+                            val qualityBadgeLabel = remember(song.format, song.bitrate) {
+                                buildString {
+                                    if (song.format.isNotBlank()) append(song.format.uppercase())
+                                    val br = song.bitrate ?: 0
+                                    if (br > 0) {
+                                        val kbps = if (br >= 1000) br / 1000 else br
+                                        if (kbps > 0) {
+                                            if (isNotEmpty()) append(" • ")
+                                            append("$kbps kbps")
+                                        }
+                                    }
+                                }
+                            }
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .padding(horizontal = 4.dp)
                             ) {
                                 Text(
                                     text = formatDuration(elapsedMs),
                                     color = textSecondary,
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.align(Alignment.CenterStart)
                                 )
+                                if (liveShowBitrate && qualityBadgeLabel.isNotBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (useDarkVisuals) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        modifier = Modifier.align(Alignment.Center)
+                                    ) {
+                                        Text(
+                                            text = qualityBadgeLabel,
+                                            color = textSecondary,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = rightTimeLabel,
                                     color = textSecondary,
                                     fontSize = 12.sp,
                                     modifier = Modifier
+                                        .align(Alignment.CenterEnd)
                                         .clip(RoundedCornerShape(6.dp))
                                         .clickable {
                                             settingsManager.playerShowRemainingTime = !liveShowRemainingTime
