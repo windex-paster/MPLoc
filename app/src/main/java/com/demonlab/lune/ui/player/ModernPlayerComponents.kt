@@ -1311,9 +1311,7 @@ private fun ModernQueueTab(
     val fullQueue = remember(queueRev, playbackManager.activePlaylist, playbackManager.isShuffle, song.id) {
         playbackManager.getCurrentQueue()
     }
-    val currentIdx = remember(fullQueue, queueRev, playbackManager.currentShufflePosition, song.id) {
-        playbackManager.getCurrentQueueIndex(song)
-    }
+    val currentIdx = playbackManager.getCurrentQueueIndex(song)
     val upNext = remember(fullQueue, currentIdx) {
         if (currentIdx >= 0 && currentIdx < fullQueue.lastIndex) {
             fullQueue.subList(currentIdx + 1, fullQueue.size)
