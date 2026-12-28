@@ -480,6 +480,7 @@ class MusicService : MediaLibraryService() {
                     val provider = MusicProvider(this)
                     provider.updateSongInCache(updatedSong)
                     showNotification(updatedSong, isPlaying())
+                    updateWidget()
                 })
             }
             ACTION_DISMISS -> {
@@ -2734,44 +2735,18 @@ class MusicService : MediaLibraryService() {
         }
         val song = currentSong()
         val isPlaying = isPlaying()
+        val progress = pm.getProgress().coerceIn(0f, 1f)
 
         serviceScope.launch {
-            val appWidgetManager = AppWidgetManager.getInstance(applicationContext)
-            val componentName = ComponentName(applicationContext, LuneWidgetProvider::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+            if (!LuneWidgetProvider.hasAnyWidgets(applicationContext)) return@launch
 
-            if (appWidgetIds.isEmpty()) return@launch
-
-            // Fetch and process art only if song changed or cache is missing
+            // Cache raw album art per song so 1-second progress updates don't re-decode bitmaps
             if (song != null && (lastSongForRounded != song || cachedRoundedArt == null)) {
-                val art = fetchAlbumArt(song)
-                if (art != null) {
-                    lastSongForRounded = song
-                    lastSongForBlur = song
-                    withContext(Dispatchers.IO) {
-                        cachedRoundedArt = when {
-                            settingsManager.widgetCircularCover && settingsManager.widgetVinylCover ->
-                                LuneWidgetProvider.getVinylRecordBitmap(art)
-                            settingsManager.widgetCircularCover ->
-                                LuneWidgetProvider.getCircularBitmap(art)
-                            else ->
-                                LuneWidgetProvider.getSquareScaledBitmap(art)
-                        }
-                        val blurRadius = (settingsManager.widgetBackgroundBlur * 0.5f).toInt().coerceIn(3, 50)
-                        lastBlurredBitmap = LuneWidgetProvider.getBlurredBitmap(
-                            applicationContext,
-                            art,
-                            blurRadius,
-                            28,
-                            settingsManager.widgetBackgroundDarkness
-                        )
-                    }
-                } else {
-                    lastSongForRounded = null
-                    lastSongForBlur = null
-                    cachedRoundedArt = null
-                    lastBlurredBitmap = null
-                }
+                val fetched = fetchAlbumArt(song)
+                lastSongForRounded = if (fetched != null) song else null
+                lastSongForBlur = lastSongForRounded
+                cachedRoundedArt = fetched
+                lastBlurredBitmap = null
             } else if (song == null) {
                 lastSongForRounded = null
                 lastSongForBlur = null
@@ -2779,65 +2754,14 @@ class MusicService : MediaLibraryService() {
                 lastBlurredBitmap = null
             }
 
-            for (appWidgetId in appWidgetIds) {
-                val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-                val layoutResId = LuneWidgetProvider.getWidgetLayoutResId(applicationContext, options)
-                val views = RemoteViews(packageName, layoutResId)
-                LuneWidgetProvider.applyWidgetStyling(applicationContext, views, settingsManager)
-                LuneWidgetProvider.applyWidgetResponsiveLayout(applicationContext, views, options)
-
-                if (song != null) {
-                    views.setTextViewText(R.id.widget_title, song.title)
-                    views.setTextViewText(R.id.widget_artist, song.artist)
-
-                    views.setImageViewResource(R.id.widget_play_pause,
-                        if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
-
-                    if (cachedRoundedArt != null) {
-                        views.setImageViewBitmap(R.id.widget_cover, cachedRoundedArt)
-                    } else {
-                        views.setImageViewResource(R.id.widget_cover, R.drawable.mploc_artwork_fallback)
-                    }
-
-                    if (settingsManager.widgetUseSolidBackground) {
-                        val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-                        val solidColor = if (isNight) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-                        views.setImageViewBitmap(R.id.widget_blur_bg, LuneWidgetProvider.getSolidColorBitmap(solidColor))
-                        views.setViewVisibility(R.id.widget_blur_bg, View.VISIBLE)
-                    } else if (lastBlurredBitmap != null) {
-                        views.setImageViewBitmap(R.id.widget_blur_bg, lastBlurredBitmap)
-                        views.setViewVisibility(R.id.widget_blur_bg, View.VISIBLE)
-                    } else {
-                        views.setViewVisibility(R.id.widget_blur_bg, View.GONE)
-                    }
-                } else {
-                    views.setTextViewText(R.id.widget_title, getString(R.string.no_song_playing))
-                    views.setTextViewText(R.id.widget_artist, "")
-
-                    views.setImageViewResource(R.id.widget_cover, R.drawable.mploc_artwork_fallback)
-                    if (settingsManager.widgetUseSolidBackground) {
-                        val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-                        val solidColor = if (isNight) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-                        views.setImageViewBitmap(R.id.widget_blur_bg, LuneWidgetProvider.getSolidColorBitmap(solidColor))
-                        views.setViewVisibility(R.id.widget_blur_bg, View.VISIBLE)
-                    } else {
-                        views.setViewVisibility(R.id.widget_blur_bg, View.GONE)
-                    }
-                }
-
-                // Button Intents
-                views.setOnClickPendingIntent(R.id.widget_play_pause, getWidgetServicePendingIntent(if (isPlaying) ACTION_PAUSE else ACTION_PLAY))
-                views.setOnClickPendingIntent(R.id.widget_prev, getWidgetServicePendingIntent(ACTION_PREVIOUS))
-                views.setOnClickPendingIntent(R.id.widget_next, getWidgetServicePendingIntent(ACTION_NEXT))
-
-                // Open App
-                val intent = Intent(applicationContext, Lune::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                val pendingIntent = PendingIntent.getActivity(applicationContext, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-                views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
-
-                appWidgetManager.updateAppWidget(appWidgetId, views)
+            withContext(Dispatchers.IO) {
+                LuneWidgetProvider.updateAllWidgets(
+                    context = applicationContext,
+                    song = song,
+                    isPlaying = isPlaying,
+                    progress = progress,
+                    preloadedArt = cachedRoundedArt
+                )
             }
         }
     }

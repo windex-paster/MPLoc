@@ -71,6 +71,7 @@ import com.demonlab.lune.tools.Song
 import com.demonlab.lune.tools.toArtwork
 import com.demonlab.lune.ui.activities.EqualizerActivity
 import com.demonlab.lune.ui.components.SongCoverImage
+import com.demonlab.lune.ui.components.TrackProgressBar
 import com.demonlab.lune.ui.components.VinylRecordAsyncCover
 import com.demonlab.lune.ui.sheets.AddToPlaylistDialog
 import com.demonlab.lune.ui.sheets.CustomRepeatDialog
@@ -666,47 +667,23 @@ fun ModernFullPlayer(
                             }
                         }
 
-                        // Slim clean progress slider (3dp track + 12dp thumb)
-                        val progressSliderState = remember { SliderState(progress.coerceIn(0f, 1f)) }
-                        LaunchedEffect(progress) {
-                            progressSliderState.value = progress.coerceIn(0f, 1f)
-                        }
+                        // Aligned multi-style progress bar (Wave, Line, Capsule, Waveform, Glow, Segmented)
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                LinearProgressIndicator(
-                                    progress = { progress.coerceIn(0f, 1f) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(3.dp)
-                                        .clip(CircleShape),
-                                    color = activeAccent,
-                                    trackColor = textPrimary.copy(alpha = 0.16f),
-                                    drawStopIndicator = {}
-                                )
-                                Slider(
-                                    state = progressSliderState,
-                                    onValueChange = onProgressChange,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    thumb = { _ ->
-                                        Box(
-                                            modifier = Modifier
-                                                .size(12.dp)
-                                                .background(activeAccent, CircleShape)
-                                        )
-                                    },
-                                    colors = SliderDefaults.colors(
-                                        activeTrackColor = Color.Transparent,
-                                        inactiveTrackColor = Color.Transparent
-                                    )
-                                )
-                            }
+                            TrackProgressBar(
+                                progress = progress,
+                                onProgressChange = onProgressChange,
+                                style = settingsManager.progressBarStyle,
+                                isPlaying = isPlaying,
+                                activeColor = activeAccent,
+                                trackColor = textPrimary.copy(alpha = 0.16f),
+                                songSeed = song.id,
+                                barHeight = 32.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .offset(y = (-6).dp),
+                                    .padding(horizontal = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
@@ -1306,37 +1283,18 @@ private fun ModernQueueTab(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    val queueSliderState = remember { SliderState(progress.coerceIn(0f, 1f)) }
-                    LaunchedEffect(progress) {
-                        queueSliderState.value = progress.coerceIn(0f, 1f)
-                    }
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LinearProgressIndicator(
-                            progress = { progress.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .clip(CircleShape),
-                            color = progressColor,
-                            trackColor = trackColor,
-                            drawStopIndicator = {}
-                        )
-                        Slider(
-                            state = queueSliderState,
-                            onValueChange = onProgressChange,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(20.dp),
-                            thumb = { _ -> },
-                            colors = SliderDefaults.colors(
-                                activeTrackColor = Color.Transparent,
-                                inactiveTrackColor = Color.Transparent
-                            )
-                        )
-                    }
+                    TrackProgressBar(
+                        progress = progress,
+                        onProgressChange = onProgressChange,
+                        style = settingsManager.progressBarStyle,
+                        isPlaying = isPlaying,
+                        activeColor = progressColor,
+                        trackColor = trackColor,
+                        songSeed = song.id,
+                        compact = true,
+                        barHeight = 20.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     Spacer(modifier = Modifier.height(4.dp))
 

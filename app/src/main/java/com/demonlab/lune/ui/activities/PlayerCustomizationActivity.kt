@@ -301,39 +301,24 @@ fun PlayerCustomizationScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Live Progress Bar Preview
+                        // Live Progress Bar Preview (interactive)
                         val progressColor = if (hasBlurBackground) Color.White else activePrimary
-                        val progressTrackColor = if (hasBlurBackground) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant
-                        val targetAmplitude: (Float) -> Float = { 1f }
+                        val progressTrackColor = if (hasBlurBackground) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant
+                        var previewProgress by remember { mutableFloatStateOf(0.45f) }
 
-                        Box(
+                        com.demonlab.lune.ui.components.TrackProgressBar(
+                            progress = previewProgress,
+                            onProgressChange = { previewProgress = it },
+                            style = progressBarStyle,
+                            isPlaying = true,
+                            activeColor = progressColor,
+                            trackColor = progressTrackColor,
+                            songSeed = 42L,
+                            barHeight = 30.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (progressBarStyle == 1) {
-                                LinearProgressIndicator(
-                                    progress = { 0.42f },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp),
-                                    color = progressColor,
-                                    trackColor = progressTrackColor,
-                                    drawStopIndicator = {}
-                                )
-                            } else {
-                                LinearWavyProgressIndicator(
-                                    progress = { 0.42f },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp),
-                                    color = progressColor,
-                                    trackColor = progressTrackColor,
-                                    amplitude = targetAmplitude
-                                )
-                            }
-                        }
+                                .padding(horizontal = 6.dp)
+                        )
 
                         Spacer(modifier = Modifier.height(6.dp))
 
@@ -817,189 +802,118 @@ fun PlayerCustomizationScreen(
                         color = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            val cardShape = RoundedCornerShape(20.dp)
+                            val cardShape = RoundedCornerShape(18.dp)
+                            val styleRows = com.demonlab.lune.ui.components.ProgressBarStyle.ALL.chunked(2)
 
-                            // Option 0: Wave (Onda)
-                            val isWaveSelected = progressBarStyle == 0
-                            Surface(
-                                onClick = {
-                                    progressBarStyle = 0
-                                    settingsManager.progressBarStyle = 0
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .bounceClick()
-                                    .clip(cardShape),
-                                shape = cardShape,
-                                color = if (isWaveSelected) {
-                                    if (hasBlurBackground) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                                } else {
-                                    if (hasBlurBackground) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
-                                },
-                                border = BorderStroke(
-                                    width = 2.dp,
-                                    color = if (isWaveSelected) {
-                                        if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                    } else {
-                                        Color.Transparent
-                                    }
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                            styleRows.forEach { rowStyles ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.progress_bar_wave),
-                                            fontWeight = if (isWaveSelected) FontWeight.Bold else FontWeight.Medium,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = if (isWaveSelected) {
-                                                if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                            } else {
-                                                if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                        )
+                                    rowStyles.forEach { styleId ->
+                                        val isSelected = progressBarStyle == styleId
+                                        val activePreviewColor = if (isSelected) {
+                                            if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                                        } else {
+                                            if (hasBlurBackground) Color.White.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                        }
+                                        val trackPreviewColor = if (hasBlurBackground) {
+                                            Color.White.copy(alpha = 0.20f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                        }
+
                                         Surface(
-                                            shape = CircleShape,
-                                            color = if (isWaveSelected) {
-                                                if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                            } else {
-                                                Color.Transparent
+                                            onClick = {
+                                                progressBarStyle = styleId
+                                                settingsManager.progressBarStyle = styleId
                                             },
-                                            border = if (!isWaveSelected) BorderStroke(1.5.dp, if (hasBlurBackground) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline) else null,
-                                            modifier = Modifier.size(18.dp)
-                                        ) {
-                                            if (isWaveSelected) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = SolarIcons.Check,
-                                                        contentDescription = null,
-                                                        tint = if (hasBlurBackground) Color.Black else MaterialTheme.colorScheme.onPrimary,
-                                                        modifier = Modifier.size(12.dp)
-                                                    )
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .bounceClick()
+                                                .clip(cardShape),
+                                            shape = cardShape,
+                                            color = if (isSelected) {
+                                                if (hasBlurBackground) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                            } else {
+                                                if (hasBlurBackground) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                                            },
+                                            border = BorderStroke(
+                                                width = 2.dp,
+                                                color = if (isSelected) {
+                                                    if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    Color.Transparent
                                                 }
+                                            )
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(com.demonlab.lune.ui.components.ProgressBarStyle.nameRes(styleId)),
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        maxLines = 1,
+                                                        color = if (isSelected) {
+                                                            if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                                                        } else {
+                                                            if (hasBlurBackground) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                        }
+                                                    )
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = if (isSelected) {
+                                                            if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                                                        } else {
+                                                            Color.Transparent
+                                                        },
+                                                        border = if (!isSelected) BorderStroke(1.5.dp, if (hasBlurBackground) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline) else null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    ) {
+                                                        if (isSelected) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                Icon(
+                                                                    imageVector = SolarIcons.Check,
+                                                                    contentDescription = null,
+                                                                    tint = if (hasBlurBackground) Color.Black else MaterialTheme.colorScheme.onPrimary,
+                                                                    modifier = Modifier.size(12.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                Spacer(modifier = Modifier.height(10.dp))
+
+                                                com.demonlab.lune.ui.components.TrackProgressBar(
+                                                    progress = 0.62f,
+                                                    onProgressChange = {},
+                                                    style = styleId,
+                                                    isPlaying = isSelected,
+                                                    activeColor = activePreviewColor,
+                                                    trackColor = trackPreviewColor,
+                                                    songSeed = 42L,
+                                                    interactive = false,
+                                                    compact = true,
+                                                    barHeight = 22.dp,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
                                             }
                                         }
                                     }
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    // Mini wavy bar
-                                    LinearWavyProgressIndicator(
-                                        progress = { 0.65f },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 4.dp),
-                                        color = if (isWaveSelected) {
-                                            if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                        } else {
-                                            if (hasBlurBackground) Color.White.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                        },
-                                        trackColor = if (hasBlurBackground) Color.White.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
-                                        amplitude = { 1f }
-                                    )
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                }
-                            }
-
-                            // Option 1: Linear / Straight (Recta)
-                            val isLinearSelected = progressBarStyle == 1
-                            Surface(
-                                onClick = {
-                                    progressBarStyle = 1
-                                    settingsManager.progressBarStyle = 1
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .bounceClick()
-                                    .clip(cardShape),
-                                shape = cardShape,
-                                color = if (isLinearSelected) {
-                                    if (hasBlurBackground) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                                } else {
-                                    if (hasBlurBackground) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
-                                },
-                                border = BorderStroke(
-                                    width = 2.dp,
-                                    color = if (isLinearSelected) {
-                                        if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                    } else {
-                                        Color.Transparent
-                                    }
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.progress_bar_line),
-                                            fontWeight = if (isLinearSelected) FontWeight.Bold else FontWeight.Medium,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = if (isLinearSelected) {
-                                                if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                            } else {
-                                                if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                        )
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = if (isLinearSelected) {
-                                                if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                            } else {
-                                                Color.Transparent
-                                            },
-                                            border = if (!isLinearSelected) BorderStroke(1.5.dp, if (hasBlurBackground) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline) else null,
-                                            modifier = Modifier.size(18.dp)
-                                        ) {
-                                            if (isLinearSelected) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = SolarIcons.Check,
-                                                        contentDescription = null,
-                                                        tint = if (hasBlurBackground) Color.Black else MaterialTheme.colorScheme.onPrimary,
-                                                        modifier = Modifier.size(12.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    // Mini straight linear bar
-                                    LinearProgressIndicator(
-                                        progress = { 0.65f },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 4.dp),
-                                        color = if (isLinearSelected) {
-                                            if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                                        } else {
-                                            if (hasBlurBackground) Color.White.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                        },
-                                        trackColor = if (hasBlurBackground) Color.White.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
-                                        drawStopIndicator = {}
-                                    )
-
-                                    Spacer(modifier = Modifier.height(8.dp))
                                 }
                             }
                         }

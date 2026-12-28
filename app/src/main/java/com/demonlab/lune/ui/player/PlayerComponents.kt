@@ -1950,71 +1950,20 @@ fun FullPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
             ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (settingsManager.progressBarStyle == 1) {
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            color = if (useBlurControls) Color.White else MaterialTheme.colorScheme.primary,
-                            trackColor = if (useBlurControls) Color.White.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant,
-                            drawStopIndicator = {}
-                        )
-                    } else {
-                        val targetAmplitude = if (isPlaying) 1f else 0f
-                        val amplitudeLambda: (Float) -> Float = remember(targetAmplitude) { { _: Float -> targetAmplitude } }
-
-                        LinearWavyProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            color = if (useBlurControls) Color.White else MaterialTheme.colorScheme.primary,
-                            trackColor = if (useBlurControls) Color.White.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant,
-                            amplitude = amplitudeLambda
-                        )
-                    }
-
-                    val infiniteTransition = rememberInfiniteTransition(label = "thumbRotation")
-                    val rotation by infiniteTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 360f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(2000, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart
-                        ),
-                        label = "thumbRotation"
-                    )
-
-                    val progressSliderState = remember { SliderState(progress.coerceIn(0f, 1f)) }
-                    LaunchedEffect(progress) {
-                        progressSliderState.value = progress.coerceIn(0f, 1f)
-                    }
-
-                    Slider(
-                        state = progressSliderState,
-                        onValueChange = onProgressChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        thumb = { _ ->
-                            Box(
-                                modifier = Modifier
-                                    .size(if (isFloatingWindow) 11.dp else 14.dp)
-                                    .graphicsLayer {
-                                        rotationZ = if (isPlaying) rotation else 0f
-                                    }
-                                    .background(color = if (useBlurControls) Color.White else MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(if (isFloatingWindow) 4.dp else 5.dp))
-                            )
-                        },
-                        colors = SliderDefaults.colors(
-                            activeTrackColor = Color.Transparent,
-                            inactiveTrackColor = Color.Transparent
-                        )
-                    )
-                }
+                com.demonlab.lune.ui.components.TrackProgressBar(
+                    progress = progress,
+                    onProgressChange = onProgressChange,
+                    style = settingsManager.progressBarStyle,
+                    isPlaying = isPlaying,
+                    activeColor = if (useBlurControls) Color.White else MaterialTheme.colorScheme.primary,
+                    trackColor = if (useBlurControls) Color.White.copy(alpha = 0.28f) else MaterialTheme.colorScheme.surfaceVariant,
+                    songSeed = song.id,
+                    compact = isFloatingWindow,
+                    barHeight = if (isFloatingWindow) 24.dp else 32.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp)
+                )
 
                 Row(
                     modifier = Modifier

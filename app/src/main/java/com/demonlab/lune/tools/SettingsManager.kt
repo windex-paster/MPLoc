@@ -292,21 +292,43 @@ class SettingsManager(context: Context) {
         get() = prefs.getBoolean("widget_use_solid_background", false)
         set(value) = prefs.edit().putBoolean("widget_use_solid_background", value).apply()
 
+    // 0 = Blur Art, 1 = Dynamic Gradient, 2 = Frosted Glass, 3 = Solid Color
+    var widgetBackgroundMode: Int
+        get() = prefs.getInt("widget_background_mode", if (widgetUseSolidBackground) 3 else 0)
+        set(value) {
+            prefs.edit()
+                .putInt("widget_background_mode", value)
+                .putBoolean("widget_use_solid_background", value == 3)
+                .apply()
+        }
+
     var widgetLightBackgroundColor: Int
-        get() = prefs.getInt("widget_light_background_color", 0xFFFFFFFF.toInt())
+        get() = prefs.getInt("widget_light_background_color", 0xFFF7F7FA.toInt())
         set(value) = prefs.edit().putInt("widget_light_background_color", value).apply()
 
     var widgetDarkBackgroundColor: Int
-        get() = prefs.getInt("widget_dark_background_color", 0xFF1E1E24.toInt())
+        get() = prefs.getInt("widget_dark_background_color", 0xFF141418.toInt())
         set(value) = prefs.edit().putInt("widget_dark_background_color", value).apply()
 
     var widgetBackgroundDarkness: Float
-        get() = prefs.getFloat("widget_background_darkness", 0.50f)
+        get() = prefs.getFloat("widget_background_darkness", 0.45f)
         set(value) = prefs.edit().putFloat("widget_background_darkness", value).apply()
 
     var widgetBackgroundBlur: Int
         get() = prefs.getInt("widget_background_blur", 50)
         set(value) = prefs.edit().putInt("widget_background_blur", value).apply()
+
+    var widgetBackgroundOpacity: Float
+        get() = prefs.getFloat("widget_background_opacity", 0.92f)
+        set(value) = prefs.edit().putFloat("widget_background_opacity", value).apply()
+
+    var widgetCornerRadius: Int
+        get() = prefs.getInt("widget_corner_radius", 26)
+        set(value) = prefs.edit().putInt("widget_corner_radius", value).apply()
+
+    var widgetShowBorder: Boolean
+        get() = prefs.getBoolean("widget_show_border", true)
+        set(value) = prefs.edit().putBoolean("widget_show_border", value).apply()
 
     var widgetCircularCover: Boolean
         get() = prefs.getBoolean("widget_circular_cover", false)
@@ -315,6 +337,85 @@ class SettingsManager(context: Context) {
     var widgetVinylCover: Boolean
         get() = prefs.getBoolean("widget_vinyl_cover", false)
         set(value) = prefs.edit().putBoolean("widget_vinyl_cover", value).apply()
+
+    // 0 = Rounded, 1 = Square, 2 = Circular, 3 = Vinyl
+    var widgetCoverStyle: Int
+        get() = prefs.getInt(
+            "widget_cover_style",
+            when {
+                widgetCircularCover && widgetVinylCover -> 3
+                widgetCircularCover -> 2
+                else -> 0
+            }
+        )
+        set(value) {
+            prefs.edit()
+                .putInt("widget_cover_style", value)
+                .putBoolean("widget_circular_cover", value == 2 || value == 3)
+                .putBoolean("widget_vinyl_cover", value == 3)
+                .apply()
+        }
+
+    var widgetCoverCornerRadius: Int
+        get() = prefs.getInt("widget_cover_corner_radius", 16)
+        set(value) = prefs.edit().putInt("widget_cover_corner_radius", value).apply()
+
+    // 0 = Dynamic from Art, 1 = Monochrome, 2 = Custom Color
+    var widgetAccentMode: Int
+        get() = prefs.getInt("widget_accent_mode", 0)
+        set(value) = prefs.edit().putInt("widget_accent_mode", value).apply()
+
+    var widgetCustomAccentColor: Int
+        get() = prefs.getInt("widget_custom_accent_color", 0xFF93C5FD.toInt())
+        set(value) = prefs.edit().putInt("widget_custom_accent_color", value).apply()
+
+    var widgetShowProgress: Boolean
+        get() = prefs.getBoolean("widget_show_progress", true)
+        set(value) = prefs.edit().putBoolean("widget_show_progress", value).apply()
+
+    var widgetShowFavorite: Boolean
+        get() = prefs.getBoolean("widget_show_favorite", true)
+        set(value) = prefs.edit().putBoolean("widget_show_favorite", value).apply()
+
+    // 0 = Minimal (icon only), 1 = Filled Accent Circle, 2 = Glass Circle
+    var widgetPlayButtonStyle: Int
+        get() = prefs.getInt("widget_play_button_style", 1)
+        set(value) = prefs.edit().putInt("widget_play_button_style", value).apply()
+
+    // 0 = Compact, 1 = Standard, 2 = Large
+    var widgetTextScale: Int
+        get() = prefs.getInt("widget_text_scale", 1)
+        set(value) = prefs.edit().putInt("widget_text_scale", value).apply()
+
+    // 0 = Center, 1 = Start (Left)
+    var widgetTextAlignment: Int
+        get() = prefs.getInt("widget_text_alignment", 0)
+        set(value) = prefs.edit().putInt("widget_text_alignment", value).apply()
+
+    fun resetWidgetSettings() {
+        prefs.edit()
+            .putBoolean("widget_use_solid_background", false)
+            .putInt("widget_background_mode", 0)
+            .putInt("widget_light_background_color", 0xFFF7F7FA.toInt())
+            .putInt("widget_dark_background_color", 0xFF141418.toInt())
+            .putFloat("widget_background_darkness", 0.45f)
+            .putInt("widget_background_blur", 50)
+            .putFloat("widget_background_opacity", 0.92f)
+            .putInt("widget_corner_radius", 26)
+            .putBoolean("widget_show_border", true)
+            .putBoolean("widget_circular_cover", false)
+            .putBoolean("widget_vinyl_cover", false)
+            .putInt("widget_cover_style", 0)
+            .putInt("widget_cover_corner_radius", 16)
+            .putInt("widget_accent_mode", 0)
+            .putInt("widget_custom_accent_color", 0xFF93C5FD.toInt())
+            .putBoolean("widget_show_progress", true)
+            .putBoolean("widget_show_favorite", true)
+            .putInt("widget_play_button_style", 1)
+            .putInt("widget_text_scale", 1)
+            .putInt("widget_text_alignment", 0)
+            .apply()
+    }
 
     var hiddenSectionTabs: Set<String>
         get() = prefs.getStringSet("hidden_section_tabs", emptySet()) ?: emptySet()

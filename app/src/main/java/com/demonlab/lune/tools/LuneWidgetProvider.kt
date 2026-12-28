@@ -4,45 +4,48 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.graphics.*
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.widget.RemoteViews
-import android.media.AudioManager
-import android.media.AudioDeviceInfo
-import android.os.Build
-import com.demonlab.lune.R
-import com.demonlab.lune.ui.activities.Lune
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
-
-import android.content.ContentUris
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.RemoteViews
+import com.demonlab.lune.R
+import com.demonlab.lune.ui.activities.Lune
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlin.math.max
+import kotlin.math.min
 
-class LuneWidgetProvider : AppWidgetProvider() {
+enum class WidgetVariant {
+    CLASSIC,
+    PILL,
+    ART_CARD,
+    VINYL
+}
+
+open class BaseLuneWidgetProvider(private val variant: WidgetVariant) : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        val pendingResult = try { goAsync() } catch (e: Exception) { null }
+        val pendingResult = try { goAsync() } catch (_: Exception) { null }
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 for (appWidgetId in appWidgetIds) {
-                    updateAppWidget(context, appWidgetManager, appWidgetId)
+                    LuneWidgetProvider.updateAppWidget(context, appWidgetManager, appWidgetId, variant)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
                 try {
                     pendingResult?.finish()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+                } catch (_: Exception) {}
             }
         }
     }
@@ -50,11 +53,24 @@ class LuneWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == "com.demonlab.lune.WIDGET_UPDATE") {
-            val appWidgetManager = AppWidgetManager.getInstance(context)
-            val componentName = ComponentName(context, LuneWidgetProvider::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
-            if (appWidgetIds != null && appWidgetIds.isNotEmpty()) {
-                onUpdate(context, appWidgetManager, appWidgetIds)
+            val pendingResult = try { goAsync() } catch (_: Exception) { null }
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val appWidgetManager = AppWidgetManager.getInstance(context)
+                    val componentName = ComponentName(context, this@BaseLuneWidgetProvider::class.java)
+                    val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+                    if (appWidgetIds != null && appWidgetIds.isNotEmpty()) {
+                        for (appWidgetId in appWidgetIds) {
+                            LuneWidgetProvider.updateAppWidget(context, appWidgetManager, appWidgetId, variant)
+                        }
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                } finally {
+                    try {
+                        pendingResult?.finish()
+                    } catch (_: Exception) {}
+                }
             }
         }
     }
@@ -66,61 +82,75 @@ class LuneWidgetProvider : AppWidgetProvider() {
         newOptions: android.os.Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        val pendingResult = try { goAsync() } catch (e: Exception) { null }
+        val pendingResult = try { goAsync() } catch (_: Exception) { null }
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                updateAppWidget(context, appWidgetManager, appWidgetId)
+                LuneWidgetProvider.updateAppWidget(context, appWidgetManager, appWidgetId, variant)
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
                 try {
                     pendingResult?.finish()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+                } catch (_: Exception) {}
             }
         }
     }
+}
+
+class LunePillWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.PILL)
+
+class LuneArtCardWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.ART_CARD)
+
+class LuneVinylWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.VINYL)
+
+class LuneWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.CLASSIC) {
 
     companion object {
 
-        fun applyWidgetStyling(
+        val ALL_PROVIDERS: List<Pair<Class<out AppWidgetProvider>, WidgetVariant>> = listOf(
+            LuneWidgetProvider::class.java to WidgetVariant.CLASSIC,
+            LunePillWidgetProvider::class.java to WidgetVariant.PILL,
+            LuneArtCardWidgetProvider::class.java to WidgetVariant.ART_CARD,
+            LuneVinylWidgetProvider::class.java to WidgetVariant.VINYL
+        )
+
+        fun hasAnyWidgets(context: Context): Boolean {
+            val manager = AppWidgetManager.getInstance(context)
+            return ALL_PROVIDERS.any { (cls, _) ->
+                val ids = manager.getAppWidgetIds(ComponentName(context, cls))
+                ids != null && ids.isNotEmpty()
+            }
+        }
+
+        fun updateAllWidgets(
             context: Context,
-            views: RemoteViews,
-            settingsManager: SettingsManager
+            song: Song?,
+            isPlaying: Boolean,
+            progress: Float,
+            preloadedArt: Bitmap? = null
         ) {
-            val isNight = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-            val isSolid = settingsManager.widgetUseSolidBackground
-            val solidColor = if (isNight) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-            val isLightBg = isSolid && isColorLight(solidColor)
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val settingsManager = SettingsManager.getInstance(context)
+            val art = preloadedArt ?: if (song != null) {
+                runBlocking(Dispatchers.IO) { fetchAlbumArt(context, song) }
+            } else null
 
-            if (isLightBg) {
-                val darkText = android.graphics.Color.parseColor("#151515")
-                val darkSubtext = android.graphics.Color.parseColor("#555555")
-                views.setTextColor(R.id.widget_title, darkText)
-                views.setTextColor(R.id.widget_artist, darkSubtext)
-                views.setInt(R.id.widget_prev, "setColorFilter", darkText)
-                views.setInt(R.id.widget_play_pause, "setColorFilter", darkText)
-                views.setInt(R.id.widget_next, "setColorFilter", darkText)
-            } else {
-                val white = android.graphics.Color.WHITE
-                val subtext = android.graphics.Color.parseColor("#D0D0D0")
-                views.setTextColor(R.id.widget_title, white)
-                views.setTextColor(R.id.widget_artist, subtext)
-                views.setInt(R.id.widget_prev, "setColorFilter", white)
-                views.setInt(R.id.widget_play_pause, "setColorFilter", white)
-                views.setInt(R.id.widget_next, "setColorFilter", white)
-            }
-
-            if (settingsManager.widgetCircularCover) {
-                views.setInt(R.id.cover_container, "setBackgroundResource", R.drawable.widget_cover_circle_shape)
-            } else {
-                views.setInt(R.id.cover_container, "setBackgroundResource", R.drawable.widget_cover_shape)
-            }
-
-            if (isSolid) {
-                views.setImageViewBitmap(R.id.widget_blur_bg, getSolidColorBitmap(solidColor))
-                views.setViewVisibility(R.id.widget_blur_bg, android.view.View.VISIBLE)
+            for ((cls, variant) in ALL_PROVIDERS) {
+                val ids = appWidgetManager.getAppWidgetIds(ComponentName(context, cls))
+                if (ids == null || ids.isEmpty()) continue
+                for (id in ids) {
+                    updateAppWidgetWithState(
+                        context = context,
+                        appWidgetManager = appWidgetManager,
+                        appWidgetId = id,
+                        variant = variant,
+                        song = song,
+                        isPlaying = isPlaying,
+                        progress = progress,
+                        art = art,
+                        settingsManager = settingsManager
+                    )
+                }
             }
         }
 
@@ -171,90 +201,28 @@ class LuneWidgetProvider : AppWidgetProvider() {
             )
         }
 
-        fun getWidgetLayoutResId(context: Context, options: android.os.Bundle): Int {
-            val dims = getWidgetDimensions(context, options)
-            return when {
-                !dims.isSingleRow && dims.isTwoColumns -> R.layout.lune_widget_layout_2x2
-                !dims.isSingleRow && dims.isThreeColumns -> R.layout.lune_widget_layout_2x3
-                else -> R.layout.lune_widget_layout
+        fun getWidgetLayoutResId(context: Context, options: android.os.Bundle, variant: WidgetVariant = WidgetVariant.CLASSIC): Int {
+            return when (variant) {
+                WidgetVariant.PILL -> R.layout.lune_widget_pill_layout
+                WidgetVariant.ART_CARD -> R.layout.lune_widget_art_card_layout
+                WidgetVariant.VINYL -> R.layout.lune_widget_vinyl_layout
+                WidgetVariant.CLASSIC -> {
+                    val dims = getWidgetDimensions(context, options)
+                    when {
+                        !dims.isSingleRow && dims.isTwoColumns -> R.layout.lune_widget_layout_2x2
+                        !dims.isSingleRow && dims.isThreeColumns -> R.layout.lune_widget_layout_2x3
+                        else -> R.layout.lune_widget_layout
+                    }
+                }
             }
         }
 
-        fun getWidgetLayoutResId(options: android.os.Bundle): Int {
-            val colSpan = options.getInt("semAppWidgetColumnSpan", -1)
-            val rowSpan = options.getInt("semAppWidgetRowSpan", -1)
-            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-
-            val isSingleRow = if (rowSpan > 0) rowSpan == 1 else (minHeight in 1..94)
-            val isTwoColumns = if (colSpan > 0) colSpan <= 2 else (minWidth in 1..169)
-            val isThreeColumns = if (colSpan > 0) colSpan == 3 else (minWidth in 170..245)
-
-            return when {
-                !isSingleRow && isTwoColumns -> R.layout.lune_widget_layout_2x2
-                !isSingleRow && isThreeColumns -> R.layout.lune_widget_layout_2x3
-                else -> R.layout.lune_widget_layout
-            }
-        }
-
-        fun applyWidgetResponsiveLayout(context: Context, views: RemoteViews, options: android.os.Bundle) {
-            val dims = getWidgetDimensions(context, options)
-
-            // Song title & artist: visible in 2-row widgets (2x4, 2x3, 2x2)
-            if (dims.isSingleRow) {
-                views.setViewVisibility(R.id.widget_title, android.view.View.GONE)
-                views.setViewVisibility(R.id.widget_artist, android.view.View.GONE)
-            } else {
-                views.setViewVisibility(R.id.widget_title, android.view.View.VISIBLE)
-                views.setViewVisibility(R.id.widget_artist, android.view.View.VISIBLE)
-            }
-
-            // Playback controls: all 3 controls (Previous, Play/Pause, Next) are visible in 4x2, 4x1, 3x2, 3x1, 2x2.
-            // Only in 1x2 (1 row, 2 cols), Previous and Next are hidden.
-            if (dims.isSingleRow && dims.isTwoColumns) {
-                views.setViewVisibility(R.id.widget_prev, android.view.View.GONE)
-                views.setViewVisibility(R.id.widget_next, android.view.View.GONE)
-            } else {
-                views.setViewVisibility(R.id.widget_prev, android.view.View.VISIBLE)
-                views.setViewVisibility(R.id.widget_next, android.view.View.VISIBLE)
-            }
-
-            views.setImageViewResource(R.id.widget_prev, R.drawable.ic_widget_prev)
-            views.setImageViewResource(R.id.widget_next, R.drawable.ic_widget_next)
-        }
-
-        fun applyWidgetResponsiveLayout(views: RemoteViews, options: android.os.Bundle) {
-            val colSpan = options.getInt("semAppWidgetColumnSpan", -1)
-            val rowSpan = options.getInt("semAppWidgetRowSpan", -1)
-            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-
-            val isSingleRow = if (rowSpan > 0) rowSpan == 1 else (minHeight in 1..94)
-            val isTwoColumns = if (colSpan > 0) colSpan <= 2 else (minWidth in 1..169)
-
-            // Song title & artist: visible in 2-row widgets (2x4, 2x3, 2x2)
-            if (isSingleRow) {
-                views.setViewVisibility(R.id.widget_title, android.view.View.GONE)
-                views.setViewVisibility(R.id.widget_artist, android.view.View.GONE)
-            } else {
-                views.setViewVisibility(R.id.widget_title, android.view.View.VISIBLE)
-                views.setViewVisibility(R.id.widget_artist, android.view.View.VISIBLE)
-            }
-
-            // Playback controls: in 1x2 (1 row, 2 cols), only Play/Pause is shown. In 2x2, 2x3, 2x4, 1x3, 1x4, all 3 are shown.
-            if (isSingleRow && isTwoColumns) {
-                views.setViewVisibility(R.id.widget_prev, android.view.View.GONE)
-                views.setViewVisibility(R.id.widget_next, android.view.View.GONE)
-            } else {
-                views.setViewVisibility(R.id.widget_prev, android.view.View.VISIBLE)
-                views.setViewVisibility(R.id.widget_next, android.view.View.VISIBLE)
-            }
-
-            views.setImageViewResource(R.id.widget_prev, R.drawable.ic_widget_prev)
-            views.setImageViewResource(R.id.widget_next, R.drawable.ic_widget_next)
-        }
-
-        fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
+        fun updateAppWidget(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int,
+            variant: WidgetVariant = WidgetVariant.CLASSIC
+        ) {
             val playbackManager = PlaybackManager.getInstance(context)
             if (playbackManager.currentSong == null && !playbackManager.stateRestored) {
                 try {
@@ -265,72 +233,226 @@ class LuneWidgetProvider : AppWidgetProvider() {
             }
             val currentSong = playbackManager.currentSong
             val isPlaying = playbackManager.isPlaying
+            val progress = playbackManager.getProgress().coerceIn(0f, 1f)
             val settingsManager = SettingsManager.getInstance(context)
+            val art = if (currentSong != null) {
+                runBlocking(Dispatchers.IO) { fetchAlbumArt(context, currentSong) }
+            } else null
 
+            updateAppWidgetWithState(
+                context = context,
+                appWidgetManager = appWidgetManager,
+                appWidgetId = appWidgetId,
+                variant = variant,
+                song = currentSong,
+                isPlaying = isPlaying,
+                progress = progress,
+                art = art,
+                settingsManager = settingsManager
+            )
+        }
+
+        fun updateAppWidgetWithState(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int,
+            variant: WidgetVariant,
+            song: Song?,
+            isPlaying: Boolean,
+            progress: Float,
+            art: Bitmap?,
+            settingsManager: SettingsManager
+        ) {
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-            val layoutResId = getWidgetLayoutResId(context, options)
+            val layoutResId = getWidgetLayoutResId(context, options, variant)
             val views = RemoteViews(context.packageName, layoutResId)
 
-            applyWidgetStyling(context, views, settingsManager)
-            applyWidgetResponsiveLayout(context, views, options)
+            val isNight = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val bgMode = settingsManager.widgetBackgroundMode
+            val baseSolidColor = if (isNight) settingsManager.widgetDarkBackgroundColor else settingsManager.widgetLightBackgroundColor
+            val isLightSurface = when {
+                variant == WidgetVariant.ART_CARD -> false
+                bgMode == 3 || bgMode == 2 -> isColorLight(baseSolidColor)
+                else -> false
+            }
 
+            val primaryText = if (isLightSurface) Color.parseColor("#141416") else Color.WHITE
+            val secondaryText = if (isLightSurface) Color.parseColor("#606068") else Color.parseColor("#D4D4DC")
+            val accentColor = resolveAccentColor(art, settingsManager, isLightSurface)
+            val trackBgColor = if (isLightSurface) Color.argb(42, 20, 20, 22) else Color.argb(66, 255, 255, 255)
+
+            // 1. Render background bitmap with exact corner radius, opacity, mode, and optional hairline border
+            val (bgW, bgH) = when (variant) {
+                WidgetVariant.PILL -> 720 to 150
+                WidgetVariant.ART_CARD -> 540 to 540
+                WidgetVariant.VINYL -> 440 to 460
+                WidgetVariant.CLASSIC -> {
+                    val dims = getWidgetDimensions(context, options)
+                    if (!dims.isSingleRow && dims.isTwoColumns) 420 to 420 else 680 to 320
+                }
+            }
+            val bgBitmap = renderWidgetBackgroundBitmap(
+                variant = variant,
+                art = art,
+                settingsManager = settingsManager,
+                baseSolidColor = baseSolidColor,
+                isLightSurface = isLightSurface,
+                width = bgW,
+                height = bgH
+            )
+            views.setImageViewBitmap(R.id.widget_blur_bg, bgBitmap)
+            views.setViewVisibility(R.id.widget_blur_bg, View.VISIBLE)
+
+            // 2. Text content, scaling, alignment, colors
+            val titleText = song?.title ?: context.getString(R.string.no_song_playing)
+            val artistText = song?.artist ?: ""
+            views.setTextViewText(R.id.widget_title, titleText)
+            views.setTextViewText(R.id.widget_artist, artistText)
+            views.setTextColor(R.id.widget_title, primaryText)
+            views.setTextColor(R.id.widget_artist, secondaryText)
+
+            val scaleMult = when (settingsManager.widgetTextScale) {
+                0 -> 0.88f
+                2 -> 1.14f
+                else -> 1.0f
+            }
+            val (baseTitleSp, baseArtistSp) = when (variant) {
+                WidgetVariant.PILL -> 14f to 11.5f
+                WidgetVariant.ART_CARD -> 17.5f to 13f
+                WidgetVariant.VINYL -> 13.5f to 11f
+                WidgetVariant.CLASSIC -> {
+                    val dims = getWidgetDimensions(context, options)
+                    when {
+                        !dims.isSingleRow && dims.isTwoColumns -> 13f to 11f
+                        !dims.isSingleRow && dims.isThreeColumns -> 15f to 12f
+                        else -> 17f to 13f
+                    }
+                }
+            }
+            views.setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, baseTitleSp * scaleMult)
+            views.setTextViewTextSize(R.id.widget_artist, TypedValue.COMPLEX_UNIT_SP, baseArtistSp * scaleMult)
+
+            if (variant == WidgetVariant.CLASSIC || variant == WidgetVariant.ART_CARD) {
+                val gravity = if (settingsManager.widgetTextAlignment == 1) Gravity.START else Gravity.CENTER_HORIZONTAL
+                views.setInt(R.id.widget_title, "setGravity", gravity)
+                views.setInt(R.id.widget_artist, "setGravity", gravity)
+            }
+
+            // 3. Cover art (for layouts that have widget_cover)
+            if (variant != WidgetVariant.ART_CARD) {
+                val sourceArt = art ?: decodeFallbackLogoBitmap(context)
+                val coverBitmap = if (variant == WidgetVariant.VINYL) {
+                    getVinylRecordBitmap(sourceArt, size = 360)
+                } else {
+                    when (settingsManager.widgetCoverStyle) {
+                        1 -> getSquareScaledBitmap(sourceArt, maxDim = 360)
+                        2 -> getCircularBitmap(sourceArt, maxDim = 360)
+                        3 -> getVinylRecordBitmap(sourceArt, size = 360)
+                        else -> getRoundedSquareBitmap(
+                            bitmap = sourceArt,
+                            maxDim = 360,
+                            cornerRadiusPx = (settingsManager.widgetCoverCornerRadius * 3.4f).toInt().coerceIn(8, 120)
+                        )
+                    }
+                }
+                views.setImageViewBitmap(R.id.widget_cover, coverBitmap)
+            }
+
+            // 4. Progress bar bitmap
+            if (settingsManager.widgetShowProgress && song != null) {
+                views.setViewVisibility(R.id.widget_progress_img, View.VISIBLE)
+                views.setImageViewBitmap(
+                    R.id.widget_progress_img,
+                    renderProgressBarBitmap(
+                        progress = progress,
+                        activeColor = accentColor,
+                        trackColor = trackBgColor
+                    )
+                )
+            } else {
+                views.setViewVisibility(R.id.widget_progress_img, View.GONE)
+            }
+
+            // 5. Transport buttons & Play button style
+            views.setImageViewResource(R.id.widget_prev, R.drawable.ic_widget_prev)
+            views.setImageViewResource(R.id.widget_next, R.drawable.ic_widget_next)
+            views.setImageViewResource(
+                R.id.widget_play_pause,
+                if (isPlaying && song != null) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
+            )
+            views.setInt(R.id.widget_prev, "setColorFilter", primaryText)
+            views.setInt(R.id.widget_next, "setColorFilter", primaryText)
+
+            when (settingsManager.widgetPlayButtonStyle) {
+                1 -> {
+                    // Filled accent circle
+                    views.setViewVisibility(R.id.widget_play_bg, View.VISIBLE)
+                    views.setImageViewBitmap(R.id.widget_play_bg, renderCircleButtonBitmap(accentColor, borderColor = null))
+                    val iconTint = if (isColorLight(accentColor)) Color.parseColor("#141416") else Color.WHITE
+                    views.setInt(R.id.widget_play_pause, "setColorFilter", iconTint)
+                }
+                2 -> {
+                    // Glass circle
+                    views.setViewVisibility(R.id.widget_play_bg, View.VISIBLE)
+                    val glassFill = if (isLightSurface) Color.argb(30, 20, 20, 22) else Color.argb(44, 255, 255, 255)
+                    val glassBorder = if (isLightSurface) Color.argb(46, 20, 20, 22) else Color.argb(72, 255, 255, 255)
+                    views.setImageViewBitmap(R.id.widget_play_bg, renderCircleButtonBitmap(glassFill, borderColor = glassBorder))
+                    views.setInt(R.id.widget_play_pause, "setColorFilter", primaryText)
+                }
+                else -> {
+                    // Minimal (icon only)
+                    views.setViewVisibility(R.id.widget_play_bg, View.GONE)
+                    views.setInt(R.id.widget_play_pause, "setColorFilter", primaryText)
+                }
+            }
+
+            // 6. Favorite heart button (present on Classic 4x2, 2x3, Pill, Art Card, Vinyl)
+            val hasFavoriteView = layoutResId != R.layout.lune_widget_layout_2x2
+            if (hasFavoriteView) {
+                val showFav = settingsManager.widgetShowFavorite && song != null
+                views.setViewVisibility(R.id.widget_favorite, if (showFav) View.VISIBLE else View.GONE)
+                if (showFav) {
+                    val isFav = song?.isFavorite == true
+                    views.setImageViewResource(
+                        R.id.widget_favorite,
+                        if (isFav) R.drawable.ic_widget_heart_filled else R.drawable.ic_widget_heart_outline
+                    )
+                    views.setInt(
+                        R.id.widget_favorite,
+                        "setColorFilter",
+                        if (isFav) accentColor else secondaryText
+                    )
+                    views.setOnClickPendingIntent(R.id.widget_favorite, getServicePendingIntent(context, MusicService.ACTION_FAVORITE))
+                }
+            }
+
+            // 7. Responsive visibility for Classic 1-row
+            if (variant == WidgetVariant.CLASSIC) {
+                val dims = getWidgetDimensions(context, options)
+                if (dims.isSingleRow) {
+                    views.setViewVisibility(R.id.widget_title, View.GONE)
+                    views.setViewVisibility(R.id.widget_artist, View.GONE)
+                    views.setViewVisibility(R.id.widget_progress_img, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.widget_title, View.VISIBLE)
+                    views.setViewVisibility(R.id.widget_artist, View.VISIBLE)
+                }
+                if (dims.isSingleRow && dims.isTwoColumns) {
+                    views.setViewVisibility(R.id.widget_prev, View.GONE)
+                    views.setViewVisibility(R.id.widget_next, View.GONE)
+                    if (hasFavoriteView) views.setViewVisibility(R.id.widget_favorite, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.widget_prev, View.VISIBLE)
+                    views.setViewVisibility(R.id.widget_next, View.VISIBLE)
+                }
+            }
+
+            // 8. Click intents
             val openAppIntent = Intent(context, Lune::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
             }
             val openAppPendingIntent = PendingIntent.getActivity(context, 0, openAppIntent, PendingIntent.FLAG_IMMUTABLE)
             views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
-
-            if (currentSong != null) {
-                views.setTextViewText(R.id.widget_title, currentSong.title)
-                views.setTextViewText(R.id.widget_artist, currentSong.artist)
-
-                views.setImageViewResource(R.id.widget_play_pause,
-                    if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
-
-                val art = runBlocking(Dispatchers.IO) {
-                    fetchAlbumArt(context, currentSong)
-                }
-                if (art != null) {
-                    val coverBitmap = when {
-                        settingsManager.widgetCircularCover && settingsManager.widgetVinylCover ->
-                            getVinylRecordBitmap(art)
-                        settingsManager.widgetCircularCover ->
-                            getCircularBitmap(art)
-                        else ->
-                            getSquareScaledBitmap(art)
-                    }
-                    views.setImageViewBitmap(R.id.widget_cover, coverBitmap)
-
-                    if (!settingsManager.widgetUseSolidBackground) {
-                        val blurRadius = (settingsManager.widgetBackgroundBlur * 0.5f).toInt().coerceIn(3, 50)
-                        val blurBitmap = getBlurredBitmap(
-                            context,
-                            art,
-                            blurRadius,
-                            28,
-                            settingsManager.widgetBackgroundDarkness
-                        )
-                        views.setImageViewBitmap(R.id.widget_blur_bg, blurBitmap)
-                        views.setViewVisibility(R.id.widget_blur_bg, android.view.View.VISIBLE)
-                    }
-                } else {
-                    views.setImageViewResource(R.id.widget_cover, R.drawable.mploc_artwork_fallback)
-                    if (!settingsManager.widgetUseSolidBackground) {
-                        views.setViewVisibility(R.id.widget_blur_bg, android.view.View.GONE)
-                    }
-                }
-            } else {
-                views.setTextViewText(R.id.widget_title, context.getString(R.string.no_song_playing))
-                views.setTextViewText(R.id.widget_artist, "")
-
-
-                views.setImageViewResource(R.id.widget_play_pause, R.drawable.ic_widget_play)
-                views.setImageViewResource(R.id.widget_cover, R.drawable.mploc_artwork_fallback)
-                if (!settingsManager.widgetUseSolidBackground) {
-                    views.setViewVisibility(R.id.widget_blur_bg, android.view.View.GONE)
-                }
-            }
-
             views.setOnClickPendingIntent(R.id.widget_play_pause, getServicePendingIntent(context, MusicService.ACTION_PLAY_PAUSE))
             views.setOnClickPendingIntent(R.id.widget_prev, getServicePendingIntent(context, MusicService.ACTION_PREVIOUS))
             views.setOnClickPendingIntent(R.id.widget_next, getServicePendingIntent(context, MusicService.ACTION_NEXT))
@@ -408,40 +530,324 @@ class LuneWidgetProvider : AppWidgetProvider() {
             return bitmap
         }
 
+        private fun decodeFallbackLogoBitmap(context: Context): Bitmap {
+            val bmp = Bitmap.createBitmap(320, 320, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#141418") }
+            canvas.drawRect(0f, 0f, 320f, 320f, bgPaint)
+            try {
+                val drawable = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.mploc_logo_transparent)
+                if (drawable != null) {
+                    val pad = 54
+                    drawable.setBounds(pad, pad, 320 - pad, 320 - pad)
+                    drawable.draw(canvas)
+                }
+            } catch (_: Exception) {}
+            return bmp
+        }
+
         fun isColorLight(color: Int): Boolean {
-            val darkness = 1 - (0.299 * android.graphics.Color.red(color) + 0.587 * android.graphics.Color.green(color) + 0.114 * android.graphics.Color.blue(color)) / 255
+            val darkness = 1 - (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255
             return darkness < 0.45
         }
 
-        fun getSolidColorBitmap(color: Int, width: Int = 360, height: Int = 200, cornerRadius: Int = 28): Bitmap {
+        fun extractPaletteColors(bitmap: Bitmap?): Pair<Int, Int> {
+            if (bitmap == null) return Color.parseColor("#2A2A35") to Color.parseColor("#111116")
+            return try {
+                val small = Bitmap.createScaledBitmap(bitmap, 24, 24, true)
+                var rSum = 0L; var gSum = 0L; var bSum = 0L; var count = 0
+                var bestColor = Color.parseColor("#93C5FD")
+                var bestScore = -1f
+                val hsv = FloatArray(3)
+                for (y in 0 until small.height) {
+                    for (x in 0 until small.width) {
+                        val px = small.getPixel(x, y)
+                        val r = Color.red(px)
+                        val g = Color.green(px)
+                        val b = Color.blue(px)
+                        rSum += r; gSum += g; bSum += b; count++
+                        Color.RGBToHSV(r, g, b, hsv)
+                        val score = hsv[1] * 1.4f + (1f - kotlin.math.abs(hsv[2] - 0.65f))
+                        if (hsv[2] in 0.22f..0.92f && score > bestScore) {
+                            bestScore = score
+                            bestColor = px
+                        }
+                    }
+                }
+                if (small != bitmap) small.recycle()
+                val avg = if (count > 0) Color.rgb((rSum / count).toInt(), (gSum / count).toInt(), (bSum / count).toInt())
+                else Color.parseColor("#252530")
+                bestColor to avg
+            } catch (_: Exception) {
+                Color.parseColor("#2A2A35") to Color.parseColor("#111116")
+            }
+        }
+
+        fun resolveAccentColor(art: Bitmap?, settingsManager: SettingsManager, isLightSurface: Boolean): Int {
+            return when (settingsManager.widgetAccentMode) {
+                1 -> if (isLightSurface) Color.parseColor("#141416") else Color.WHITE
+                2 -> settingsManager.widgetCustomAccentColor
+                else -> {
+                    if (art == null) {
+                        if (isLightSurface) Color.parseColor("#141416") else Color.WHITE
+                    } else {
+                        val (vibrant, _) = extractPaletteColors(art)
+                        val hsv = FloatArray(3)
+                        Color.colorToHSV(vibrant, hsv)
+                        if (isLightSurface) {
+                            hsv[2] = hsv[2].coerceAtMost(0.55f)
+                            hsv[1] = hsv[1].coerceAtLeast(0.45f)
+                        } else {
+                            hsv[2] = hsv[2].coerceAtLeast(0.76f)
+                            hsv[1] = hsv[1].coerceIn(0.25f, 0.72f)
+                        }
+                        Color.HSVToColor(hsv)
+                    }
+                }
+            }
+        }
+
+        fun renderWidgetBackgroundBitmap(
+            variant: WidgetVariant,
+            art: Bitmap?,
+            settingsManager: SettingsManager,
+            baseSolidColor: Int,
+            isLightSurface: Boolean,
+            width: Int,
+            height: Int
+        ): Bitmap {
             val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
-            val paint = Paint().apply {
-                isAntiAlias = true
-                this.color = color
+            val rect = RectF(0f, 0f, width.toFloat(), height.toFloat())
+            val radiusPx = (settingsManager.widgetCornerRadius * 2.2f).coerceIn(12f, min(width, height) / 2f)
+            val path = Path().apply { addRoundRect(rect, radiusPx, radiusPx, Path.Direction.CW) }
+
+            val saveCount = canvas.save()
+            canvas.clipPath(path)
+
+            val opacityAlpha = (settingsManager.widgetBackgroundOpacity.coerceIn(0.15f, 1.0f) * 255).toInt()
+            val darkness = settingsManager.widgetBackgroundDarkness.coerceIn(0f, 0.90f)
+
+            if (variant == WidgetVariant.ART_CARD) {
+                if (art != null) {
+                    val artPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    val srcRect = centerCropSrcRect(art.width, art.height, width, height)
+                    canvas.drawBitmap(art, srcRect, Rect(0, 0, width, height), artPaint)
+                } else {
+                    val gradPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = LinearGradient(
+                            0f, 0f, width.toFloat(), height.toFloat(),
+                            intArrayOf(Color.parseColor("#2A2A34"), Color.parseColor("#141418")),
+                            null,
+                            Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawRect(rect, gradPaint)
+                }
+                // Cinematic bottom readability scrim
+                val topAlpha = (darkness * 85f).toInt().coerceIn(0, 120)
+                val bottomAlpha = (185 + darkness * 65f).toInt().coerceIn(180, 245)
+                val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(
+                        0f, 0f, 0f, height.toFloat(),
+                        intArrayOf(
+                            Color.argb(topAlpha, 10, 10, 14),
+                            Color.argb((topAlpha + 55).coerceAtMost(160), 10, 10, 14),
+                            Color.argb(bottomAlpha, 10, 10, 14)
+                        ),
+                        floatArrayOf(0f, 0.45f, 1f),
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawRect(rect, scrimPaint)
+            } else {
+                when (settingsManager.widgetBackgroundMode) {
+                    1 -> {
+                        // Dynamic gradient extracted from album art
+                        val (vibrant, avg) = extractPaletteColors(art)
+                        val c1 = darkenColor(vibrant, 0.35f + darkness * 0.45f)
+                        val c2 = darkenColor(avg, 0.50f + darkness * 0.40f)
+                        val c3 = Color.parseColor("#101014")
+                        val gradPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            alpha = opacityAlpha
+                            shader = LinearGradient(
+                                0f, 0f, width.toFloat(), height.toFloat(),
+                                intArrayOf(c1, c2, c3),
+                                floatArrayOf(0f, 0.55f, 1f),
+                                Shader.TileMode.CLAMP
+                            )
+                        }
+                        canvas.drawRect(rect, gradPaint)
+                    }
+                    2 -> {
+                        // Frosted glass over launcher wallpaper
+                        val glassAlpha = (opacityAlpha * 0.62f).toInt().coerceIn(38, 220)
+                        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.argb(glassAlpha, Color.red(baseSolidColor), Color.green(baseSolidColor), Color.blue(baseSolidColor))
+                        }
+                        canvas.drawRect(rect, basePaint)
+                        val sheenColor = if (isLightSurface) Color.WHITE else Color.WHITE
+                        val sheenAlpha = if (isLightSurface) 72 else 34
+                        val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            shader = LinearGradient(
+                                0f, 0f, width.toFloat() * 0.8f, height.toFloat(),
+                                intArrayOf(
+                                    Color.argb(sheenAlpha, Color.red(sheenColor), Color.green(sheenColor), Color.blue(sheenColor)),
+                                    Color.argb(0, 255, 255, 255)
+                                ),
+                                null,
+                                Shader.TileMode.CLAMP
+                            )
+                        }
+                        canvas.drawRect(rect, sheenPaint)
+                    }
+                    3 -> {
+                        // Solid customizable color with opacity
+                        val solidPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.argb(opacityAlpha, Color.red(baseSolidColor), Color.green(baseSolidColor), Color.blue(baseSolidColor))
+                        }
+                        canvas.drawRect(rect, solidPaint)
+                    }
+                    else -> {
+                        // Mode 0: Blurred album art
+                        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.argb(opacityAlpha, 20, 20, 24)
+                        }
+                        canvas.drawRect(rect, basePaint)
+                        if (art != null) {
+                            val blurRadius = (settingsManager.widgetBackgroundBlur * 0.45f).toInt().coerceIn(2, 48)
+                            val scale = 120f / max(art.width, art.height).coerceAtLeast(1)
+                            val blurred = fastBlur(art, scale, blurRadius)
+                            val artPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                                alpha = (opacityAlpha * (1f - darkness * 0.55f)).toInt().coerceIn(35, 255)
+                            }
+                            if (blurred != null) {
+                                val src = centerCropSrcRect(blurred.width, blurred.height, width, height)
+                                canvas.drawBitmap(blurred, src, Rect(0, 0, width, height), artPaint)
+                                blurred.recycle()
+                            } else {
+                                val src = centerCropSrcRect(art.width, art.height, width, height)
+                                canvas.drawBitmap(art, src, Rect(0, 0, width, height), artPaint)
+                            }
+                            val scrimAlpha = (darkness * 165f * (opacityAlpha / 255f)).toInt().coerceIn(0, 210)
+                            if (scrimAlpha > 0) {
+                                val scrimPaint = Paint().apply {
+                                    color = Color.argb(scrimAlpha, 0, 0, 0)
+                                }
+                                canvas.drawRect(rect, scrimPaint)
+                            }
+                        }
+                    }
+                }
             }
-            val rectF = RectF(0f, 0f, width.toFloat(), height.toFloat())
-            val roundPx = cornerRadius.toFloat()
-            canvas.drawRoundRect(rectF, roundPx, roundPx, paint)
+
+            canvas.restoreToCount(saveCount)
+
+            // Crisp optional hairline border along outer rounded edge
+            if (settingsManager.widgetShowBorder) {
+                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2.5f
+                    color = if (isLightSurface) Color.argb(34, 20, 20, 24) else Color.argb(52, 255, 255, 255)
+                }
+                val inset = 1.5f
+                canvas.drawRoundRect(
+                    RectF(inset, inset, width - inset, height - inset),
+                    (radiusPx - inset).coerceAtLeast(4f),
+                    (radiusPx - inset).coerceAtLeast(4f),
+                    borderPaint
+                )
+            }
+
+            return output
+        }
+
+        private fun centerCropSrcRect(srcW: Int, srcH: Int, dstW: Int, dstH: Int): Rect {
+            val srcAspect = srcW.toFloat() / srcH.coerceAtLeast(1)
+            val dstAspect = dstW.toFloat() / dstH.coerceAtLeast(1)
+            return if (srcAspect > dstAspect) {
+                val cropW = (srcH * dstAspect).toInt().coerceIn(1, srcW)
+                val left = (srcW - cropW) / 2
+                Rect(left, 0, left + cropW, srcH)
+            } else {
+                val cropH = (srcW / dstAspect).toInt().coerceIn(1, srcH)
+                val top = (srcH - cropH) / 2
+                Rect(0, top, srcW, top + cropH)
+            }
+        }
+
+        private fun darkenColor(color: Int, factor: Float): Int {
+            val keep = (1f - factor).coerceIn(0.12f, 1f)
+            return Color.rgb(
+                (Color.red(color) * keep).toInt().coerceIn(0, 255),
+                (Color.green(color) * keep).toInt().coerceIn(0, 255),
+                (Color.blue(color) * keep).toInt().coerceIn(0, 255)
+            )
+        }
+
+        fun renderProgressBarBitmap(
+            progress: Float,
+            activeColor: Int,
+            trackColor: Int,
+            width: Int = 440,
+            height: Int = 14
+        ): Bitmap {
+            val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val radius = height / 2f
+            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = trackColor }
+            canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, trackPaint)
+
+            val clamped = progress.coerceIn(0f, 1f)
+            val fillW = (width * clamped).coerceAtLeast(if (clamped > 0.005f) height.toFloat() else 0f)
+            if (fillW > 0f) {
+                val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = activeColor }
+                canvas.drawRoundRect(RectF(0f, 0f, fillW, height.toFloat()), radius, radius, activePaint)
+            }
+            return bmp
+        }
+
+        fun renderCircleButtonBitmap(fillColor: Int, borderColor: Int?, size: Int = 128): Bitmap {
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val cx = size / 2f
+            val r = size / 2f - 3f
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor }
+            canvas.drawCircle(cx, cx, r, fillPaint)
+            if (borderColor != null) {
+                val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 3f
+                    color = borderColor
+                }
+                canvas.drawCircle(cx, cx, r, strokePaint)
+            }
+            return bmp
+        }
+
+        fun getRoundedSquareBitmap(bitmap: Bitmap, maxDim: Int = 360, cornerRadiusPx: Int = 44): Bitmap {
+            val square = getSquareScaledBitmap(bitmap, maxDim)
+            val output = Bitmap.createBitmap(square.width, square.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(output)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            val rect = RectF(0f, 0f, square.width.toFloat(), square.height.toFloat())
+            val r = cornerRadiusPx.toFloat().coerceAtMost(square.width / 2f)
+            canvas.drawRoundRect(rect, r, r, paint)
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+            canvas.drawBitmap(square, 0f, 0f, paint)
+            if (square != bitmap) square.recycle()
             return output
         }
 
         fun getCircularBitmap(bitmap: Bitmap, maxDim: Int = 450): Bitmap {
-            val scaledBitmap = if (bitmap.width > maxDim || bitmap.height > maxDim || bitmap.width != bitmap.height) {
-                val size = Math.min(bitmap.width, Math.min(bitmap.height, maxDim))
-                val x = (bitmap.width - size) / 2
-                val y = (bitmap.height - size) / 2
-                val square = Bitmap.createBitmap(bitmap, x, y, size, size)
-                if (size != maxDim) Bitmap.createScaledBitmap(square, maxDim, maxDim, true) else square
-            } else bitmap
-
+            val scaledBitmap = getSquareScaledBitmap(bitmap, maxDim)
             val size = scaledBitmap.width
             val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
             val paint = Paint().apply { isAntiAlias = true }
             val radius = size / 2f
             canvas.drawARGB(0, 0, 0, 0)
-            paint.color = android.graphics.Color.BLACK
+            paint.color = Color.BLACK
             canvas.drawCircle(radius, radius, radius, paint)
             paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
             canvas.drawBitmap(scaledBitmap, 0f, 0f, paint)
@@ -457,12 +863,17 @@ class LuneWidgetProvider : AppWidgetProvider() {
             val canvas = Canvas(output)
             val center = size / 2f
 
-            // 1. Vinyl disc black base
+            // 1. Vinyl disc black base with subtle gloss
             val discPaint = Paint().apply {
                 isAntiAlias = true
-                color = android.graphics.Color.parseColor("#101010")
+                shader = RadialGradient(
+                    center * 0.7f, center * 0.7f, center * 1.1f,
+                    intArrayOf(Color.parseColor("#242429"), Color.parseColor("#0D0D10")),
+                    null,
+                    Shader.TileMode.CLAMP
+                )
             }
-            canvas.drawCircle(center, center, center, discPaint)
+            canvas.drawCircle(center, center, center - 2f, discPaint)
 
             // 2. Concentric grooves
             val groovePaint = Paint().apply {
@@ -470,17 +881,17 @@ class LuneWidgetProvider : AppWidgetProvider() {
                 style = Paint.Style.STROKE
                 strokeWidth = 1.5f
             }
-            val grooveFractions = floatArrayOf(0.92f, 0.85f, 0.78f, 0.70f, 0.63f)
+            val grooveFractions = floatArrayOf(0.93f, 0.86f, 0.79f, 0.72f, 0.65f)
             for (fraction in grooveFractions) {
-                groovePaint.color = android.graphics.Color.argb(
-                    if (fraction == 0.85f || fraction == 0.70f) 22 else 14,
+                groovePaint.color = Color.argb(
+                    if (fraction == 0.86f || fraction == 0.72f) 28 else 16,
                     255, 255, 255
                 )
                 canvas.drawCircle(center, center, center * fraction, groovePaint)
             }
 
-            // 3. Center circular album art (scaled to 55% diameter)
-            val artSize = (size * 0.55f).toInt()
+            // 3. Center circular album art (54% diameter)
+            val artSize = (size * 0.54f).toInt()
             val circularArt = getCircularBitmap(bitmap, artSize)
             val scaledArt = if (circularArt.width != artSize) {
                 Bitmap.createScaledBitmap(circularArt, artSize, artSize, true)
@@ -493,87 +904,57 @@ class LuneWidgetProvider : AppWidgetProvider() {
             }
             circularArt.recycle()
 
-            // 4. Subtle ring around center art
+            // 4. Subtle ring around center label
             val ringPaint = Paint().apply {
                 isAntiAlias = true
                 style = Paint.Style.STROKE
-                strokeWidth = 2f
-                color = android.graphics.Color.parseColor("#252525")
+                strokeWidth = 2.2f
+                color = Color.parseColor("#2A2A30")
             }
             canvas.drawCircle(center, center, artSize / 2f, ringPaint)
 
             // 5. Center spindle hole
             val holePaint = Paint().apply {
                 isAntiAlias = true
-                color = android.graphics.Color.parseColor("#101010")
+                color = Color.parseColor("#101014")
             }
             val holeBorderPaint = Paint().apply {
                 isAntiAlias = true
                 style = Paint.Style.STROKE
-                strokeWidth = 1.5f
-                color = android.graphics.Color.argb(60, 255, 255, 255)
+                strokeWidth = 1.8f
+                color = Color.argb(80, 255, 255, 255)
             }
-            canvas.drawCircle(center, center, 10f, holePaint)
-            canvas.drawCircle(center, center, 10f, holeBorderPaint)
+            val holeRadius = size * 0.032f
+            canvas.drawCircle(center, center, holeRadius, holePaint)
+            canvas.drawCircle(center, center, holeRadius, holeBorderPaint)
 
             return output
         }
 
         fun getSquareScaledBitmap(bitmap: Bitmap, maxDim: Int = 450): Bitmap {
-            val scaledBitmap = if (bitmap.width > maxDim || bitmap.height > maxDim || bitmap.width != bitmap.height) {
-                val size = Math.min(bitmap.width, bitmap.height)
-                val x = (bitmap.width - size) / 2
-                val y = (bitmap.height - size) / 2
-                val square = Bitmap.createBitmap(bitmap, x, y, size, size)
-                val targetSize = Math.min(size, maxDim)
-                if (square.width != targetSize) {
-                    val scaled = Bitmap.createScaledBitmap(square, targetSize, targetSize, true)
-                    if (square != bitmap) square.recycle()
-                    scaled
-                } else {
-                    square
-                }
-            } else {
-                bitmap
-            }
-            return scaledBitmap
-        }
-
-        fun getRoundedCornerBitmap(bitmap: Bitmap, pixels: Int): Bitmap {
-            val maxDim = 320
-            val scaledBitmap = if (bitmap.width > maxDim || bitmap.height > maxDim) {
-                val aspect = bitmap.width.toFloat() / bitmap.height.toFloat()
-                val targetW = if (aspect >= 1f) maxDim else (maxDim * aspect).toInt()
-                val targetH = if (aspect <= 1f) maxDim else (maxDim / aspect).toInt()
-                Bitmap.createScaledBitmap(bitmap, Math.max(1, targetW), Math.max(1, targetH), true)
+            val size = min(bitmap.width, bitmap.height).coerceAtLeast(1)
+            val x = (bitmap.width - size) / 2
+            val y = (bitmap.height - size) / 2
+            val square = if (bitmap.width != bitmap.height) {
+                Bitmap.createBitmap(bitmap, x, y, size, size)
             } else bitmap
-
-            val output = Bitmap.createBitmap(scaledBitmap.width, scaledBitmap.height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(output)
-            val paint = Paint().apply { isAntiAlias = true }
-            val rect = Rect(0, 0, scaledBitmap.width, scaledBitmap.height)
-            val rectF = RectF(rect)
-            val roundPx = pixels.toFloat()
-            canvas.drawARGB(0, 0, 0, 0)
-            paint.color = -0xbdbdbe
-            canvas.drawRoundRect(rectF, roundPx, roundPx, paint)
-            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-            canvas.drawBitmap(scaledBitmap, rect, rect, paint)
-
-            if (scaledBitmap != bitmap) {
-                scaledBitmap.recycle()
+            val targetSize = min(size, maxDim).coerceAtLeast(1)
+            return if (square.width != targetSize) {
+                val scaled = Bitmap.createScaledBitmap(square, targetSize, targetSize, true)
+                if (square != bitmap) square.recycle()
+                scaled
+            } else {
+                square
             }
-            return output
         }
 
         fun fastBlur(sentBitmap: Bitmap, scale: Float, radius: Int): Bitmap? {
-            var width = Math.round(sentBitmap.width * scale)
-            var height = Math.round(sentBitmap.height * scale)
-            val bitmap = Bitmap.createScaledBitmap(sentBitmap, width, height, false).copy(sentBitmap.config ?: Bitmap.Config.ARGB_8888, true)
-            
-            if (radius < 1) {
-                return null
-            }
+            val width = Math.round(sentBitmap.width * scale).coerceAtLeast(2)
+            val height = Math.round(sentBitmap.height * scale).coerceAtLeast(2)
+            val bitmap = Bitmap.createScaledBitmap(sentBitmap, width, height, false)
+                .copy(Bitmap.Config.ARGB_8888, true)
+
+            if (radius < 1) return null
             val w = bitmap.width
             val h = bitmap.height
             val pix = IntArray(w * h)
@@ -586,7 +967,7 @@ class LuneWidgetProvider : AppWidgetProvider() {
             val g = IntArray(wh)
             val b = IntArray(wh)
             var rsum: Int; var gsum: Int; var bsum: Int; var x: Int; var y: Int; var i: Int; var p: Int; var yp: Int; var yi: Int; var yw: Int
-            val vmin = IntArray(Math.max(w, h))
+            val vmin = IntArray(max(w, h))
             var divsum = div + 1 shr 1
             divsum *= divsum
             val dv = IntArray(256 * divsum)
@@ -605,7 +986,7 @@ class LuneWidgetProvider : AppWidgetProvider() {
                 bsum = 0; gsum = bsum; rsum = gsum; boutsum = rsum; goutsum = boutsum; routsum = goutsum; binsum = routsum; ginsum = binsum; rinsum = ginsum
                 i = -radius
                 while (i <= radius) {
-                    p = pix[yi + Math.min(wm, Math.max(i, 0))]
+                    p = pix[yi + min(wm, max(i, 0))]
                     sir = stack[i + radius]
                     sir[0] = p and 0xff0000 shr 16
                     sir[1] = p and 0x00ff00 shr 8
@@ -630,7 +1011,7 @@ class LuneWidgetProvider : AppWidgetProvider() {
                     sir = stack[stackstart % div]
                     routsum -= sir[0]; goutsum -= sir[1]; boutsum -= sir[2]
                     if (y == 0) {
-                        vmin[x] = Math.min(x + radius + 1, wm)
+                        vmin[x] = min(x + radius + 1, wm)
                     }
                     p = pix[yw + vmin[x]]
                     sir[0] = p and 0xff0000 shr 16; sir[1] = p and 0x00ff00 shr 8; sir[2] = p and 0x0000ff
@@ -650,7 +1031,7 @@ class LuneWidgetProvider : AppWidgetProvider() {
                 yp = -radius * w
                 i = -radius
                 while (i <= radius) {
-                    yi = Math.max(0, yp) + x
+                    yi = max(0, yp) + x
                     sir = stack[i + radius]
                     sir[0] = r[yi]; sir[1] = g[yi]; sir[2] = b[yi]
                     rbs = r1 - Math.abs(i)
@@ -675,7 +1056,7 @@ class LuneWidgetProvider : AppWidgetProvider() {
                     sir = stack[stackstart % div]
                     routsum -= sir[0]; goutsum -= sir[1]; boutsum -= sir[2]
                     if (x == 0) {
-                        vmin[y] = Math.min(y + r1, hm) * w
+                        vmin[y] = min(y + r1, hm) * w
                     }
                     p = x + vmin[y]
                     sir[0] = r[p]; sir[1] = g[p]; sir[2] = b[p]
@@ -691,48 +1072,6 @@ class LuneWidgetProvider : AppWidgetProvider() {
             }
             bitmap.setPixels(pix, 0, w, 0, 0, w, h)
             return bitmap
-        }
-
-        fun getBlurredBitmap(context: Context, bitmap: Bitmap, radius: Int, cornerRadius: Int, darkness: Float = 0.50f): Bitmap {
-            val targetW = 600
-            val targetH = 300
-            
-            return try {
-                val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(output)
-                
-                val basePaint = Paint().apply { color = android.graphics.Color.parseColor("#141316") }
-                canvas.drawRect(0f, 0f, targetW.toFloat(), targetH.toFloat(), basePaint)
-                
-                val scale = 150f / Math.max(bitmap.width, bitmap.height)
-                val blurred = fastBlur(bitmap, scale, radius.coerceIn(1, 50))
-                
-                val paint = Paint().apply {
-                    isAntiAlias = true
-                    isFilterBitmap = true
-                    val artAlpha = ((1f - (darkness * 0.7f).coerceIn(0f, 0.9f)) * 255).toInt()
-                    alpha = artAlpha
-                }
-                
-                if (blurred != null) {
-                    canvas.drawBitmap(blurred, null, Rect(0, 0, targetW, targetH), paint)
-                    blurred.recycle()
-                } else {
-                    canvas.drawBitmap(bitmap, null, Rect(0, 0, targetW, targetH), paint)
-                }
-
-                if (darkness > 0.3f) {
-                    val scrimPaint = Paint().apply {
-                        color = android.graphics.Color.BLACK
-                        alpha = (((darkness - 0.3f) / 0.7f) * 130).toInt()
-                    }
-                    canvas.drawRect(0f, 0f, targetW.toFloat(), targetH.toFloat(), scrimPaint)
-                }
-
-                output
-            } catch (_: Exception) {
-                bitmap
-            }
         }
     }
 }

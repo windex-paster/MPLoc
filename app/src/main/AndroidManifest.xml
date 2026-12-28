@@ -300,6 +300,7 @@
 
         <receiver
             android:name=".tools.LuneWidgetProvider"
+            android:label="@string/widget_label_classic"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -308,6 +309,45 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/lune_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".tools.LunePillWidgetProvider"
+            android:label="@string/widget_label_pill"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.demonlab.lune.WIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lune_widget_pill_info" />
+        </receiver>
+
+        <receiver
+            android:name=".tools.LuneArtCardWidgetProvider"
+            android:label="@string/widget_label_art_card"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.demonlab.lune.WIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lune_widget_art_card_info" />
+        </receiver>
+
+        <receiver
+            android:name=".tools.LuneVinylWidgetProvider"
+            android:label="@string/widget_label_vinyl"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.demonlab.lune.WIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lune_widget_vinyl_info" />
         </receiver>
 
         <service

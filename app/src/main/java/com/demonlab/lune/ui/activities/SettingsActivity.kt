@@ -892,12 +892,12 @@ fun SettingsScreen(
             SearchableSetting(
                 id = "progress_bar_style",
                 title = context.getString(R.string.progress_bar_style_title),
-                description = if (progressBarStyle == 1) context.getString(R.string.progress_bar_wave) else context.getString(R.string.progress_bar_classic),
+                description = context.getString(com.demonlab.lune.ui.components.ProgressBarStyle.nameRes(progressBarStyle)),
                 section = playerSectionTitle,
                 icon = SolarIcons.EqualizerSquare,
-                keywords = listOf("progress bar", "barra de progreso", "onda", "wave", "lineal"),
+                keywords = listOf("progress bar", "barra de progreso", "onda", "wave", "lineal", "capsule", "waveform", "glow", "шкала", "волна", "капсула", "эквалайзер", "неон", "пунктир"),
                 onClick = {
-                    val newStyle = if (progressBarStyle == 1) 0 else 1
+                    val newStyle = (progressBarStyle + 1) % com.demonlab.lune.ui.components.ProgressBarStyle.ALL.size
                     progressBarStyle = newStyle
                     settingsManager.progressBarStyle = newStyle
                 }
