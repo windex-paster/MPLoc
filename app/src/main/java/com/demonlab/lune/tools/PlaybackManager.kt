@@ -55,6 +55,11 @@ class PlaybackManager private constructor(private val context: Context) {
         private set
     var currentLyrics by mutableStateOf<String?>(null)
         private set
+    var currentLyricsSource by mutableStateOf<String?>(null)
+        private set
+    var isLyricsLoading by mutableStateOf(false)
+        private set
+    private var lyricsFetchJob: Job? = null
     var activePlaylist by mutableStateOf<List<Song>>(emptyList())
         private set
     var activePlaylistId by mutableStateOf<Long?>(null)
@@ -64,8 +69,10 @@ class PlaybackManager private constructor(private val context: Context) {
         private set
     var activePlaylistName by mutableStateOf<String?>(null)
         internal set
-    private var shuffledIndices: List<Int> = emptyList()
-    private var currentShufflePosition: Int = -1
+    private var shuffledIndices by mutableStateOf<List<Int>>(emptyList())
+    private var currentShufflePosition by mutableIntStateOf(-1)
+    var queueRevision by mutableIntStateOf(0)
+        private set
     
     var sortOption by mutableStateOf(settings.sortOption)
         private set
@@ -1140,14 +1147,78 @@ class PlaybackManager private constructor(private val context: Context) {
         }
     }
 
-    fun updateLyrics(lyrics: String?) {
-        Log.i("PlaybackManager", "Updating lyrics. Length: ${lyrics?.length ?: 0}")
+    fun updateLyrics(lyrics: String?, source: String? = null) {
+        Log.i("PlaybackManager", "Updating lyrics (source=$source). Length: ${lyrics?.length ?: 0}")
         currentLyrics = lyrics
+        currentLyricsSource = if (lyrics.isNullOrBlank()) null else source
+        isLyricsLoading = false
     }
 
     fun clearLyrics() {
         Log.i("PlaybackManager", "Clearing lyrics")
+        lyricsFetchJob?.cancel()
+        lyricsFetchJob = null
         currentLyrics = null
+        currentLyricsSource = null
+        isLyricsLoading = false
+    }
+
+    fun setLyricsLoading(loading: Boolean) {
+        isLyricsLoading = loading
+    }
+
+    fun fetchOnlineLyrics(song: Song, forceRefresh: Boolean = false) {
+        lyricsFetchJob?.cancel()
+        lyricsFetchJob = managerScope.launch(Dispatchers.IO) {
+            val myJob = coroutineContext[Job]
+            withContext(Dispatchers.Main) {
+                if (currentSong?.id == song.id) {
+                    isLyricsLoading = true
+                }
+            }
+            try {
+                val storage = LyricsStorageManager.getInstance(context)
+                if (forceRefresh) {
+                    storage.clearCachedOnlineLyrics(song)
+                } else {
+                    val cached = storage.getCachedOnlineLyrics(song)
+                    if (cached != null) {
+                        withContext(Dispatchers.Main) {
+                            if (currentSong?.id == song.id) {
+                                updateLyrics(cached.first, cached.second)
+                            }
+                        }
+                        return@launch
+                    }
+                }
+
+                val result = OnlineLyricsFetcher.fetchLyrics(song)
+                if (result != null) {
+                    storage.saveCachedOnlineLyrics(song, result.lyrics, result.source)
+                    withContext(Dispatchers.Main) {
+                        if (currentSong?.id == song.id) {
+                            updateLyrics(result.lyrics, result.source)
+                        }
+                    }
+                } else if (forceRefresh) {
+                    withContext(Dispatchers.Main) {
+                        if (currentSong?.id == song.id) {
+                            updateLyrics(null, null)
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.w("PlaybackManager", "Online lyrics fetch failed: ${e.message}")
+            } finally {
+                withContext(NonCancellable + Dispatchers.Main) {
+                    if (currentSong?.id == song.id && lyricsFetchJob === myJob) {
+                        isLyricsLoading = false
+                    }
+                }
+            }
+        }
     }
 
     /** Called by MusicService after a crossfade completes — updates state without re-triggering playSong */
@@ -2340,10 +2411,25 @@ class PlaybackManager private constructor(private val context: Context) {
         }
     }
 
+    fun getCurrentQueueIndex(song: Song): Int {
+        if (activePlaylist.isEmpty()) return -1
+        return if (isShuffle && shuffledIndices.size == activePlaylist.size) {
+            if (currentShufflePosition in shuffledIndices.indices &&
+                activePlaylist.getOrNull(shuffledIndices[currentShufflePosition])?.id == song.id
+            ) {
+                currentShufflePosition
+            } else {
+                getCurrentQueue().indexOfFirst { it.id == song.id }
+            }
+        } else {
+            activePlaylist.indexOfFirst { it.id == song.id }
+        }
+    }
+
     fun reorderQueue(fromIndex: Int, toIndex: Int, saveState: Boolean = true) {
         if (isShuffle) {
             val mutable = shuffledIndices.toMutableList()
-            if (fromIndex in mutable.indices && toIndex in mutable.indices) {
+            if (fromIndex in mutable.indices && toIndex in mutable.indices && fromIndex != toIndex) {
                 val moved = mutable.removeAt(fromIndex)
                 mutable.add(toIndex, moved)
                 shuffledIndices = mutable
@@ -2352,13 +2438,15 @@ class PlaybackManager private constructor(private val context: Context) {
                 if (currentIdx != -1) {
                     currentShufflePosition = shuffledIndices.indexOf(currentIdx)
                 }
+                queueRevision++
             }
         } else {
             val mutable = activePlaylist.toMutableList()
-            if (fromIndex in mutable.indices && toIndex in mutable.indices) {
+            if (fromIndex in mutable.indices && toIndex in mutable.indices && fromIndex != toIndex) {
                 val moved = mutable.removeAt(fromIndex)
                 mutable.add(toIndex, moved)
                 activePlaylist = mutable
+                queueRevision++
             }
         }
         if (saveState) {

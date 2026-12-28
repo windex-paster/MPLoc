@@ -22,8 +22,77 @@ class LyricsStorageManager private constructor(private val context: Context) {
         }
     }
 
+    private val onlineCacheDir: File by lazy {
+        File(context.filesDir, "lyrics_cache").apply {
+            if (!exists()) {
+                mkdirs()
+            }
+        }
+    }
+
+    private val offsetPrefs by lazy {
+        context.applicationContext.getSharedPreferences("lune_lyrics_offsets", Context.MODE_PRIVATE)
+    }
+
     fun sanitizeForFileName(name: String): String {
         return name.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(100)
+    }
+
+    fun getCachedOnlineLyrics(song: Song): Pair<String, String?>? {
+        val file = File(onlineCacheDir, "${song.id}.lrc")
+        if (!file.exists() || !file.isFile || file.length() == 0L) return null
+        return try {
+            val raw = file.readText(Charsets.UTF_8)
+            if (raw.isBlank()) return null
+            val firstLineEnd = raw.indexOf('\n')
+            if (firstLineEnd > 0) {
+                val firstLine = raw.substring(0, firstLineEnd).trim()
+                if (firstLine.startsWith("[source:") && firstLine.endsWith("]")) {
+                    val source = firstLine.removePrefix("[source:").removeSuffix("]").trim()
+                    val body = raw.substring(firstLineEnd + 1).trim()
+                    if (body.isNotBlank()) return body to source.ifBlank { null }
+                } else if (firstLine.startsWith("//SOURCE:")) {
+                    val source = firstLine.removePrefix("//SOURCE:").trim()
+                    val body = raw.substring(firstLineEnd + 1).trim()
+                    if (body.isNotBlank()) return body to source.ifBlank { null }
+                }
+            }
+            raw.trim() to null
+        } catch (e: Exception) {
+            Log.e("LyricsStorageManager", "Error reading cached online lyrics: ${file.name}", e)
+            null
+        }
+    }
+
+    fun saveCachedOnlineLyrics(song: Song, content: String, source: String) {
+        try {
+            if (!onlineCacheDir.exists()) onlineCacheDir.mkdirs()
+            val file = File(onlineCacheDir, "${song.id}.lrc")
+            file.writeText("[source:$source]\n${content.trim()}", Charsets.UTF_8)
+        } catch (e: Exception) {
+            Log.e("LyricsStorageManager", "Error caching online lyrics for ${song.title}", e)
+        }
+    }
+
+    fun clearCachedOnlineLyrics(song: Song) {
+        try {
+            val file = File(onlineCacheDir, "${song.id}.lrc")
+            if (file.exists()) file.delete()
+        } catch (e: Exception) {
+            Log.e("LyricsStorageManager", "Error clearing cached online lyrics for ${song.title}", e)
+        }
+    }
+
+    fun getLyricsOffset(songId: Long): Long {
+        return offsetPrefs.getLong("offset_$songId", 0L)
+    }
+
+    fun saveLyricsOffset(songId: Long, offsetMs: Long) {
+        if (offsetMs == 0L) {
+            offsetPrefs.edit().remove("offset_$songId").apply()
+        } else {
+            offsetPrefs.edit().putLong("offset_$songId", offsetMs).apply()
+        }
     }
 
     fun getCustomLyrics(song: Song): String? {

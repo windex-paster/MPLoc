@@ -1861,21 +1861,29 @@ class MusicService : MediaLibraryService() {
         }
     }
 
+    private var lyricsExtractJob: Job? = null
+
     private fun extractLyrics(song: Song) {
         Log.d("MusicService", "Extracting lyrics for: ${song.title}")
-        serviceScope.launch(Dispatchers.IO) {
+        lyricsExtractJob?.cancel()
+        lyricsExtractJob = serviceScope.launch(Dispatchers.IO) {
             val playbackManager = PlaybackManager.getInstance(applicationContext)
+            val lyricsStorage = LyricsStorageManager.getInstance(applicationContext)
 
             withContext(Dispatchers.Main) {
-                playbackManager.updateLyrics(null)
+                if (playbackManager.currentSong?.id == song.id) {
+                    playbackManager.clearLyrics()
+                }
             }
 
             // 0. Check custom lyrics saved by user
-            val customLyrics = LyricsStorageManager.getInstance(applicationContext).getCustomLyrics(song)
+            val customLyrics = lyricsStorage.getCustomLyrics(song)
             if (!customLyrics.isNullOrBlank()) {
                 Log.d("MusicService", "Found custom user lyrics for: ${song.title}")
                 withContext(Dispatchers.Main) {
-                    playbackManager.updateLyrics(customLyrics)
+                    if (playbackManager.currentSong?.id == song.id) {
+                        playbackManager.updateLyrics(customLyrics, null)
+                    }
                 }
                 return@launch
             }
@@ -1918,7 +1926,9 @@ class MusicService : MediaLibraryService() {
                     val lrcContent = CharsetUtils.readText(lrcFile)
                     if (lrcContent.isNotBlank()) {
                         withContext(Dispatchers.Main) {
-                            playbackManager.updateLyrics(lrcContent)
+                            if (playbackManager.currentSong?.id == song.id) {
+                                playbackManager.updateLyrics(lrcContent, null)
+                            }
                         }
                         return@launch
                     }
@@ -1938,7 +1948,9 @@ class MusicService : MediaLibraryService() {
                     if (!wvLyrics.isNullOrBlank()) {
                         val sanitized = CharsetUtils.sanitizeText(wvLyrics)
                         withContext(Dispatchers.Main) {
-                            playbackManager.updateLyrics(sanitized)
+                            if (playbackManager.currentSong?.id == song.id) {
+                                playbackManager.updateLyrics(sanitized, null)
+                            }
                         }
                         return@launch
                     }
@@ -1963,7 +1975,9 @@ class MusicService : MediaLibraryService() {
                         Log.i("MusicService", "Jaudiotagger extraction success. Length: ${embedded.length}")
                         val sanitized = CharsetUtils.sanitizeText(embedded)
                         withContext(Dispatchers.Main) {
-                            playbackManager.updateLyrics(sanitized)
+                            if (playbackManager.currentSong?.id == song.id) {
+                                playbackManager.updateLyrics(sanitized, null)
+                            }
                         }
                         return@launch
                     }
@@ -1974,32 +1988,51 @@ class MusicService : MediaLibraryService() {
 
             // 3. Fallback to MediaMetadataRetriever (Native)
             val retriever = MediaMetadataRetriever()
+            var embeddedLyrics: String? = null
             try {
                 retriever.setDataSource(applicationContext, song.uri)
-                var embeddedLyrics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                embeddedLyrics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     retriever.extractMetadata(13 /* MediaMetadataRetriever.METADATA_KEY_LYRIC */)
                 } else null
 
-                // FLAC/Vorbis Fallback: If still null, try reading the file header for "LYRICS=" or "UNSYNCEDLYRICS="
-                Log.i("MusicService", "Extracted lyrics length from retriever: ${embeddedLyrics?.length ?: 0}")
-
                 if (embeddedLyrics.isNullOrBlank()) {
-                    Log.i("MusicService", "No lyrics in retriever, trying manual scan on ${song.path}")
                     embeddedLyrics = tryExtractManual(song.path)
-                }
-
-                Log.i("MusicService", "Final extracted lyrics length: ${embeddedLyrics?.length ?: 0}")
-                if (embeddedLyrics != null) {
-                    Log.i("MusicService", "Final lyrics snippet: ${embeddedLyrics.take(50)}...")
-                }
-
-                withContext(Dispatchers.Main) {
-                    playbackManager.updateLyrics(embeddedLyrics)
                 }
             } catch (e: Throwable) {
                 e.printStackTrace()
             } finally {
                 retriever.release()
+            }
+
+            if (!embeddedLyrics.isNullOrBlank()) {
+                withContext(Dispatchers.Main) {
+                    if (playbackManager.currentSong?.id == song.id) {
+                        playbackManager.updateLyrics(embeddedLyrics, null)
+                    }
+                }
+                return@launch
+            }
+
+            // 4. Cached online lyrics
+            val cachedOnline = lyricsStorage.getCachedOnlineLyrics(song)
+            if (cachedOnline != null) {
+                withContext(Dispatchers.Main) {
+                    if (playbackManager.currentSong?.id == song.id) {
+                        playbackManager.updateLyrics(cachedOnline.first, cachedOnline.second)
+                    }
+                }
+                return@launch
+            }
+
+            // 5. Fetch online from LRCLIB -> Yandex Music -> Genius
+            if (playbackManager.currentSong?.id == song.id && SettingsManager.getInstance(applicationContext).isOnlineLyricsEnabled) {
+                playbackManager.fetchOnlineLyrics(song, forceRefresh = false)
+            } else {
+                withContext(Dispatchers.Main) {
+                    if (playbackManager.currentSong?.id == song.id) {
+                        playbackManager.updateLyrics(null, null)
+                    }
+                }
             }
         }
     }

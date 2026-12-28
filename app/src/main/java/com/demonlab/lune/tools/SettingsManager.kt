@@ -827,12 +827,110 @@ class SettingsManager(context: Context) {
             prefs.edit().putInt("progress_bar_style", value).apply()
         }
 
+    private val _playerBackgroundMode = mutableIntStateOf(
+        prefs.getInt(
+            "player_background_mode",
+            if (prefs.getBoolean("is_player_gradient_background_enabled", false)) 1 else 0
+        )
+    )
+    /** 0 = Pure Black (#000000), 1 = Dynamic Gradient, 2 = Blur Art */
+    var playerBackgroundMode: Int
+        get() = _playerBackgroundMode.intValue
+        set(value) {
+            _playerBackgroundMode.intValue = value
+            val isGrad = value == 1
+            _isPlayerGradientBackgroundEnabled.value = isGrad
+            prefs.edit()
+                .putInt("player_background_mode", value)
+                .putBoolean("is_player_gradient_background_enabled", isGrad)
+                .apply()
+        }
+
     private val _isPlayerGradientBackgroundEnabled = mutableStateOf(prefs.getBoolean("is_player_gradient_background_enabled", false))
     var isPlayerGradientBackgroundEnabled: Boolean
         get() = _isPlayerGradientBackgroundEnabled.value
         set(value) {
             _isPlayerGradientBackgroundEnabled.value = value
-            prefs.edit().putBoolean("is_player_gradient_background_enabled", value).apply()
+            val nextMode = if (value) 1 else if (_playerBackgroundMode.intValue == 1) 0 else _playerBackgroundMode.intValue
+            _playerBackgroundMode.intValue = nextMode
+            prefs.edit()
+                .putBoolean("is_player_gradient_background_enabled", value)
+                .putInt("player_background_mode", nextMode)
+                .apply()
+        }
+
+    private val _playerCoverCornerRadius = mutableIntStateOf(prefs.getInt("player_cover_corner_radius", 20))
+    var playerCoverCornerRadius: Int
+        get() = _playerCoverCornerRadius.intValue
+        set(value) {
+            _playerCoverCornerRadius.intValue = value
+            prefs.edit().putInt("player_cover_corner_radius", value).apply()
+        }
+
+    private val _playerCoverAmbientGlow = mutableStateOf(prefs.getBoolean("player_cover_ambient_glow", false))
+    var playerCoverAmbientGlow: Boolean
+        get() = _playerCoverAmbientGlow.value
+        set(value) {
+            _playerCoverAmbientGlow.value = value
+            prefs.edit().putBoolean("player_cover_ambient_glow", value).apply()
+        }
+
+    private val _playerShowRemainingTime = mutableStateOf(prefs.getBoolean("player_show_remaining_time", false))
+    var playerShowRemainingTime: Boolean
+        get() = _playerShowRemainingTime.value
+        set(value) {
+            _playerShowRemainingTime.value = value
+            prefs.edit().putBoolean("player_show_remaining_time", value).apply()
+        }
+
+    private val _playerShowQuickCards = mutableStateOf(prefs.getBoolean("player_show_quick_cards", true))
+    var playerShowQuickCards: Boolean
+        get() = _playerShowQuickCards.value
+        set(value) {
+            _playerShowQuickCards.value = value
+            prefs.edit().putBoolean("player_show_quick_cards", value).apply()
+        }
+
+    private val _playerShowOutputBar = mutableStateOf(prefs.getBoolean("player_show_output_bar", true))
+    var playerShowOutputBar: Boolean
+        get() = _playerShowOutputBar.value
+        set(value) {
+            _playerShowOutputBar.value = value
+            prefs.edit().putBoolean("player_show_output_bar", value).apply()
+        }
+
+    private val _playerDoubleTapCoverAction = mutableIntStateOf(prefs.getInt("player_double_tap_cover_action", 0))
+    /** 0 = Play/Pause, 1 = Favorite, 2 = Off */
+    var playerDoubleTapCoverAction: Int
+        get() = _playerDoubleTapCoverAction.intValue
+        set(value) {
+            _playerDoubleTapCoverAction.intValue = value
+            prefs.edit().putInt("player_double_tap_cover_action", value).apply()
+        }
+
+    private val _isOnlineLyricsEnabled = mutableStateOf(prefs.getBoolean("is_online_lyrics_enabled", true))
+    var isOnlineLyricsEnabled: Boolean
+        get() = _isOnlineLyricsEnabled.value
+        set(value) {
+            _isOnlineLyricsEnabled.value = value
+            prefs.edit().putBoolean("is_online_lyrics_enabled", value).apply()
+        }
+
+    private val _lyricsFontSize = mutableIntStateOf(prefs.getInt("lyrics_font_size", 1))
+    /** 0 = Compact, 1 = Standard, 2 = Large */
+    var lyricsFontSize: Int
+        get() = _lyricsFontSize.intValue
+        set(value) {
+            _lyricsFontSize.intValue = value
+            prefs.edit().putInt("lyrics_font_size", value).apply()
+        }
+
+    private val _lyricsKeepScreenOn = mutableStateOf(prefs.getBoolean("lyrics_keep_screen_on", true))
+    var lyricsKeepScreenOn: Boolean
+        get() = _lyricsKeepScreenOn.value
+        set(value) {
+            _lyricsKeepScreenOn.value = value
+            prefs.edit().putBoolean("lyrics_keep_screen_on", value).apply()
         }
 
     private val _useQuickPlayer = mutableStateOf(prefs.getBoolean("use_quick_player", true))

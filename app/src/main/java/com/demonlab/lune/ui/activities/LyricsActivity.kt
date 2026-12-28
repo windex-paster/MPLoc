@@ -167,8 +167,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
     }
     
     // Auto-scroll to current line
-    val speedMultiplier = speedOptions[speedIndex].toFloat()
-    val adjustedPositionMs = (currentPositionMs * speedMultiplier).toLong().coerceAtMost(song.duration)
+    val adjustedPositionMs = currentPositionMs.coerceAtMost(song.duration)
     val activeIndex = remember(adjustedPositionMs, lyricsLines) {
         lyricsLines.indexOfLast { it.timeMs <= adjustedPositionMs }.coerceAtLeast(0)
     }
@@ -356,36 +355,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                     .background(headerDivider)
                             )
 
-                            // 2. Playback speed toggle
-                            Box(
-                                modifier = Modifier
-                                    .bounceClick(0.92f)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        val next = (speedIndex + 1) % speedOptions.size
-                                        speedIndex = next
-                                        lyricsSettings.lyricsSpeedIndex = next
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "${speedOptions[speedIndex]}x",
-                                    color = headerIconTint,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            // Divider
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(16.dp)
-                                    .background(headerDivider)
-                            )
-
-                            // 3. Timing offset adjustment
+                            // 2. Timing offset adjustment
                             val isOffsetActive = showOffsetControl || userOffsetMs != 0L
                             Box(
                                 modifier = Modifier

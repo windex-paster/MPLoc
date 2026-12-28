@@ -81,8 +81,8 @@ import com.demonlab.lune.ui.theme.getControlsPrimaryColor
 import com.demonlab.lune.ui.utils.bounceClick
 import com.demonlab.lune.ui.utils.formatDuration
 import com.demonlab.lune.ui.utils.rememberReorderableState
-import com.demonlab.lune.ui.utils.reorderable
-import com.demonlab.lune.ui.utils.reorderableDragHandle
+import com.demonlab.lune.ui.utils.reorderableHandleBounds
+import com.demonlab.lune.ui.utils.reorderableHandleHost
 import com.demonlab.lune.ui.utils.reorderableItem
 import com.demonlab.lune.ui.utils.triggerLightVibration
 import com.demonlab.lune.ui.viewmodels.MusicViewModel
@@ -169,40 +169,53 @@ fun ModernFullPlayer(
         2 -> true
         else -> isSystemDark
     }
-    val isAmoled = isDarkTheme && settingsManager.useAmoledPitchBlack
-    val hasBlurBackground = settingsManager.isBlurEnabled &&
-        (if (isDarkTheme) settingsManager.isBlurDarkMode else settingsManager.isBlurLightMode)
-    val isGradientEnabled = isPlayerGradientBackgroundEnabled || settingsManager.isPlayerGradientBackgroundEnabled
+    val playerBgMode = settingsManager.playerBackgroundMode // 0 = Pure Black, 1 = Gradient, 2 = Blur
+    val showBlurBg = playerBgMode == 2
+    val showGradientBg = playerBgMode == 1
+    val liveCoverShape = settingsManager.coverShape
+    val liveCoverScale = settingsManager.coverScale.coerceIn(0.68f, 1.0f)
+    val liveCoverSpin = settingsManager.coverSpin
+    val liveCoverVinyl = settingsManager.coverVinylEffect
+    val liveCoverRadius = settingsManager.playerCoverCornerRadius.dp
+    val liveCoverGlow = settingsManager.playerCoverAmbientGlow
+    val liveControlsIconStyle = settingsManager.controlsIconStyle
+    val liveIsControlsFilled = settingsManager.isControlsFilled
+    val liveUseCustomControlsColor = settingsManager.useCustomControlsColor
+    val liveControlsColorPalette = settingsManager.controlsColorPalette
+    val liveGesturesEnabled = settingsManager.isGesturesEnabled
+    val liveDoubleTapAction = settingsManager.playerDoubleTapCoverAction
+    val liveShowQuickCards = settingsManager.playerShowQuickCards
+    val liveShowOutputBar = settingsManager.playerShowOutputBar
+    val liveShowBitrate = settingsManager.isBitrateOnPlayer
+    val liveShowRemainingTime = settingsManager.playerShowRemainingTime
+
     val coverPalette = rememberCoverPalette(song = song, isDarkTheme = isDarkTheme)
 
-    val useDarkVisuals = isDarkTheme || hasBlurBackground
-    val baseBg = when {
-        isAmoled -> Color.Black
-        isDarkTheme -> Color(0xFF0E0E10)
-        else -> MaterialTheme.colorScheme.surface
-    }
+    val useDarkVisuals = isDarkTheme || showBlurBg
+    val baseBg = if (isDarkTheme) Color.Black else MaterialTheme.colorScheme.surface
     val cardBg = if (useDarkVisuals) {
-        if (hasBlurBackground) Color(0xFF171719).copy(alpha = 0.72f) else Color(0xFF171719)
+        if (showBlurBg) Color(0xFF161618).copy(alpha = 0.72f) else Color(0xFF141416)
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val cardActiveBg = if (useDarkVisuals) {
-        if (hasBlurBackground) Color(0xFF202024).copy(alpha = 0.85f) else Color(0xFF202024)
+        if (showBlurBg) Color(0xFF202024).copy(alpha = 0.85f) else Color(0xFF1F1F24)
     } else {
         MaterialTheme.colorScheme.surfaceContainerHighest
     }
     val tabTrackBg = if (useDarkVisuals) {
-        if (hasBlurBackground) Color(0xFF141416).copy(alpha = 0.80f) else Color(0xFF141416)
+        if (showBlurBg) Color(0xFF141416).copy(alpha = 0.80f) else Color(0xFF121214)
     } else {
         MaterialTheme.colorScheme.surfaceContainerHighest
     }
-    val tabSelectedBg = if (useDarkVisuals) Color(0xFF2C2C2E) else MaterialTheme.colorScheme.surface
+    val tabSelectedBg = if (useDarkVisuals) Color(0xFF2A2A2E) else MaterialTheme.colorScheme.surface
     val textPrimary = if (useDarkVisuals) Color(0xFFEAEAEF) else MaterialTheme.colorScheme.onSurface
     val textSecondary = if (useDarkVisuals) Color(0xFF7D7D84) else MaterialTheme.colorScheme.onSurfaceVariant
     val mutedIconTint = if (useDarkVisuals) Color(0xFFA0A0A6) else MaterialTheme.colorScheme.onSurfaceVariant
     val skipIconTint = if (useDarkVisuals) Color(0xFFD0D0D5) else MaterialTheme.colorScheme.onSurface
-    val activeAccent = if (useCustomControlsColor && controlsColorPalette != 0) {
-        getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
+    val activeAccent = if (liveUseCustomControlsColor) {
+        val chosen = getControlsPrimaryColor(true, liveControlsColorPalette, isDarkTheme)
+        if (useDarkVisuals && chosen.luminance() < 0.08f) Color.White else chosen
     } else {
         if (useDarkVisuals) Color(0xFFADC6FF) else MaterialTheme.colorScheme.primary
     }
@@ -218,6 +231,7 @@ fun ModernFullPlayer(
     var showCrossfadeSheet by remember { mutableStateOf(false) }
     var showCustomRepeatDialog by remember { mutableStateOf(false) }
     var showArtistOrAlbumSheet by remember { mutableStateOf(false) }
+    var doubleTapHeartTrigger by remember { mutableIntStateOf(0) }
 
     val infiniteSpinTransition = rememberInfiniteTransition(label = "ModernCoverSpin")
     val spinRotation by infiniteSpinTransition.animateFloat(
@@ -248,7 +262,7 @@ fun ModernFullPlayer(
             .fillMaxSize()
             .background(baseBg)
     ) {
-        if (hasBlurBackground) {
+        if (showBlurBg) {
             Crossfade(
                 targetState = song.toArtwork(),
                 animationSpec = tween(durationMillis = 350, easing = LinearOutSlowInEasing),
@@ -279,7 +293,7 @@ fun ModernFullPlayer(
                     )
                 }
             }
-        } else if (isGradientEnabled) {
+        } else if (showGradientBg) {
             PlayerGradientBackground(
                 colors = coverPalette,
                 hasBlurBackground = false,
@@ -457,79 +471,153 @@ fun ModernFullPlayer(
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         // Swipeable Album Cover Carousel (peeks next/previous cover)
-                        val activeCoverShape = when (coverShape) {
+                        val activeCoverShape = when (liveCoverShape) {
                             1 -> RoundedCornerShape(0.dp)
                             2 -> CircleShape
-                            else -> RoundedCornerShape(20.dp)
+                            else -> RoundedCornerShape(liveCoverRadius)
                         }
-                        val isVinylActive = coverShape == 2 && coverVinylEffect
-                        val isSpinActive = coverShape == 2 && coverSpin && isPlaying
+                        val isVinylActive = liveCoverShape == 2 && liveCoverVinyl
+                        val isSpinActive = liveCoverShape == 2 && liveCoverSpin && isPlaying
 
-                        SwipeableAlbumCoverCarousel(
-                            currentSong = song,
-                            previousSong = prevSwipeSong,
-                            nextSong = nextSwipeSong,
-                            enabled = true,
-                            coverScale = coverScale.coerceIn(0.75f, 1.0f),
-                            onSwipeNext = onNext,
-                            onSwipePrevious = handleCoverSwipePrevious,
+                        val handleCoverDoubleTap: () -> Unit = {
+                            when (liveDoubleTapAction) {
+                                0 -> {
+                                    onTogglePlay()
+                                    if (settingsManager.isHapticVibrationEnabled) {
+                                        vibrator?.triggerLightVibration()
+                                    }
+                                }
+                                1 -> {
+                                    playbackManager.toggleFavorite { updatedSong ->
+                                        onSyncFavorite?.invoke(updatedSong.id, updatedSong.isFavorite)
+                                    }
+                                    doubleTapHeartTrigger++
+                                    if (settingsManager.isHapticVibrationEnabled) {
+                                        vibrator?.triggerLightVibration()
+                                    }
+                                }
+                            }
+                        }
+
+                        var showDoubleTapHeart by remember { mutableStateOf(false) }
+                        LaunchedEffect(doubleTapHeartTrigger) {
+                            if (doubleTapHeartTrigger > 0) {
+                                showDoubleTapHeart = true
+                                kotlinx.coroutines.delay(650L)
+                                showDoubleTapHeart = false
+                            }
+                        }
+
+                        Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                        ) { targetSong, isCurrent, itemMod ->
-                            val fixedCoverRequest = remember(targetSong.id, targetSong.coverUrl, targetSong.uri) {
-                                ImageRequest.Builder(context)
-                                    .data(targetSong.coverUrl ?: targetSong.uri)
-                                    .size(1000)
-                                    .precision(coil.size.Precision.INEXACT)
-                                    .build()
-                            }
-                            Box(
-                                modifier = itemMod
-                                    .then(
-                                        if (isCurrent && onCoverPositioned != null) {
-                                            Modifier.onGloballyPositioned { coords ->
-                                                val b = coords.boundsInRoot()
-                                                if (b.width > 0 && b.height > 0) {
-                                                    onCoverPositioned.invoke(b)
-                                                }
-                                            }
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
-                            ) {
-                                if (isVinylActive) {
-                                    VinylRecordAsyncCover(
-                                        model = fixedCoverRequest,
-                                        rotation = if (isCurrent && isSpinActive) spinRotation else 0f,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else {
-                                    Surface(
-                                        shape = activeCoverShape,
-                                        color = cardBg,
-                                        shadowElevation = 10.dp,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .rotate(if (isCurrent && isSpinActive) spinRotation else 0f)
-                                    ) {
-                                        SongCoverImage(
-                                            coverUrl = fixedCoverRequest,
-                                            contentDescription = targetSong.title,
-                                            modifier = Modifier.fillMaxSize(),
-                                            shape = activeCoverShape,
-                                            iconScale = 0.6f
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (liveCoverGlow) {
+                                val glowColor = coverPalette.primary
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize(0.86f)
+                                        .background(
+                                            Brush.radialGradient(
+                                                colors = listOf(
+                                                    glowColor.copy(alpha = 0.34f),
+                                                    glowColor.copy(alpha = 0.12f),
+                                                    Color.Transparent
+                                                )
+                                            )
                                         )
+                                )
+                            }
+
+                            SwipeableAlbumCoverCarousel(
+                                currentSong = song,
+                                previousSong = prevSwipeSong,
+                                nextSong = nextSwipeSong,
+                                enabled = liveGesturesEnabled,
+                                coverScale = liveCoverScale,
+                                onSwipeNext = onNext,
+                                onSwipePrevious = handleCoverSwipePrevious,
+                                onDoubleTap = if (liveDoubleTapAction != 2) handleCoverDoubleTap else null,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(vertical = 8.dp)
+                            ) { targetSong, isCurrent, itemMod ->
+                                val fixedCoverRequest = remember(targetSong.id, targetSong.coverUrl, targetSong.uri) {
+                                    ImageRequest.Builder(context)
+                                        .data(targetSong.coverUrl ?: targetSong.uri)
+                                        .size(1000)
+                                        .precision(coil.size.Precision.INEXACT)
+                                        .build()
+                                }
+                                Box(
+                                    modifier = itemMod
+                                        .then(
+                                            if (isCurrent && onCoverPositioned != null) {
+                                                Modifier.onGloballyPositioned { coords ->
+                                                    val b = coords.boundsInRoot()
+                                                    if (b.width > 0 && b.height > 0) {
+                                                        onCoverPositioned.invoke(b)
+                                                    }
+                                                }
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                ) {
+                                    if (isVinylActive) {
+                                        VinylRecordAsyncCover(
+                                            model = fixedCoverRequest,
+                                            rotation = if (isCurrent && isSpinActive) spinRotation else 0f,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Surface(
+                                            shape = activeCoverShape,
+                                            color = cardBg,
+                                            shadowElevation = 10.dp,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .rotate(if (isCurrent && isSpinActive) spinRotation else 0f)
+                                        ) {
+                                            SongCoverImage(
+                                                coverUrl = fixedCoverRequest,
+                                                contentDescription = targetSong.title,
+                                                modifier = Modifier.fillMaxSize(),
+                                                shape = activeCoverShape,
+                                                iconScale = 0.6f
+                                            )
+                                        }
                                     }
+                                }
+                            }
+
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = showDoubleTapHeart,
+                                enter = scaleIn(initialScale = 0.4f, animationSpec = spring(dampingRatio = 0.55f)) + fadeIn(tween(150)),
+                                exit = scaleOut(targetScale = 1.3f, animationSpec = tween(260)) + fadeOut(tween(260))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(84.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.52f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (song.isFavorite) SolarIcons.Heart else SolarIcons.HeartBorder,
+                                        contentDescription = null,
+                                        tint = activeAccent,
+                                        modifier = Modifier.size(44.dp)
+                                    )
                                 }
                             }
                         }
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        // Track Info + 4 soft rounded action icons (#1, #2, #3, #4)
+                        // Track Info + optional quality badge + 4 soft rounded action icons (#1, #2, #3, #4)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -568,8 +656,36 @@ fun ModernFullPlayer(
                                         color = textSecondary,
                                         fontSize = 14.sp,
                                         maxLines = 1,
-                                        modifier = Modifier.basicMarquee()
+                                        modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .basicMarquee()
                                     )
+                                    if (liveShowBitrate && (song.format.isNotBlank() || (song.bitrate ?: 0) > 0)) {
+                                        val badgeLabel = buildString {
+                                            if (song.format.isNotBlank()) append(song.format.uppercase())
+                                            val br = song.bitrate ?: 0
+                                            if (br > 0) {
+                                                if (isNotEmpty()) append(" • ")
+                                                append("${br}k")
+                                            }
+                                        }
+                                        if (badgeLabel.isNotBlank()) {
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = if (useDarkVisuals) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHighest
+                                            ) {
+                                                Text(
+                                                    text = badgeLabel,
+                                                    color = textSecondary,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
@@ -680,6 +796,12 @@ fun ModernFullPlayer(
                                 barHeight = 32.dp,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            val elapsedMs = (song.duration * progress).toLong()
+                            val rightTimeLabel = if (liveShowRemainingTime) {
+                                "-${formatDuration((song.duration - elapsedMs).coerceAtLeast(0L))}"
+                            } else {
+                                formatDuration(song.duration)
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -687,19 +809,40 @@ fun ModernFullPlayer(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = formatDuration((song.duration * progress).toLong()),
+                                    text = formatDuration(elapsedMs),
                                     color = textSecondary,
                                     fontSize = 12.sp
                                 )
                                 Text(
-                                    text = formatDuration(song.duration),
+                                    text = rightTimeLabel,
                                     color = textSecondary,
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable {
+                                            settingsManager.playerShowRemainingTime = !liveShowRemainingTime
+                                        }
+                                        .padding(horizontal = 4.dp)
                                 )
                             }
                         }
 
-                        // Transport row (matching 19-33-27-25.jpg)
+                        // Transport row wired to controlsIconStyle, isControlsFilled, and activeAccent
+                        val activeChipBg = if (liveUseCustomControlsColor) {
+                            activeAccent.copy(alpha = 0.22f)
+                        } else if (useDarkVisuals) {
+                            Color(0xFF2C2C32)
+                        } else {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        }
+                        val activeChipIconTint = if (liveUseCustomControlsColor) {
+                            activeAccent
+                        } else if (useDarkVisuals) {
+                            Color.White
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -707,7 +850,6 @@ fun ModernFullPlayer(
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Shuffle with soft gray rounded square when active
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
@@ -719,14 +861,14 @@ fun ModernFullPlayer(
                                 if (playbackManager.isShuffle) {
                                     Surface(
                                         shape = RoundedCornerShape(9.dp),
-                                        color = Color(0xFF76767B),
+                                        color = activeChipBg,
                                         modifier = Modifier.size(30.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = SolarIcons.Shuffle,
                                                 contentDescription = stringResource(R.string.option_shuffle),
-                                                tint = Color(0xFF141416),
+                                                tint = activeChipIconTint,
                                                 modifier = Modifier.size(19.dp)
                                             )
                                         }
@@ -749,9 +891,10 @@ fun ModernFullPlayer(
                                     .clickable { onPrevious() },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = SolarIcons.SkipPreviousBold,
-                                    contentDescription = "Previous",
+                                ReusableSkipIcon(
+                                    isNext = false,
+                                    controlsIconStyle = liveControlsIconStyle,
+                                    isControlsFilled = liveIsControlsFilled,
                                     tint = skipIconTint,
                                     modifier = Modifier.size(38.dp)
                                 )
@@ -783,9 +926,10 @@ fun ModernFullPlayer(
                                     .clickable { onNext() },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = SolarIcons.SkipNextBold,
-                                    contentDescription = "Next",
+                                ReusableSkipIcon(
+                                    isNext = true,
+                                    controlsIconStyle = liveControlsIconStyle,
+                                    isControlsFilled = liveIsControlsFilled,
                                     tint = skipIconTint,
                                     modifier = Modifier.size(38.dp)
                                 )
@@ -805,14 +949,14 @@ fun ModernFullPlayer(
                                 if (playbackManager.repeatMode > 0) {
                                     Surface(
                                         shape = RoundedCornerShape(9.dp),
-                                        color = Color(0xFF76767B),
+                                        color = activeChipBg,
                                         modifier = Modifier.size(30.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = if (playbackManager.repeatMode == 1) SolarIcons.RepeatOne else SolarIcons.Repeat,
                                                 contentDescription = stringResource(R.string.option_repeat),
-                                                tint = Color(0xFF141416),
+                                                tint = activeChipIconTint,
                                                 modifier = Modifier.size(19.dp)
                                             )
                                         }
@@ -828,161 +972,165 @@ fun ModernFullPlayer(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        if (liveShowQuickCards) {
+                            Spacer(modifier = Modifier.height(6.dp))
 
-                        // 3 flat dark-gray quick cards: Speed | Equalizer | Sleep Timer
-                        val effectLabel = when (playbackManager.audioEffectMode) {
-                            PlaybackManager.AUDIO_EFFECT_SPED_UP -> stringResource(R.string.effect_sped_up)
-                            PlaybackManager.AUDIO_EFFECT_SLOWED -> stringResource(R.string.effect_slowed)
-                            PlaybackManager.AUDIO_EFFECT_8D -> stringResource(R.string.effect_8d)
-                            PlaybackManager.AUDIO_EFFECT_16D -> stringResource(R.string.effect_16d)
-                            PlaybackManager.AUDIO_EFFECT_CONCERT -> stringResource(R.string.effect_concert)
-                            else -> null
-                        }
-                        val speedCardValue = when {
-                            playbackManager.audioEffectMode in listOf(
-                                PlaybackManager.AUDIO_EFFECT_8D,
-                                PlaybackManager.AUDIO_EFFECT_16D,
-                                PlaybackManager.AUDIO_EFFECT_CONCERT
-                            ) -> effectLabel ?: formatSpeedValue(playbackManager.playbackSpeed)
-                            else -> formatSpeedValue(playbackManager.playbackSpeed)
-                        }
-                        val eqCardValue = when {
-                            !playbackManager.isEqEnabled -> stringResource(R.string.player_off)
-                            playbackManager.activeEqPresetName.isNotBlank() -> playbackManager.activeEqPresetName
-                            else -> stringResource(R.string.player_manual)
-                        }
-                        val timerCardValue = when {
-                            playbackManager.sleepTimerEndOfTrack -> stringResource(R.string.player_track_short)
-                            playbackManager.sleepTimerRemainingMs > 0L -> formatRemainingTime(playbackManager.sleepTimerRemainingMs)
-                            playbackManager.sleepTimerMinutes > 0 -> "${playbackManager.sleepTimerMinutes}m"
-                            else -> stringResource(R.string.player_off)
-                        }
-                        val isSpeedActive = playbackManager.audioEffectMode != PlaybackManager.AUDIO_EFFECT_NONE ||
-                            abs(playbackManager.playbackSpeed - 1.0f) > 0.01f
-                        val isTimerActive = playbackManager.isSleepTimerActive()
+                            // 3 flat dark-gray quick cards: Speed | Equalizer | Sleep Timer
+                            val effectLabel = when (playbackManager.audioEffectMode) {
+                                PlaybackManager.AUDIO_EFFECT_SPED_UP -> stringResource(R.string.effect_sped_up)
+                                PlaybackManager.AUDIO_EFFECT_SLOWED -> stringResource(R.string.effect_slowed)
+                                PlaybackManager.AUDIO_EFFECT_8D -> stringResource(R.string.effect_8d)
+                                PlaybackManager.AUDIO_EFFECT_16D -> stringResource(R.string.effect_16d)
+                                PlaybackManager.AUDIO_EFFECT_CONCERT -> stringResource(R.string.effect_concert)
+                                else -> null
+                            }
+                            val speedCardValue = when {
+                                playbackManager.audioEffectMode in listOf(
+                                    PlaybackManager.AUDIO_EFFECT_8D,
+                                    PlaybackManager.AUDIO_EFFECT_16D,
+                                    PlaybackManager.AUDIO_EFFECT_CONCERT
+                                ) -> effectLabel ?: formatSpeedValue(playbackManager.playbackSpeed)
+                                else -> formatSpeedValue(playbackManager.playbackSpeed)
+                            }
+                            val eqCardValue = when {
+                                !playbackManager.isEqEnabled -> stringResource(R.string.player_off)
+                                playbackManager.activeEqPresetName.isNotBlank() -> playbackManager.activeEqPresetName
+                                else -> stringResource(R.string.player_manual)
+                            }
+                            val timerCardValue = when {
+                                playbackManager.sleepTimerEndOfTrack -> stringResource(R.string.player_track_short)
+                                playbackManager.sleepTimerRemainingMs > 0L -> formatRemainingTime(playbackManager.sleepTimerRemainingMs)
+                                playbackManager.sleepTimerMinutes > 0 -> "${playbackManager.sleepTimerMinutes}m"
+                                else -> stringResource(R.string.player_off)
+                            }
+                            val isSpeedActive = playbackManager.audioEffectMode != PlaybackManager.AUDIO_EFFECT_NONE ||
+                                abs(playbackManager.playbackSpeed - 1.0f) > 0.01f
+                            val isTimerActive = playbackManager.isSleepTimerActive()
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ModernQuickCard(
-                                icon = SolarIcons.Stopwatch,
-                                value = speedCardValue,
-                                label = stringResource(R.string.player_speed),
-                                isActive = isSpeedActive,
-                                cardBg = cardBg,
-                                cardActiveBg = cardActiveBg,
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                onClick = { showSpeedSheet = true },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ModernQuickCard(
-                                icon = SolarIcons.EqualizerSquare,
-                                value = eqCardValue,
-                                label = stringResource(R.string.player_equalizer),
-                                isActive = playbackManager.isEqEnabled,
-                                cardBg = cardBg,
-                                cardActiveBg = cardActiveBg,
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                onClick = {
-                                    context.startActivity(Intent(context, EqualizerActivity::class.java))
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ModernQuickCard(
-                                icon = SolarIcons.Hourglass,
-                                value = timerCardValue,
-                                label = stringResource(R.string.player_sleep_timer),
-                                isActive = isTimerActive,
-                                cardBg = cardBg,
-                                cardActiveBg = cardActiveBg,
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary,
-                                onClick = { showSleepTimerSheet = true },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Bottom Audio Output Pill (opens custom MPLoc Connect sheet!)
-                        Surface(
-                            onClick = { showOutputSheet = true },
-                            shape = RoundedCornerShape(16.dp),
-                            color = cardBg,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                                .bounceClick(0.98f)
-                        ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .background(Color(0xFF4ADE80), CircleShape)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Icon(
-                                    imageVector = playbackManager.currentOutputIcon,
-                                    contentDescription = null,
-                                    tint = textPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = playbackManager.currentOutputName,
-                                    color = textPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                ModernQuickCard(
+                                    icon = SolarIcons.Stopwatch,
+                                    value = speedCardValue,
+                                    label = stringResource(R.string.player_speed),
+                                    isActive = isSpeedActive,
+                                    cardBg = cardBg,
+                                    cardActiveBg = cardActiveBg,
+                                    textPrimary = textPrimary,
+                                    textSecondary = textSecondary,
+                                    onClick = { showSpeedSheet = true },
                                     modifier = Modifier.weight(1f)
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.player_switch_output),
-                                    color = textSecondary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium
+                                ModernQuickCard(
+                                    icon = SolarIcons.EqualizerSquare,
+                                    value = eqCardValue,
+                                    label = stringResource(R.string.player_equalizer),
+                                    isActive = playbackManager.isEqEnabled,
+                                    cardBg = cardBg,
+                                    cardActiveBg = cardActiveBg,
+                                    textPrimary = textPrimary,
+                                    textSecondary = textSecondary,
+                                    onClick = {
+                                        context.startActivity(Intent(context, EqualizerActivity::class.java))
+                                    },
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Icon(
-                                    imageVector = SolarIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = textSecondary,
-                                    modifier = Modifier.size(18.dp)
+                                ModernQuickCard(
+                                    icon = SolarIcons.Hourglass,
+                                    value = timerCardValue,
+                                    label = stringResource(R.string.player_sleep_timer),
+                                    isActive = isTimerActive,
+                                    cardBg = cardBg,
+                                    cardActiveBg = cardActiveBg,
+                                    textPrimary = textPrimary,
+                                    textSecondary = textSecondary,
+                                    onClick = { showSleepTimerSheet = true },
+                                    modifier = Modifier.weight(1f)
                                 )
+                            }
+                        }
+
+                        if (liveShowOutputBar) {
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Bottom Audio Output Pill (opens custom MPLoc Connect sheet!)
+                            Surface(
+                                onClick = { showOutputSheet = true },
+                                shape = RoundedCornerShape(16.dp),
+                                color = cardBg,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .bounceClick(0.98f)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .background(Color(0xFF4ADE80), CircleShape)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Icon(
+                                        imageVector = playbackManager.currentOutputIcon,
+                                        contentDescription = null,
+                                        tint = textPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = playbackManager.currentOutputName,
+                                        color = textPrimary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.player_switch_output),
+                                        color = textSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Icon(
+                                        imageVector = SolarIcons.ChevronRight,
+                                        contentDescription = null,
+                                        tint = textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 } else if (tab == 1) {
-                    // TAB 1: Inline Synced Lyrics
+                    // TAB 1: Unified Lyrics Screen (Align, Sync Offset, Editor, 3 online DBs + Google Search)
                     ModernLyricsTab(
                         song = song,
                         playbackManager = playbackManager,
                         isPlaying = isPlaying,
                         isDarkTheme = isDarkTheme,
-                        hasBlurBackground = hasBlurBackground,
-                        isGradientEnabled = isGradientEnabled,
-                        isAmoled = isAmoled,
+                        hasBlurBackground = showBlurBg,
+                        isGradientEnabled = showGradientBg,
+                        isAmoled = isDarkTheme,
                         cardBg = cardBg,
                         textPrimary = textPrimary,
                         textSecondary = textSecondary,
+                        activeAccent = activeAccent,
                         useDarkVisuals = useDarkVisuals,
                         onTogglePlay = onTogglePlay,
                         onPrevious = onPrevious,
-                        onNext = onNext,
-                        onOpenFullLyrics = onShowLyrics
+                        onNext = onNext
                     )
                 } else {
-                    // TAB 2: Redesigned Queue (matching 19-49-52-47.jpg)
+                    // TAB 2: Smooth Zero-Bug Queue Tab
                     ModernQueueTab(
                         song = song,
                         playbackManager = playbackManager,
@@ -993,6 +1141,7 @@ fun ModernFullPlayer(
                         textPrimary = textPrimary,
                         textSecondary = textSecondary,
                         mutedIconTint = mutedIconTint,
+                        activeAccent = activeAccent,
                         useDarkVisuals = useDarkVisuals,
                         onTogglePlay = onTogglePlay
                     )
@@ -1150,6 +1299,7 @@ private fun ModernQueueTab(
     textPrimary: Color,
     textSecondary: Color,
     mutedIconTint: Color,
+    activeAccent: Color,
     useDarkVisuals: Boolean,
     onTogglePlay: () -> Unit
 ) {
@@ -1157,8 +1307,13 @@ private fun ModernQueueTab(
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val vibrator = remember(context) { context.getSystemService(Vibrator::class.java) }
 
-    val fullQueue = playbackManager.getCurrentQueue()
-    val currentIdx = fullQueue.indexOfFirst { it.id == song.id }
+    val queueRev = playbackManager.queueRevision
+    val fullQueue = remember(queueRev, playbackManager.activePlaylist, playbackManager.isShuffle, song.id) {
+        playbackManager.getCurrentQueue()
+    }
+    val currentIdx = remember(fullQueue, queueRev, playbackManager.currentShufflePosition, song.id) {
+        playbackManager.getCurrentQueueIndex(song)
+    }
     val upNext = remember(fullQueue, currentIdx) {
         if (currentIdx >= 0 && currentIdx < fullQueue.lastIndex) {
             fullQueue.subList(currentIdx + 1, fullQueue.size)
@@ -1200,16 +1355,16 @@ private fun ModernQueueTab(
         }
     )
 
-    val playBtnBg = if (useDarkVisuals) Color.White else MaterialTheme.colorScheme.primary
-    val playBtnIcon = if (useDarkVisuals) Color(0xFF141416) else MaterialTheme.colorScheme.onPrimary
-    val progressColor = if (useDarkVisuals) Color.White else MaterialTheme.colorScheme.primary
+    val playBtnBg = activeAccent
+    val playBtnIcon = if (activeAccent.luminance() > 0.45f) Color(0xFF141416) else Color.White
+    val progressColor = activeAccent
     val trackColor = if (useDarkVisuals) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
 
     LazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .reorderable(reorderState),
+            .reorderableHandleHost(reorderState),
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
     ) {
         // Item 0: СЕЙЧАС ИГРАЕТ + Card
@@ -1346,10 +1501,10 @@ private fun ModernQueueTab(
         itemsIndexed(
             items = keyedUpNext,
             key = { _, pair -> pair.first }
-        ) { index, (_, item) ->
+        ) { index, (itemKey, item) ->
             val lazyIndex = index + headerOffset
-            val isDragged = reorderState.isItemDragged(lazyIndex)
-            val isDraggedOrSettling = reorderState.isItemDraggedOrSettling(lazyIndex)
+            val isDragged = reorderState.isItemDragged(itemKey, lazyIndex)
+            val isDraggedOrSettling = reorderState.isItemDraggedOrSettling(itemKey, lazyIndex)
             val rowBgColor by animateColorAsState(
                 targetValue = if (isDragged) {
                     if (useDarkVisuals) Color(0xFF232329) else cardBg
@@ -1373,12 +1528,12 @@ private fun ModernQueueTab(
                             fadeInSpec = null,
                             fadeOutSpec = null,
                             placementSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                dampingRatio = 0.88f,
                                 stiffness = Spring.StiffnessMediumLow
                             )
                         )
                     )
-                    .reorderableItem(reorderState, lazyIndex)
+                    .reorderableItem(reorderState, itemKey, lazyIndex)
             ) {
                 Row(
                     modifier = Modifier
@@ -1427,7 +1582,7 @@ private fun ModernQueueTab(
                         modifier = Modifier
                             .width(42.dp)
                             .height(44.dp)
-                            .reorderableDragHandle(reorderState, lazyIndex),
+                            .reorderableHandleBounds(reorderState, itemKey),
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         Icon(
@@ -2560,6 +2715,7 @@ fun SwipeableAlbumCoverCarousel(
     coverScale: Float = 1f,
     onSwipeNext: () -> Unit,
     onSwipePrevious: () -> Unit,
+    onDoubleTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     coverContent: @Composable (song: Song, isCurrent: Boolean, modifier: Modifier) -> Unit
 ) {
@@ -2577,6 +2733,7 @@ fun SwipeableAlbumCoverCarousel(
     val currentNextSong by rememberUpdatedState(nextSong)
     val currentOnNext by rememberUpdatedState(onSwipeNext)
     val currentOnPrevious by rememberUpdatedState(onSwipePrevious)
+    val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
     val currentEnabled by rememberUpdatedState(enabled)
 
     LaunchedEffect(currentSong.id) {
@@ -2689,10 +2846,14 @@ fun SwipeableAlbumCoverCarousel(
         val dragModifier = Modifier.pointerInput(Unit) {
             val velocityTracker = VelocityTracker()
             val touchSlop = viewConfiguration.touchSlop
+            val doubleTapTimeoutMs = 300L
+            val doubleTapSlopPx = 48.dp.toPx()
+            var lastTapTimeMs = 0L
+            var lastTapPos = Offset.Zero
 
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                if (!currentEnabled || isCommitting) return@awaitEachGesture
+                if (isCommitting) return@awaitEachGesture
 
                 var accumX = 0f
                 var accumY = 0f
@@ -2707,11 +2868,27 @@ fun SwipeableAlbumCoverCarousel(
                     if (!change.pressed) {
                         if (horizontalLocked) {
                             change.consume()
+                            lastTapTimeMs = 0L
                             val velX = velocityTracker.calculateVelocity().x
                             val sp = dragProgress
                             val sr = dragRubberX
                             isDragging = false
                             currentFinishDrag(sp, sr, velX, false)
+                        } else if (!change.isConsumed && currentOnDoubleTap != null) {
+                            val dist = (change.position - lastTapPos).getDistance()
+                            val dt = change.uptimeMillis - lastTapTimeMs
+                            val tapDuration = change.uptimeMillis - down.uptimeMillis
+                            if (tapDuration < 260L && abs(accumX) < touchSlop && abs(accumY) < touchSlop) {
+                                if (lastTapTimeMs > 0L && dt in 1L..doubleTapTimeoutMs && dist < doubleTapSlopPx) {
+                                    lastTapTimeMs = 0L
+                                    currentOnDoubleTap?.invoke()
+                                } else {
+                                    lastTapTimeMs = change.uptimeMillis
+                                    lastTapPos = change.position
+                                }
+                            } else {
+                                lastTapTimeMs = 0L
+                            }
                         }
                         break
                     }
@@ -2723,6 +2900,8 @@ fun SwipeableAlbumCoverCarousel(
                         accumX += delta.x
                         accumY += delta.y
 
+                        if (!currentEnabled) continue
+
                         // Yield immediately to parent vertical sheet collapse if vertical drag wins
                         if (abs(accumY) > touchSlop && abs(accumY) > abs(accumX)) {
                             break
@@ -2731,6 +2910,7 @@ fun SwipeableAlbumCoverCarousel(
                         // Claim horizontal swipe early (0.55x touchSlop) before parent HorizontalPager can intercept
                         if (abs(accumX) > touchSlop * 0.55f && abs(accumX) >= abs(accumY)) {
                             horizontalLocked = true
+                            lastTapTimeMs = 0L
                             change.consume()
                             coroutineScope.launch {
                                 animProgress.stop()
@@ -2888,14 +3068,14 @@ private fun ModernLyricsTab(
     cardBg: Color,
     textPrimary: Color,
     textSecondary: Color,
+    activeAccent: Color,
     useDarkVisuals: Boolean,
     onTogglePlay: () -> Unit,
     onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onOpenFullLyrics: () -> Unit
+    onNext: () -> Unit
 ) {
-    val playBtnBg = if (useDarkVisuals) Color.White else MaterialTheme.colorScheme.primary
-    val playBtnIcon = if (useDarkVisuals) Color(0xFF141416) else MaterialTheme.colorScheme.onPrimary
+    val playBtnBg = activeAccent
+    val playBtnIcon = if (activeAccent.luminance() > 0.45f) Color(0xFF141416) else Color.White
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -2907,7 +3087,7 @@ private fun ModernLyricsTab(
             hasBlurBackground = hasBlurBackground,
             isGradientEnabled = isGradientEnabled,
             isAmoled = isAmoled,
-            onOpenFullLyrics = onOpenFullLyrics,
+            activeAccent = activeAccent,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
