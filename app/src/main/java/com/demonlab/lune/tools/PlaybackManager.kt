@@ -1163,10 +1163,6 @@ class PlaybackManager private constructor(private val context: Context) {
         isLyricsLoading = false
     }
 
-    fun setLyricsLoading(loading: Boolean) {
-        isLyricsLoading = loading
-    }
-
     fun fetchOnlineLyrics(song: Song, forceRefresh: Boolean = false) {
         lyricsFetchJob?.cancel()
         lyricsFetchJob = managerScope.launch(Dispatchers.IO) {
