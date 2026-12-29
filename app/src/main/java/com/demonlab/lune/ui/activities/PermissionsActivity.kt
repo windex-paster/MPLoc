@@ -162,7 +162,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
         ) { innerPadding ->
         var isMurglarA11yEnabled by remember {
             mutableStateOf(
-                com.demonlab.lune.tools.MurglarAutoSearchCoordinator.isAccessibilityServiceEnabled(context)
+                com.demonlab.lune.tools.MurglarAutoSearchCoordinator.isServiceEnabled(context)
             )
         }
         val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -170,7 +170,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
             val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
                 if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                     isMurglarA11yEnabled =
-                        com.demonlab.lune.tools.MurglarAutoSearchCoordinator.isAccessibilityServiceEnabled(context)
+                        com.demonlab.lune.tools.MurglarAutoSearchCoordinator.isServiceEnabled(context)
                 }
             }
             lifecycleOwner.lifecycle.addObserver(observer)
