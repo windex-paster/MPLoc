@@ -485,7 +485,7 @@ class Lune : AppCompatActivity() {
                         hiddenSectionTabs = settingsManager.hiddenSectionTabs
                         showAiSection = settingsManager.showAiSection
                         keepScreenOn = settingsManager.keepScreenOn
-                        if (hasPermission) {
+                        if (hasPermission || settingsManager.murglarTreeUris.isNotEmpty() || !settingsManager.murglarDownloadFolderUri.isNullOrBlank()) {
                             musicViewModel.loadSongs()
                             musicViewModel.loadPlaylists()
                         }
@@ -3096,6 +3096,9 @@ fun MainScreen(
             onHideClick = {
                 songToHide = optionsSong
                 showHideDialog = true
+            },
+            onRefreshSongs = {
+                musicViewModel.refreshLibrary()
             }
         )
     }

@@ -232,6 +232,7 @@ fun ModernFullPlayer(
     var showCustomRepeatDialog by remember { mutableStateOf(false) }
     var showArtistOrAlbumSheet by remember { mutableStateOf(false) }
     var doubleTapHeartTrigger by remember { mutableIntStateOf(0) }
+    var isDownloadingMurglarTrack by remember(song.id) { mutableStateOf(false) }
 
     val infiniteSpinTransition = rememberInfiniteTransition(label = "ModernCoverSpin")
     val spinRotation by infiniteSpinTransition.animateFloat(
@@ -680,35 +681,81 @@ fun ModernFullPlayer(
                                     )
                                 }
 
-                                // 2) Share (right-pointing curved rounded arrow)
-                                IconButton(
-                                    onClick = {
-                                        try {
-                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                                type = "audio/*"
-                                                putExtra(Intent.EXTRA_STREAM, song.uri)
-                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                // 2) Download to folder (for Murglar Pass tracks) or Share (for local files)
+                                if (com.demonlab.lune.tools.MurglarBridge.isMurglarSong(song)) {
+                                    IconButton(
+                                        onClick = {
+                                            if (!isDownloadingMurglarTrack) {
+                                                isDownloadingMurglarTrack = true
+                                                tabCoroutineScope.launch {
+                                                    val res = com.demonlab.lune.tools.MurglarBridge.downloadSongToFolder(context, song)
+                                                    isDownloadingMurglarTrack = false
+                                                    res.onSuccess { info ->
+                                                        onRefreshSongs?.invoke()
+                                                        android.widget.Toast.makeText(
+                                                            context,
+                                                            context.getString(R.string.murglar_download_done, info.folderLabel),
+                                                            android.widget.Toast.LENGTH_LONG
+                                                        ).show()
+                                                    }.onFailure { err ->
+                                                        android.widget.Toast.makeText(
+                                                            context,
+                                                            context.getString(R.string.murglar_download_failed, err.message ?: "Error"),
+                                                            android.widget.Toast.LENGTH_LONG
+                                                        ).show()
+                                                    }
+                                                }
                                             }
-                                            context.startActivity(
-                                                Intent.createChooser(
-                                                    shareIntent,
-                                                    context.getString(R.string.option_share)
-                                                )
+                                        },
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .bounceClick()
+                                    ) {
+                                        if (isDownloadingMurglarTrack) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(18.dp),
+                                                strokeWidth = 2.dp,
+                                                color = activeAccent
                                             )
-                                        } catch (e: Exception) {
-                                            e.printStackTrace()
+                                        } else {
+                                            Icon(
+                                                imageVector = SolarIcons.Download,
+                                                contentDescription = stringResource(R.string.murglar_download_track),
+                                                tint = activeAccent,
+                                                modifier = Modifier.size(23.dp)
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .bounceClick()
-                                ) {
-                                    Icon(
-                                        imageVector = SolarIcons.Reply,
-                                        contentDescription = stringResource(R.string.option_share),
-                                        tint = mutedIconTint,
-                                        modifier = Modifier.size(23.dp)
-                                    )
+                                    }
+                                } else {
+                                    IconButton(
+                                        onClick = {
+                                            try {
+                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "audio/*"
+                                                    putExtra(Intent.EXTRA_STREAM, song.uri)
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }
+                                                context.startActivity(
+                                                    Intent.createChooser(
+                                                        shareIntent,
+                                                        context.getString(R.string.option_share)
+                                                    )
+                                                )
+                                            } catch (e: Exception) {
+                                                e.printStackTrace()
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .bounceClick()
+                                    ) {
+                                        Icon(
+                                            imageVector = SolarIcons.Reply,
+                                            contentDescription = stringResource(R.string.option_share),
+                                            tint = mutedIconTint,
+                                            modifier = Modifier.size(23.dp)
+                                        )
+                                    }
                                 }
 
                                 // 3) Like / Favorite

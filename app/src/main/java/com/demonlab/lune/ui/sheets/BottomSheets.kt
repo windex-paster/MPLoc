@@ -66,6 +66,7 @@ import com.demonlab.lune.ui.components.AppBlurBackdrop
 import com.demonlab.lune.ui.components.rememberBlurSheetColors
 import com.demonlab.lune.ui.utils.bounceClick
 import com.demonlab.lune.ui.viewmodels.MusicViewModel
+import com.demonlab.lune.tools.MurglarBridge
 import com.demonlab.lune.tools.PlaybackManager
 import com.demonlab.lune.tools.SettingsManager
 import com.demonlab.lune.tools.Song
@@ -75,6 +76,10 @@ import com.demonlab.lune.ui.utils.rememberReorderableState
 import com.demonlab.lune.ui.utils.reorderable
 import com.demonlab.lune.ui.utils.reorderableItem
 import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -91,7 +96,8 @@ fun SongOptionsBottomSheet(
     onAddToPlaylistClick: () -> Unit,
     onEditMetadataClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    onHideClick: (() -> Unit)? = null
+    onHideClick: (() -> Unit)? = null,
+    onRefreshSongs: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
@@ -278,6 +284,76 @@ fun SongOptionsBottomSheet(
                         }
                     ) {
                         Text(stringResource(R.string.add_to_playlist), color = blurColors.textColor)
+                    }
+                }
+                if (MurglarBridge.isMurglarSong(song)) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 1.dp)
+                            .bounceClick(),
+                        shape = RoundedCornerShape(4.dp),
+                        color = blurColors.itemContainerColor,
+                        border = blurColors.itemBorderColor?.let { BorderStroke(1.dp, it) }
+                    ) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            leadingContent = {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = iconBgColor,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            SolarIcons.Download,
+                                            contentDescription = null,
+                                            tint = iconTint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            },
+                            supportingContent = {
+                                Text(
+                                    text = MurglarBridge.formatDownloadFolderLabel(
+                                        context,
+                                        SettingsManager.getInstance(context).murglarDownloadFolderUri
+                                    ),
+                                    color = blurColors.textSecondaryColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier.clickable {
+                                val appCtx = context.applicationContext
+                                onDismiss()
+                                Toast.makeText(
+                                    appCtx,
+                                    appCtx.getString(R.string.murglar_downloading, song.title),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+                                    val res = MurglarBridge.downloadSongToFolder(appCtx, song)
+                                    res.onSuccess { info ->
+                                        onRefreshSongs?.invoke()
+                                        Toast.makeText(
+                                            appCtx,
+                                            appCtx.getString(R.string.murglar_download_done, info.folderLabel),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(
+                                            appCtx,
+                                            appCtx.getString(R.string.murglar_download_failed, err.message ?: "Error"),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(stringResource(R.string.murglar_download_track), color = blurColors.textColor)
+                        }
                     }
                 }
                 Surface(

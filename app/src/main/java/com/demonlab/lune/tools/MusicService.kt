@@ -1907,129 +1907,143 @@ class MusicService : MediaLibraryService() {
                 return@launch
             }
 
-            // 1. Try to find a .lrc file in the same directory, subdirectories or Music/Lyrics
-            val songFile = File(song.path)
-            val parentDir = songFile.parentFile
-            val baseName = songFile.nameWithoutExtension
-            val possibleLrcFiles = mutableListOf<File>()
-
-            if (parentDir != null && parentDir.exists()) {
-                possibleLrcFiles.add(File(parentDir, "$baseName.lrc"))
-                possibleLrcFiles.add(File(parentDir, "$baseName.LRC"))
-                val subLyrics1 = File(parentDir, "Lyrics")
-                val subLyrics2 = File(parentDir, "lyrics")
-                if (subLyrics1.isDirectory) {
-                    possibleLrcFiles.add(File(subLyrics1, "$baseName.lrc"))
-                    possibleLrcFiles.add(File(subLyrics1, "$baseName.LRC"))
-                }
-                if (subLyrics2.isDirectory) {
-                    possibleLrcFiles.add(File(subLyrics2, "$baseName.lrc"))
-                    possibleLrcFiles.add(File(subLyrics2, "$baseName.LRC"))
-                }
-            }
-
-            try {
-                val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-                val globalLyrics = File(musicDir, "Lyrics")
-                if (globalLyrics.isDirectory) {
-                    possibleLrcFiles.add(File(globalLyrics, "$baseName.lrc"))
-                    possibleLrcFiles.add(File(globalLyrics, "$baseName.LRC"))
-                }
-            } catch (_: Exception) {}
-
-            val lrcFile = possibleLrcFiles.firstOrNull { it.exists() && it.isFile }
-
-            if (lrcFile != null) {
-                try {
-                    Log.d("MusicService", "Found .lrc file: ${lrcFile.absolutePath}")
-                    val lrcContent = CharsetUtils.readText(lrcFile)
-                    if (lrcContent.isNotBlank()) {
-                        withContext(Dispatchers.Main) {
-                            if (playbackManager.currentSong?.id == song.id) {
-                                playbackManager.updateLyrics(lrcContent, null)
-                            }
-                        }
-                        return@launch
-                    }
-                } catch (e: Throwable) {
-                    e.printStackTrace()
-                }
-            }
-
-            // 1.5 Try APEv2 embedded lyrics for WavPack (.wv)
-            if (com.demonlab.lune.audio.WavPackDecoder.isWavPackPathOrUri(song.path, song.uri, song.format)) {
-                try {
-                    val wvLyrics = if (song.path.isNotBlank()) {
-                        com.demonlab.lune.audio.WavPackDecoder.extractLyrics(File(song.path))
-                    } else {
-                        com.demonlab.lune.audio.WavPackDecoder.extractLyrics(applicationContext, song.uri)
-                    }
-                    if (!wvLyrics.isNullOrBlank()) {
-                        val sanitized = CharsetUtils.sanitizeText(wvLyrics)
-                        withContext(Dispatchers.Main) {
-                            if (playbackManager.currentSong?.id == song.id) {
-                                playbackManager.updateLyrics(sanitized, null)
-                            }
-                        }
-                        return@launch
-                    }
-                } catch (_: Throwable) {}
-            }
-
-            // 2. Try to extract embedded lyrics via Jaudiotagger (Best for FLAC/Vorbis/ID3)
-            try {
-                val f = File(song.path)
-                val audioFile = org.jaudiotagger.audio.AudioFileIO.read(f)
-                val tag = audioFile.tag
-                if (tag != null) {
-                    var embedded = tag.getFirst(org.jaudiotagger.tag.FieldKey.LYRICS)
-                    if (embedded.isNullOrBlank()) {
-                        embedded = tag.getFirst("USLT")
-                    }
-                    if (embedded.isNullOrBlank()) {
-                        embedded = tag.getFirst("SYLT")
-                    }
-
-                    if (!embedded.isNullOrBlank()) {
-                        Log.i("MusicService", "Jaudiotagger extraction success. Length: ${embedded.length}")
-                        val sanitized = CharsetUtils.sanitizeText(embedded)
-                        withContext(Dispatchers.Main) {
-                            if (playbackManager.currentSong?.id == song.id) {
-                                playbackManager.updateLyrics(sanitized, null)
-                            }
-                        }
-                        return@launch
-                    }
-                }
-            } catch (e: Throwable) {
-                Log.e("MusicService", "Jaudiotagger failed: ${e.message}")
-            }
-
-            // 3. Fallback to MediaMetadataRetriever (Native)
-            val retriever = MediaMetadataRetriever()
-            var embeddedLyrics: String? = null
-            try {
-                retriever.setDataSource(applicationContext, song.uri)
-                embeddedLyrics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    retriever.extractMetadata(13 /* MediaMetadataRetriever.METADATA_KEY_LYRIC */)
-                } else null
-
-                if (embeddedLyrics.isNullOrBlank()) {
-                    embeddedLyrics = tryExtractManual(song.path)
-                }
-            } catch (e: Throwable) {
-                e.printStackTrace()
-            } finally {
-                retriever.release()
-            }
-
-            if (!embeddedLyrics.isNullOrBlank()) {
+            // 0.5 Use pre-populated lyrics (e.g. synced/plain lyrics from Murglar Pass)
+            if (!song.lyrics.isNullOrBlank()) {
+                val sourceLabel = if (MurglarBridge.isMurglarSong(song)) "Murglar" else null
+                val sanitized = CharsetUtils.sanitizeText(song.lyrics)
                 withContext(Dispatchers.Main) {
                     if (playbackManager.currentSong?.id == song.id) {
-                        playbackManager.updateLyrics(embeddedLyrics, null)
+                        playbackManager.updateLyrics(sanitized, sourceLabel)
                     }
                 }
                 return@launch
+            }
+
+            if (!MurglarBridge.isMurglarSong(song)) {
+                // 1. Try to find a .lrc file in the same directory, subdirectories or Music/Lyrics
+                val songFile = File(song.path)
+                val parentDir = songFile.parentFile
+                val baseName = songFile.nameWithoutExtension
+                val possibleLrcFiles = mutableListOf<File>()
+
+                if (parentDir != null && parentDir.exists()) {
+                    possibleLrcFiles.add(File(parentDir, "$baseName.lrc"))
+                    possibleLrcFiles.add(File(parentDir, "$baseName.LRC"))
+                    val subLyrics1 = File(parentDir, "Lyrics")
+                    val subLyrics2 = File(parentDir, "lyrics")
+                    if (subLyrics1.isDirectory) {
+                        possibleLrcFiles.add(File(subLyrics1, "$baseName.lrc"))
+                        possibleLrcFiles.add(File(subLyrics1, "$baseName.LRC"))
+                    }
+                    if (subLyrics2.isDirectory) {
+                        possibleLrcFiles.add(File(subLyrics2, "$baseName.lrc"))
+                        possibleLrcFiles.add(File(subLyrics2, "$baseName.LRC"))
+                    }
+                }
+
+                try {
+                    val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+                    val globalLyrics = File(musicDir, "Lyrics")
+                    if (globalLyrics.isDirectory) {
+                        possibleLrcFiles.add(File(globalLyrics, "$baseName.lrc"))
+                        possibleLrcFiles.add(File(globalLyrics, "$baseName.LRC"))
+                    }
+                } catch (_: Exception) {}
+
+                val lrcFile = possibleLrcFiles.firstOrNull { it.exists() && it.isFile }
+
+                if (lrcFile != null) {
+                    try {
+                        Log.d("MusicService", "Found .lrc file: ${lrcFile.absolutePath}")
+                        val lrcContent = CharsetUtils.readText(lrcFile)
+                        if (lrcContent.isNotBlank()) {
+                            withContext(Dispatchers.Main) {
+                                if (playbackManager.currentSong?.id == song.id) {
+                                    playbackManager.updateLyrics(lrcContent, null)
+                                }
+                            }
+                            return@launch
+                        }
+                    } catch (e: Throwable) {
+                        e.printStackTrace()
+                    }
+                }
+
+                // 1.5 Try APEv2 embedded lyrics for WavPack (.wv)
+                if (com.demonlab.lune.audio.WavPackDecoder.isWavPackPathOrUri(song.path, song.uri, song.format)) {
+                    try {
+                        val wvLyrics = if (song.path.isNotBlank()) {
+                            com.demonlab.lune.audio.WavPackDecoder.extractLyrics(File(song.path))
+                        } else {
+                            com.demonlab.lune.audio.WavPackDecoder.extractLyrics(applicationContext, song.uri)
+                        }
+                        if (!wvLyrics.isNullOrBlank()) {
+                            val sanitized = CharsetUtils.sanitizeText(wvLyrics)
+                            withContext(Dispatchers.Main) {
+                                if (playbackManager.currentSong?.id == song.id) {
+                                    playbackManager.updateLyrics(sanitized, null)
+                                }
+                            }
+                            return@launch
+                        }
+                    } catch (_: Throwable) {}
+                }
+
+                // 2. Try to extract embedded lyrics via Jaudiotagger (Best for FLAC/Vorbis/ID3)
+                try {
+                    val f = File(song.path)
+                    val audioFile = org.jaudiotagger.audio.AudioFileIO.read(f)
+                    val tag = audioFile.tag
+                    if (tag != null) {
+                        var embedded = tag.getFirst(org.jaudiotagger.tag.FieldKey.LYRICS)
+                        if (embedded.isNullOrBlank()) {
+                            embedded = tag.getFirst("USLT")
+                        }
+                        if (embedded.isNullOrBlank()) {
+                            embedded = tag.getFirst("SYLT")
+                        }
+
+                        if (!embedded.isNullOrBlank()) {
+                            Log.i("MusicService", "Jaudiotagger extraction success. Length: ${embedded.length}")
+                            val sanitized = CharsetUtils.sanitizeText(embedded)
+                            withContext(Dispatchers.Main) {
+                                if (playbackManager.currentSong?.id == song.id) {
+                                    playbackManager.updateLyrics(sanitized, null)
+                                }
+                            }
+                            return@launch
+                        }
+                    }
+                } catch (e: Throwable) {
+                    Log.e("MusicService", "Jaudiotagger failed: ${e.message}")
+                }
+
+                // 3. Fallback to MediaMetadataRetriever (Native)
+                val retriever = MediaMetadataRetriever()
+                var embeddedLyrics: String? = null
+                try {
+                    retriever.setDataSource(applicationContext, song.uri)
+                    embeddedLyrics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        retriever.extractMetadata(13 /* MediaMetadataRetriever.METADATA_KEY_LYRIC */)
+                    } else null
+
+                    if (embeddedLyrics.isNullOrBlank()) {
+                        embeddedLyrics = tryExtractManual(song.path)
+                    }
+                } catch (e: Throwable) {
+                    e.printStackTrace()
+                } finally {
+                    retriever.release()
+                }
+
+                if (!embeddedLyrics.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) {
+                        if (playbackManager.currentSong?.id == song.id) {
+                            playbackManager.updateLyrics(embeddedLyrics, null)
+                        }
+                    }
+                    return@launch
+                }
             }
 
             // 4. Cached online lyrics

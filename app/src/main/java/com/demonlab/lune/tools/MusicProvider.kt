@@ -101,7 +101,10 @@ class MusicProvider(private val context: Context) {
     }
 
     suspend fun syncSongs(): List<Song> = withContext(Dispatchers.IO) {
-        if (!hasReadPermission()) return@withContext emptyList()
+        val canReadMedia = hasReadPermission()
+        if (!canReadMedia && settingsManager.murglarTreeUris.isEmpty() && settingsManager.murglarDownloadFolderUri.isNullOrBlank()) {
+            return@withContext emptyList()
+        }
         val songList = mutableListOf<Song>()
 
         val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -141,7 +144,7 @@ class MusicProvider(private val context: Context) {
 
         val overrides = database.songOverrideDao().getAllOverrides().associateBy { it.songId }
 
-        context.contentResolver.query(
+        if (canReadMedia) context.contentResolver.query(
             collection,
             projection,
             selection,
@@ -355,18 +358,24 @@ class MusicProvider(private val context: Context) {
             }
         }
 
-        val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-        if (musicDir.exists()) scanDirForMissing(musicDir)
+        if (canReadMedia) {
+            val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+            if (musicDir.exists()) scanDirForMissing(musicDir)
 
-        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        if (downloadsDir.exists()) scanDirForMissing(downloadsDir)
+            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (downloadsDir.exists()) scanDirForMissing(downloadsDir)
 
-        val documentsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-        if (documentsDir.exists()) scanDirForMissing(documentsDir)
+            val documentsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+            if (documentsDir.exists()) scanDirForMissing(documentsDir)
+        }
 
-        val audioFolderUriStr = settingsManager.musicFolderUri
         val safMissingUris = mutableSetOf<Uri>()
-        if (!audioFolderUriStr.isNullOrBlank()) {
+        val configuredFolderUris = listOfNotNull(
+            settingsManager.musicFolderUri?.takeIf { it.isNotBlank() },
+            settingsManager.murglarDownloadFolderUri?.takeIf { it.isNotBlank() }
+        ).distinct()
+
+        for (audioFolderUriStr in configuredFolderUris) {
             try {
                 val customFolder = if (audioFolderUriStr.startsWith("/")) {
                     File(audioFolderUriStr)
@@ -375,15 +384,18 @@ class MusicProvider(private val context: Context) {
                     if (uri.scheme == "file") {
                         File(uri.path ?: audioFolderUriStr)
                     } else {
-                        val pathSegment = uri.lastPathSegment?.substringAfterLast(":")
+                        val docId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
+                            ?: uri.lastPathSegment
+                        val pathSegment = docId?.substringAfterLast(":")
                         if (!pathSegment.isNullOrBlank()) File(Environment.getExternalStorageDirectory(), pathSegment) else null
                     }
                 }
                 if (customFolder != null && customFolder.exists()) scanDirForMissing(customFolder)
             } catch (_: Exception) {}
 
-            // Also scan via SAF DocumentFile when musicFolderUri is a content:// tree URI
-            // (Required on Android 11+ because File.listFiles() hides non-MediaStore files like .wv)
+            // Also scan via SAF DocumentFile when folder URI is a content:// tree URI
+            // (Required on Android 11+ because File.listFiles() hides non-MediaStore files like .wv
+            // and guarantees newly downloaded tracks appear immediately in MPLoc)
             if (!audioFolderUriStr.startsWith("/")) {
                 try {
                     val treeUri = Uri.parse(audioFolderUriStr)
@@ -401,9 +413,6 @@ class MusicProvider(private val context: Context) {
                                 } else if (child.isFile && child.length() > 0L) {
                                     val ext = name.substringAfterLast('.', "").lowercase()
                                     if (ext in audioExtensions && child.uri !in existingUris) {
-                                        // Resolve the backing file through SAF: the tree id carries the
-                                        // volume ("primary", "5CA3-B457", ...) so SD card files are
-                                        // recognised as already indexed instead of added twice.
                                         val derivedPath = deriveStoragePath(child.uri)
                                         if (derivedPath == null || !indexedPaths.contains(derivedPath.trim().lowercase(Locale.ROOT))) {
                                             if (derivedPath != null) {
@@ -426,7 +435,7 @@ class MusicProvider(private val context: Context) {
         }
 
         // Query MediaStore.Files for .wv files anywhere on external storage (useful on Android <= 10 or OEMs)
-        try {
+        if (canReadMedia) try {
             val filesUri = MediaStore.Files.getContentUri("external")
             val filesSelection = "(${MediaStore.Files.FileColumns.DATA} LIKE '%.wv' OR ${MediaStore.Files.FileColumns.DATA} LIKE '%.WV')"
             context.contentResolver.query(
@@ -485,6 +494,18 @@ class MusicProvider(private val context: Context) {
             }
         }
 
+        // Merge tracks from connected Murglar Pass folders (NodesProvider)
+        if (settingsManager.murglarTreeUris.isNotEmpty()) {
+            try {
+                val murglarScan = MurglarBridge.scanConnectedMurglarTrees(context)
+                if (murglarScan.songs.isNotEmpty()) {
+                    songList.addAll(murglarScan.songs)
+                }
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
+        }
+
         // Earlier builds stored the same file twice (once from MediaStore, once with a blank
         // path from the SAF tree scan), which doubled the library. Deduplicate before sorting
         // so MediaStore entries (added first) take precedence over fallback/SAF entries.
@@ -503,7 +524,10 @@ class MusicProvider(private val context: Context) {
     }
 
     suspend fun refreshLibrary(): List<Song> = withContext(Dispatchers.IO) {
-        if (!hasReadPermission()) return@withContext emptyList()
+        val canReadMedia = hasReadPermission()
+        if (!canReadMedia && settingsManager.murglarTreeUris.isEmpty() && settingsManager.murglarDownloadFolderUri.isNullOrBlank()) {
+            return@withContext emptyList()
+        }
 
         val audioExtensions = setOf("mp3", "flac", "wav", "aac", "m4a", "ogg", "opus", "wma", "alac", "dsf", "dff", "wv")
         val filesToScan = mutableSetOf<String>()
@@ -523,17 +547,22 @@ class MusicProvider(private val context: Context) {
         }
 
         // Recursively find all audio files in standard music directories
-        val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-        if (musicDir.exists()) collectAudioFiles(musicDir)
+        if (canReadMedia) {
+            val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+            if (musicDir.exists()) collectAudioFiles(musicDir)
 
-        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        if (downloadsDir.exists()) collectAudioFiles(downloadsDir)
+            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (downloadsDir.exists()) collectAudioFiles(downloadsDir)
 
-        val documentsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-        if (documentsDir.exists()) collectAudioFiles(documentsDir)
+            val documentsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+            if (documentsDir.exists()) collectAudioFiles(documentsDir)
+        }
 
-        val audioFolderUriStr = settingsManager.musicFolderUri
-        if (!audioFolderUriStr.isNullOrBlank()) {
+        val configuredFolderUris = listOfNotNull(
+            settingsManager.musicFolderUri?.takeIf { it.isNotBlank() },
+            settingsManager.murglarDownloadFolderUri?.takeIf { it.isNotBlank() }
+        ).distinct()
+        for (audioFolderUriStr in configuredFolderUris) {
             try {
                 val customFolder = if (audioFolderUriStr.startsWith("/")) {
                     File(audioFolderUriStr)
@@ -542,7 +571,9 @@ class MusicProvider(private val context: Context) {
                     if (uri.scheme == "file") {
                         File(uri.path ?: audioFolderUriStr)
                     } else {
-                        val pathSegment = uri.lastPathSegment?.substringAfterLast(":")
+                        val docId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
+                            ?: uri.lastPathSegment
+                        val pathSegment = docId?.substringAfterLast(":")
                         if (!pathSegment.isNullOrBlank()) File(Environment.getExternalStorageDirectory(), pathSegment) else null
                     }
                 }

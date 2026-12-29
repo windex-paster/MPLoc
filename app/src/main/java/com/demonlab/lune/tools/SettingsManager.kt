@@ -933,6 +933,41 @@ class SettingsManager(context: Context) {
             prefs.edit().putBoolean("lyrics_keep_screen_on", value).apply()
         }
 
+    private val _murglarTreeUris = mutableStateOf(
+        prefs.getStringSet("murglar_tree_uris", emptySet())?.toSet() ?: emptySet()
+    )
+    var murglarTreeUris: Set<String>
+        get() = _murglarTreeUris.value
+        set(value) {
+            val copy = value.toSet()
+            _murglarTreeUris.value = copy
+            prefs.edit().putStringSet("murglar_tree_uris", copy).apply()
+        }
+
+    private val _murglarDownloadFolderUri = mutableStateOf(
+        prefs.getString("murglar_download_folder_uri", null)
+    )
+    var murglarDownloadFolderUri: String?
+        get() = _murglarDownloadFolderUri.value
+        set(value) {
+            _murglarDownloadFolderUri.value = value
+            if (value == null) {
+                prefs.edit().remove("murglar_download_folder_uri").apply()
+            } else {
+                prefs.edit().putString("murglar_download_folder_uri", value).apply()
+            }
+        }
+
+    private val _murglarPreferredSearchSource = mutableStateOf(
+        prefs.getString("murglar_preferred_search_source", "local") ?: "local"
+    )
+    var murglarPreferredSearchSource: String
+        get() = _murglarPreferredSearchSource.value
+        set(value) {
+            _murglarPreferredSearchSource.value = value
+            prefs.edit().putString("murglar_preferred_search_source", value).apply()
+        }
+
     private val _useQuickPlayer = mutableStateOf(prefs.getBoolean("use_quick_player", true))
     var useQuickPlayer: Boolean
         get() = _useQuickPlayer.value

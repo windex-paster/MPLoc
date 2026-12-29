@@ -3,9 +3,11 @@ package com.demonlab.lune.tools
 import android.content.ContentUris
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Point
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.drawable.toDrawable
@@ -24,6 +26,41 @@ class AudioThumbnailFetcher(
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? {
+        // 0. Fast-path for Murglar Pass DocumentsProvider tracks: use provider thumbnail only
+        // and never fall through to MediaMetadataRetriever (which would stream the entire audio file)
+        if (MurglarBridge.isMurglarUri(uri)) {
+            val width = options.size.width.pxOrElse { 1024 }
+            val height = options.size.height.pxOrElse { 1024 }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val thumbnail = runCatching {
+                    context.contentResolver.loadThumbnail(uri, android.util.Size(width, height), null)
+                }.getOrNull()
+                if (thumbnail != null) {
+                    return DrawableResult(
+                        drawable = thumbnail.toDrawable(context.resources),
+                        isSampled = true,
+                        dataSource = DataSource.NETWORK
+                    )
+                }
+            }
+            val docThumb = runCatching {
+                DocumentsContract.getDocumentThumbnail(
+                    context.contentResolver,
+                    uri,
+                    Point(width, height),
+                    null
+                )
+            }.getOrNull()
+            if (docThumb != null) {
+                return DrawableResult(
+                    drawable = docThumb.toDrawable(context.resources),
+                    isSampled = true,
+                    dataSource = DataSource.NETWORK
+                )
+            }
+            return null
+        }
+
         // 1. Try modern ContentResolver.loadThumbnail (fast, system-cached, per-song correct)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.scheme == "content") {
             val thumbnail = runCatching {
@@ -120,6 +157,9 @@ class AudioThumbnailFetcher(
 
     class Factory(private val context: Context) : Fetcher.Factory<Uri> {
         override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
+            if (MurglarBridge.isMurglarUri(data)) {
+                return AudioThumbnailFetcher(data, options, context)
+            }
             val scheme = data.scheme
             if (scheme == "content" || scheme == "file") {
                 val str = data.toString().lowercase()

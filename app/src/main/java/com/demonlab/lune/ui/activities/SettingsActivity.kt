@@ -92,8 +92,10 @@ import androidx.compose.runtime.*
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.app.Activity
 import android.widget.Toast
 import kotlinx.coroutines.launch
+import com.demonlab.lune.tools.MurglarBridge
 import com.demonlab.lune.tools.PlaylistBackupManager
 import com.demonlab.lune.tools.MusicProvider
 import androidx.compose.ui.Modifier
@@ -229,6 +231,9 @@ fun SettingsScreen(
     var showPlaylistSortDialog by remember { mutableStateOf(false) }
     var showSectionCustomizationDialog by remember { mutableStateOf(false) }
     var musicFolderUri by remember { mutableStateOf(settingsManager.musicFolderUri) }
+    var murglarTreeUris by remember { mutableStateOf(settingsManager.murglarTreeUris) }
+    var murglarDownloadFolderUri by remember { mutableStateOf(settingsManager.murglarDownloadFolderUri) }
+    var isMurglarInstalled by remember { mutableStateOf(MurglarBridge.isMurglarInstalled(context)) }
 
     // ─── Section 5: Copia de Seguridad y Datos ───
     val backupManager = remember { PlaylistBackupManager(context) }
@@ -280,6 +285,9 @@ fun SettingsScreen(
                 isSectionCustomizationEnabled = settingsManager.isSectionCustomizationEnabled
                 hiddenSectionTabs = settingsManager.hiddenSectionTabs
                 musicFolderUri = settingsManager.musicFolderUri
+                murglarTreeUris = settingsManager.murglarTreeUris
+                murglarDownloadFolderUri = settingsManager.murglarDownloadFolderUri
+                isMurglarInstalled = MurglarBridge.isMurglarInstalled(context)
                 autoSyncBackupUri = settingsManager.autoSyncBackupUri
                 isAutoSyncEnabled = settingsManager.isAutoSyncBackupEnabled
                 showAiSection = settingsManager.showAiSection
@@ -379,6 +387,57 @@ fun SettingsScreen(
                         Toast.LENGTH_SHORT
                     ).show()
                 }
+            }
+        }
+    }
+
+    val murglarTreeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val treeUri = result.data?.data ?: return@rememberLauncherForActivityResult
+            if (MurglarBridge.addMurglarTree(context, treeUri)) {
+                murglarTreeUris = settingsManager.murglarTreeUris
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.murglar_connected_success),
+                    Toast.LENGTH_SHORT
+                ).show()
+                scope.launch {
+                    isScanningLibrary = true
+                    val songs = musicProvider.refreshLibrary()
+                    isScanningLibrary = false
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.rescan_library_success, songs.size),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } else {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.murglar_wrong_provider_hint),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    val murglarDownloadFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val treeUri = result.data?.data ?: return@rememberLauncherForActivityResult
+            MurglarBridge.setDownloadFolder(context, treeUri)
+            murglarDownloadFolderUri = settingsManager.murglarDownloadFolderUri
+            val label = MurglarBridge.formatDownloadFolderLabel(context, murglarDownloadFolderUri)
+            Toast.makeText(
+                context,
+                context.getString(R.string.murglar_download_folder_set, label),
+                Toast.LENGTH_SHORT
+            ).show()
+            scope.launch {
+                musicProvider.refreshLibrary()
             }
         }
     }
@@ -726,6 +785,7 @@ fun SettingsScreen(
     val themeSectionTitle = stringResource(R.string.theme)
     val playerSectionTitle = stringResource(R.string.media_player)
     val audioSettingsSectionTitle = stringResource(R.string.audio_settings)
+    val murglarSectionTitle = stringResource(R.string.murglar_section_title)
     val librarySectionTitle = stringResource(R.string.library_organization)
     val backupSectionTitle = stringResource(R.string.backup)
     val privacyAiSectionTitle = stringResource(R.string.privacy_ai_title)
@@ -760,6 +820,9 @@ fun SettingsScreen(
         defaultPlaylistSort,
         isSectionCustomizationEnabled,
         hiddenSectionTabs,
+        murglarTreeUris,
+        murglarDownloadFolderUri,
+        isMurglarInstalled,
         autoSyncBackupUri,
         isAutoSyncEnabled,
         showAiSection,
@@ -769,6 +832,7 @@ fun SettingsScreen(
         themeSectionTitle,
         playerSectionTitle,
         audioSettingsSectionTitle,
+        murglarSectionTitle,
         librarySectionTitle,
         backupSectionTitle,
         privacyAiSectionTitle,
@@ -1069,6 +1133,38 @@ fun SettingsScreen(
                     val newVal = !stopOnTaskRemoved
                     stopOnTaskRemoved = newVal
                     settingsManager.stopOnTaskRemoved = newVal
+                }
+            ),
+
+            // ── MURGLAR PASS ──
+            SearchableSetting(
+                id = "murglar_download_folder",
+                title = context.getString(R.string.murglar_download_folder_title),
+                description = MurglarBridge.formatDownloadFolderLabel(context, murglarDownloadFolderUri),
+                section = murglarSectionTitle,
+                icon = SolarIcons.FolderOpen,
+                keywords = listOf("murglar", "download", "folder", "папка", "скачивание", "скачать", "треки"),
+                onClick = {
+                    try {
+                        murglarDownloadFolderLauncher.launch(MurglarBridge.buildDownloadFolderPickerIntent(context))
+                    } catch (e: Throwable) {
+                        Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            ),
+            SearchableSetting(
+                id = "murglar_connect_folder",
+                title = context.getString(R.string.murglar_connect_folder),
+                description = context.getString(R.string.murglar_connect_folder_desc),
+                section = murglarSectionTitle,
+                icon = SolarIcons.CloudDownload,
+                keywords = listOf("murglar", "pass", "vk", "yandex", "deezer", "tidal", "qobuz", "подключить", "сервис"),
+                onClick = {
+                    try {
+                        murglarTreeLauncher.launch(MurglarBridge.buildMurglarTreePickerIntent())
+                    } catch (_: Throwable) {
+                        Toast.makeText(context, context.getString(R.string.murglar_status_not_installed), Toast.LENGTH_SHORT).show()
+                    }
                 }
             ),
 
@@ -1830,6 +1926,84 @@ fun SettingsScreen(
                                 )
                             }
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // ──────────────────────────────────────────────
+                    // MURGLAR PASS & DOWNLOAD FOLDER
+                    // ──────────────────────────────────────────────
+                    SettingsSection(title = murglarSectionTitle) {
+                        val connectedTreesList = remember(murglarTreeUris) { murglarTreeUris.toList().sorted() }
+                        val downloadFolderLabel = remember(murglarDownloadFolderUri) {
+                            MurglarBridge.formatDownloadFolderLabel(context, murglarDownloadFolderUri)
+                        }
+                        val murglarStatusPrefix = stringResource(
+                            if (isMurglarInstalled) R.string.murglar_status_installed
+                            else R.string.murglar_status_not_installed
+                        )
+
+                        SettingsPreferenceItem(
+                            headlineText = stringResource(R.string.murglar_download_folder_title),
+                            supportingText = downloadFolderLabel,
+                            icon = SolarIcons.FolderOpen,
+                            position = SectionPosition.FIRST,
+                            onClick = {
+                                try {
+                                    murglarDownloadFolderLauncher.launch(
+                                        MurglarBridge.buildDownloadFolderPickerIntent(context)
+                                    )
+                                } catch (e: Throwable) {
+                                    Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+
+                        SettingsPreferenceItem(
+                            headlineText = stringResource(R.string.murglar_connect_folder),
+                            supportingText = "$murglarStatusPrefix • ${stringResource(R.string.murglar_connect_folder_desc)}",
+                            icon = SolarIcons.CloudDownload,
+                            position = if (connectedTreesList.isEmpty()) SectionPosition.LAST else SectionPosition.MIDDLE,
+                            onClick = {
+                                try {
+                                    murglarTreeLauncher.launch(MurglarBridge.buildMurglarTreePickerIntent())
+                                } catch (_: Throwable) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.murglar_status_not_installed),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        )
+
+                        connectedTreesList.forEachIndexed { idx, treeUriStr ->
+                            val isLast = idx == connectedTreesList.lastIndex
+                            SettingsPreferenceItem(
+                                headlineText = MurglarBridge.formatMurglarTreeLabel(treeUriStr),
+                                supportingText = stringResource(R.string.murglar_connected_folders, connectedTreesList.size),
+                                icon = SolarIcons.MusicNote,
+                                position = if (isLast) SectionPosition.LAST else SectionPosition.MIDDLE,
+                                trailingContent = {
+                                    IconButton(
+                                        onClick = {
+                                            MurglarBridge.removeMurglarTree(context, treeUriStr)
+                                            murglarTreeUris = settingsManager.murglarTreeUris
+                                            scope.launch {
+                                                musicProvider.refreshLibrary()
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = SolarIcons.Close,
+                                            contentDescription = "Remove",
+                                            tint = settingsSubColor,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
