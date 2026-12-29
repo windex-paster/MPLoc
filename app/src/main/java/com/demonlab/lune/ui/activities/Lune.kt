@@ -1788,8 +1788,51 @@ fun MainScreen(
                                 onPlayPlaylist = { playlist ->
                                     musicViewModel.getSongsForPlaylist(playlist.id) { songs ->
                                         if (songs.isNotEmpty()) {
-                                            playbackManager.play(songs[0], songs, playlist.id, playlist.name, category = "PLAYLISTS")
-                                            onCurrentSongChange(songs[0])
+                                            val sortKey = "playlist_${playlist.id}"
+                                            val orderedSongs = playbackManager.getSortedList(
+                                                songs,
+                                                settingsManager.getSortOption(sortKey),
+                                                settingsManager.getIsSortAscending(sortKey),
+                                                settingsManager.getIsCaseSensitiveSort(sortKey)
+                                            )
+                                            playbackManager.play(
+                                                orderedSongs[0],
+                                                orderedSongs,
+                                                playlist.id,
+                                                playlist.name,
+                                                category = "PLAYLISTS",
+                                                shuffleMode = false
+                                            )
+                                            onCurrentSongChange(orderedSongs[0])
+                                            onIsPlayingChange(true)
+                                        }
+                                    }
+                                },
+                                onShufflePlaylist = { playlist ->
+                                    musicViewModel.getSongsForPlaylist(playlist.id) { songs ->
+                                        if (songs.isNotEmpty()) {
+                                            val sortKey = "playlist_${playlist.id}"
+                                            val orderedSongs = playbackManager.getSortedList(
+                                                songs,
+                                                settingsManager.getSortOption(sortKey),
+                                                settingsManager.getIsSortAscending(sortKey),
+                                                settingsManager.getIsCaseSensitiveSort(sortKey)
+                                            )
+                                            val playingSongId = currentSong?.id
+                                            val randomSong = if (orderedSongs.size > 1 && playbackManager.activePlaylistId == playlist.id && playingSongId != null) {
+                                                orderedSongs.filter { it.id != playingSongId }.randomOrNull() ?: orderedSongs.random()
+                                            } else {
+                                                orderedSongs.random()
+                                            }
+                                            playbackManager.play(
+                                                randomSong,
+                                                orderedSongs,
+                                                playlist.id,
+                                                playlist.name,
+                                                category = "PLAYLISTS",
+                                                shuffleMode = true
+                                            )
+                                            onCurrentSongChange(randomSong)
                                             onIsPlayingChange(true)
                                         }
                                     }

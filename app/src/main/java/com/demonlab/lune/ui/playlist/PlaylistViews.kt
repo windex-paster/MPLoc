@@ -141,6 +141,7 @@ fun PlaylistListScreen(
     viewModel: MusicViewModel,
     onPlaylistClick: (Playlist) -> Unit,
     onPlayPlaylist: (Playlist) -> Unit,
+    onShufflePlaylist: (Playlist) -> Unit,
     onDeletePlaylist: (Playlist) -> Unit,
     bottomPadding: Dp,
     hasBlurBackground: Boolean = false,
@@ -340,6 +341,7 @@ fun PlaylistListScreen(
                     controlsColorPalette = controlsColorPalette,
                     onPlaylistClick = onPlaylistClick,
                     onPlayPlaylist = onPlayPlaylist,
+                    onShufflePlaylist = onShufflePlaylist,
                     onLongClick = { selectedOptionsPlaylist = playlist }
                 )
             }
@@ -370,6 +372,7 @@ private fun PlaylistCard(
     controlsColorPalette: Int = 0,
     onPlaylistClick: (Playlist) -> Unit,
     onPlayPlaylist: (Playlist) -> Unit,
+    onShufflePlaylist: (Playlist) -> Unit,
     onLongClick: (Playlist) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -427,6 +430,16 @@ private fun PlaylistCard(
 
     val isCurrentPlaylist = playbackManager.activePlaylistId == playlist.id
     val isPlaying = isCurrentPlaylist && playbackManager.isPlaying
+    val isPlaylistShuffling = isCurrentPlaylist && playbackManager.isShuffle
+    val isSequentialPlaying = isCurrentPlaylist && isPlaying && !playbackManager.isShuffle
+
+    val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
+    val accentBtnBg = if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary
+    val accentBtnTint = if (useCustomControlsColor) {
+        if (activePrimary.luminance() > 0.45f) Color(0xFF141316) else Color.White
+    } else {
+        MaterialTheme.colorScheme.onPrimary
+    }
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -491,6 +504,21 @@ private fun PlaylistCard(
                             modifier = Modifier.size(40.dp)
                         )
                     }
+
+                    // Subtle bottom scrim for overlay button contrast on gradient placeholder
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.08f),
+                                        Color.Black.copy(alpha = 0.30f)
+                                    )
+                                )
+                            )
+                    )
                 }
 
                 if (isCurrentPlaylist) {
@@ -527,72 +555,83 @@ private fun PlaylistCard(
                         }
                     }
                 }
+
+                val shuffleBtnBg = if (isPlaylistShuffling) {
+                    if (hasBlurBackground && !useCustomControlsColor) Color.White.copy(alpha = 0.90f) else accentBtnBg
+                } else {
+                    Color.Black.copy(alpha = 0.56f)
+                }
+                val shuffleBtnTint = if (isPlaylistShuffling) {
+                    if (hasBlurBackground && !useCustomControlsColor) Color(0xFF141316) else accentBtnTint
+                } else {
+                    Color.White
+                }
+
+                Surface(
+                    onClick = { onShufflePlaylist(playlist) },
+                    shape = CircleShape,
+                    color = shuffleBtnBg,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = if (isPlaylistShuffling) 0.45f else 0.25f)),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                        .size(36.dp)
+                        .bounceClick()
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = SolarIcons.Shuffle,
+                            contentDescription = stringResource(R.string.option_shuffle),
+                            tint = shuffleBtnTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                val playBtnBg = if (hasBlurBackground && !useCustomControlsColor) Color.Black.copy(alpha = 0.58f) else accentBtnBg
+                val playBtnTint = if (hasBlurBackground && !useCustomControlsColor) Color.White else accentBtnTint
+
+                Surface(
+                    onClick = {
+                        if (isCurrentPlaylist && !playbackManager.isShuffle) {
+                            if (isPlaying) playbackManager.pause() else playbackManager.resume()
+                        } else {
+                            onPlayPlaylist(playlist)
+                        }
+                    },
+                    shape = CircleShape,
+                    color = playBtnBg,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .size(36.dp)
+                        .bounceClick()
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isSequentialPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
+                            contentDescription = if (isSequentialPlaying) stringResource(R.string.play_state_pause) else stringResource(R.string.play_state_play),
+                            tint = playBtnTint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
 
             // Playlist Details
             Column(modifier = Modifier.padding(12.dp)) {
-                // Top row: Playlist name + Play button where the song count previously was
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = playlist.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .basicMarquee()
-                    )
-
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
-                    val playBtnBg = if (useCustomControlsColor) {
-                        activePrimary
-                    } else if (hasBlurBackground) {
-                        if (isDarkTheme) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f)
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    }
-
-                    val playBtnTint = if (useCustomControlsColor) {
-                        if (activePrimary.luminance() > 0.45f) Color(0xFF141316) else Color.White
-                    } else if (hasBlurBackground) {
-                        Color.White
-                    } else {
-                        MaterialTheme.colorScheme.onPrimary
-                    }
-
-                    Surface(
-                        onClick = {
-                            if (isCurrentPlaylist) {
-                                if (isPlaying) playbackManager.pause() else playbackManager.resume()
-                            } else {
-                                onPlayPlaylist(playlist)
-                            }
-                        },
-                        shape = CircleShape,
-                        color = playBtnBg,
-                        border = if (hasBlurBackground) BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)) else null,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .bounceClick()
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
-                                contentDescription = if (isPlaying) stringResource(R.string.play_state_pause) else stringResource(R.string.play_state_play),
-                                tint = playBtnTint,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = playlist.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .basicMarquee()
+                )
 
                 Spacer(modifier = Modifier.height(6.dp))
 

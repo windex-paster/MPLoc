@@ -660,20 +660,48 @@ class PlaybackManager private constructor(private val context: Context) {
             // Sync shuffle state for this playlist/context
             if (playlistId != null) {
                 isShuffle = shuffleMode ?: settings.getPlaylistShuffle(playlistId)
-                if (shuffleMode != null && settings.getPlaylistShuffle(playlistId) != shuffleMode) {
-                    settings.setPlaylistShuffle(playlistId, shuffleMode)
+                if (shuffleMode != null) {
+                    if (settings.getPlaylistShuffle(playlistId) != shuffleMode) {
+                        settings.setPlaylistShuffle(playlistId, shuffleMode)
+                    }
+                    settings.isShuffle = shuffleMode
+                    _refreshNotification.tryEmit(Unit)
                 }
             } else {
                 isShuffle = shuffleMode ?: settings.isShuffle
-                if (shuffleMode != null) settings.isShuffle = shuffleMode
+                if (shuffleMode != null) {
+                    settings.isShuffle = shuffleMode
+                    _refreshNotification.tryEmit(Unit)
+                }
             }
             
             if (isShuffle) {
                 updateShuffledQueue()
+            } else {
+                shuffledIndices = emptyList()
+                currentShufflePosition = -1
             }
-        } else if (!fromQueue && playlist.isNotEmpty() && isShuffle) {
-            // Clicked from a playlist that is already active
-            updateShuffledQueue()
+        } else if (!fromQueue && playlist.isNotEmpty()) {
+            if (shuffleMode != null) {
+                val shuffleChanged = isShuffle != shuffleMode
+                isShuffle = shuffleMode
+                if (shuffleChanged) {
+                    resetQueueCounts()
+                }
+                if (playlistId != null) {
+                    if (settings.getPlaylistShuffle(playlistId) != shuffleMode) {
+                        settings.setPlaylistShuffle(playlistId, shuffleMode)
+                    }
+                }
+                settings.isShuffle = shuffleMode
+                _refreshNotification.tryEmit(Unit)
+            }
+            if (isShuffle) {
+                updateShuffledQueue()
+            } else {
+                shuffledIndices = emptyList()
+                currentShufflePosition = -1
+            }
         }
         
         isQueueFinished = false

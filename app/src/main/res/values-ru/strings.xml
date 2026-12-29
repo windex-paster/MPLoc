@@ -829,4 +829,5 @@
     <string name="murglar_a11y_restricted_tip">На Android 13+: если переключатель неактивен, открой «О приложении» → ⋮ → «Разрешить ограниченные настройки»</string>
     <string name="murglar_a11y_app_info_btn">О приложении</string>
     <string name="murglar_a11y_settings_title">Автопоиск в Murglar</string>
+    <string name="murglar_service_not_found_toast">Сервис «%1$s» не найден в Murglar. Запрос скопирован в буфер обмена.</string>
 </resources>

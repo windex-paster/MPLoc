@@ -13,6 +13,8 @@ import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
+import com.demonlab.lune.R
 import java.util.Locale
 
 /**
@@ -22,51 +24,118 @@ import java.util.Locale
  */
 enum class MurglarTargetService(
     val id: String,
+    val labelRes: Int,
     val aliases: List<String>
 ) {
     ALL(
         id = "all",
-        aliases = listOf("все сервисы", "all services", "усі сервіси", "всі сервіси", "global", "глобальный")
+        labelRes = R.string.search_source_murglar_all,
+        aliases = listOf(
+            "все сервисы",
+            "all services",
+            "усі сервіси",
+            "всі сервіси",
+            "global search",
+            "глобальный поиск",
+            "global",
+            "глобальный"
+        )
     ),
     YANDEX(
         id = "yandex",
-        aliases = listOf("яндекс музыка", "яндекс", "yandex music", "yandex")
+        labelRes = R.string.search_source_yandex,
+        aliases = listOf(
+            "яндекс музыка",
+            "яндекс.музыка",
+            "яндекс",
+            "yandex music",
+            "yandex.music",
+            "yandex"
+        )
     ),
     VK(
         id = "vk",
-        aliases = listOf("вконтакте", "вконтакті", "vkontakte", "vk music", "vk")
+        labelRes = R.string.search_source_vk,
+        aliases = listOf(
+            "вконтакте",
+            "вконтакті",
+            "vkontakte",
+            "vk music",
+            "вк музыка",
+            "vk",
+            "вк"
+        )
     ),
     DEEZER(
         id = "deezer",
-        aliases = listOf("deezer")
+        labelRes = R.string.search_source_deezer,
+        aliases = listOf("deezer", "дизер")
     ),
     ZVUK(
         id = "zvuk",
+        labelRes = R.string.search_source_zvuk,
         aliases = listOf("звук", "сберзвук", "zvuk", "sberzvuk")
     ),
     SOUNDCLOUD(
         id = "soundcloud",
-        aliases = listOf("soundcloud")
+        labelRes = R.string.search_source_soundcloud,
+        aliases = listOf("soundcloud", "sound cloud")
     ),
     YOUTUBE_MUSIC(
         id = "youtube_music",
-        aliases = listOf("youtube music", "yt music", "youtube")
+        labelRes = R.string.search_source_youtube,
+        aliases = listOf("youtube music", "yt music", "youtube", "ютуб музыка")
     ),
     TIDAL(
         id = "tidal",
+        labelRes = R.string.search_source_tidal,
         aliases = listOf("tidal")
     ),
     QOBUZ(
         id = "qobuz",
+        labelRes = R.string.search_source_qobuz,
         aliases = listOf("qobuz")
     );
 
     companion object {
+        private val whitespaceRegex = Regex("\\s+")
+
         fun fromId(id: String?): MurglarTargetService =
             entries.firstOrNull { it.id == id } ?: ALL
 
+        fun normalizeLabel(raw: String): String {
+            return raw
+                .lowercase(Locale.ROOT)
+                .replace('.', ' ')
+                .replace('-', ' ')
+                .replace('_', ' ')
+                .replace('ё', 'е')
+                .replace(whitespaceRegex, " ")
+                .trim()
+        }
+
+        private val normalizedAliasPairs: List<Pair<String, MurglarTargetService>> by lazy {
+            entries.flatMap { service ->
+                service.aliases.map { alias -> normalizeLabel(alias) to service }
+            }
+                .filter { it.first.isNotEmpty() }
+                .distinctBy { it.first }
+                .sortedByDescending { it.first.length }
+        }
+
         val allKnownServiceAliases: Set<String> by lazy {
-            entries.flatMap { it.aliases }.map { it.lowercase(Locale.ROOT) }.toSet()
+            normalizedAliasPairs.map { it.first }.toSet()
+        }
+
+        fun matchService(raw: String): MurglarTargetService? {
+            val normalized = normalizeLabel(raw)
+            if (normalized.isEmpty()) return null
+            for ((alias, service) in normalizedAliasPairs) {
+                if (normalized == alias || normalized.startsWith("$alias ") || normalized.endsWith(" $alias")) {
+                    return service
+                }
+            }
+            return null
         }
     }
 }
@@ -77,18 +146,21 @@ enum class MurglarTargetService(
  * unless the user explicitly tapped "Search in Murglar" inside MPLoc.
  */
 object MurglarAutoSearchCoordinator {
-    const val TASK_TIMEOUT_MS = 14_000L
+    const val TASK_TIMEOUT_MS = 18_000L
 
     data class PendingTask(
         val targetService: MurglarTargetService,
         val query: String,
         val createdAtMs: Long = System.currentTimeMillis(),
         @Volatile var lastActionAtMs: Long = 0L,
-        @Volatile var searchTabClicked: Boolean = false,
-        @Volatile var sourceSelected: Boolean = false,
-        @Volatile var sourcePickerOpened: Boolean = false,
-        @Volatile var scrolledChipsOnce: Boolean = false,
-        @Volatile var backPressedOnce: Boolean = false,
+        @Volatile var sourceVerified: Boolean = false,
+        @Volatile var sourceClicked: Boolean = false,
+        @Volatile var sourceClickRetries: Int = 0,
+        @Volatile var drawerOpened: Boolean = false,
+        @Volatile var scrollBackwardCount: Int = 0,
+        @Volatile var scrollForwardCount: Int = 0,
+        @Volatile var backNavigationCount: Int = 0,
+        @Volatile var clearClickedBeforePaste: Boolean = false,
         @Volatile var textFilled: Boolean = false,
         @Volatile var submitted: Boolean = false,
         @Volatile var attempts: Int = 0
@@ -157,8 +229,8 @@ object MurglarAutoSearchCoordinator {
 /**
  * Lightweight, strictly-scoped Android AccessibilityService that only reacts to Murglar
  * (`com.badmanners.murglar2`) windows for a few seconds after the user presses "Search in Murglar"
- * inside MPLoc. It navigates to Murglar's Search screen, selects the requested source service,
- * inserts the query into the search field, and submits it.
+ * inside MPLoc. It always returns to Murglar's SearchOptionsRoot first to verify and switch the
+ * requested source service before entering and submitting the query.
  */
 class MurglarAutoSearchService : AccessibilityService() {
 
@@ -166,10 +238,20 @@ class MurglarAutoSearchService : AccessibilityService() {
     private val retryRunnable = Runnable { processIfPending() }
 
     private val searchNavLabels = setOf("поиск", "search", "пошук")
+    private val searchTrackLabels = setOf("поиск треков", "search tracks", "пошук треків")
+    private val excludedSearchOptionLabels = setOf(
+        "искать в других сервисах",
+        "search in other services",
+        "пошук в інших сервісах"
+    )
+    private val openMenuLabels = setOf("открыть меню", "open menu", "відкрити меню")
+    private val closeMenuLabels = setOf("закрыть меню", "close menu", "закрити меню")
+    private val backLabels = setOf("назад", "back", "navigate up", "перейти вверх")
+    private val clearLabels = setOf("отмена", "cancel", "очистить", "clear", "clear query")
     private val submitLabels = setOf("поиск", "search", "найти", "пошук", "go", "submit")
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val task = MurglarAutoSearchCoordinator.getActiveTask() ?: return
+        MurglarAutoSearchCoordinator.getActiveTask() ?: return
         val pkg = event?.packageName?.toString()
         if (pkg != null && pkg != MurglarBridge.MURGLAR_PACKAGE) {
             return
@@ -193,6 +275,19 @@ class MurglarAutoSearchService : AccessibilityService() {
         }
     }
 
+    private fun abortServiceNotFound(targetService: MurglarTargetService) {
+        MurglarAutoSearchCoordinator.clear()
+        handler.post {
+            try {
+                Toast.makeText(
+                    applicationContext,
+                    getString(R.string.murglar_service_not_found_toast, getString(targetService.labelRes)),
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (_: Throwable) {}
+        }
+    }
+
     private fun processIfPending() {
         val task = MurglarAutoSearchCoordinator.getActiveTask() ?: return
         val now = System.currentTimeMillis()
@@ -200,8 +295,12 @@ class MurglarAutoSearchService : AccessibilityService() {
             scheduleRetry(260L)
             return
         }
-        if (task.attempts >= 32) {
-            MurglarAutoSearchCoordinator.clear()
+        if (task.attempts >= 45) {
+            if (!task.sourceVerified) {
+                abortServiceNotFound(task.targetService)
+            } else {
+                MurglarAutoSearchCoordinator.clear()
+            }
             return
         }
         task.attempts++
@@ -212,16 +311,17 @@ class MurglarAutoSearchService : AccessibilityService() {
             return
         }
 
+        val screenWidth = resources.displayMetrics.widthPixels.coerceAtLeast(1)
         val screenHeight = resources.displayMetrics.heightPixels.coerceAtLeast(1)
         val allNodes = mutableListOf<AccessibilityNodeInfo>()
         roots.forEach { collectAllNodes(it, allNodes) }
 
-        val editableNode = findEditableSearchNode(allNodes, screenHeight)
+        val editableNode = findEditableSearchNode(allNodes, screenWidth, screenHeight)
 
-        // Step 1: If text was already filled, submit the search and finish
+        // Phase 1: If text was already filled, submit the search and finish
         if (task.textFilled) {
             if (editableNode != null) {
-                submitSearch(editableNode, allNodes, screenHeight)
+                submitSearch(editableNode, allNodes, screenWidth, screenHeight)
             }
             task.submitted = true
             MurglarAutoSearchCoordinator.clear()
@@ -229,70 +329,171 @@ class MurglarAutoSearchService : AccessibilityService() {
             return
         }
 
-        // Step 2: Try to select the requested source if not yet selected
-        if (!task.sourceSelected) {
-            val targetNode = findServiceNode(allNodes, task.targetService.aliases, screenHeight)
-            if (targetNode != null) {
-                val alreadySelected = targetNode.isSelected || targetNode.isChecked
-                if (alreadySelected) {
-                    task.sourceSelected = true
-                } else if (clickNodeOrAncestor(targetNode)) {
-                    task.sourceSelected = true
+        // Phase 2: Strictly verify and switch the active service on SearchOptionsRoot
+        if (!task.sourceVerified) {
+            // 2a. Never type into a stale/unverified SearchScreen (it has no service switcher)
+            if (editableNode != null) {
+                if (task.backNavigationCount < 6) {
+                    val backBtn = findTopLeftButton(allNodes, backLabels, screenWidth, screenHeight)
+                    if (backBtn != null) {
+                        clickNodeOrAncestor(backBtn, screenWidth, screenHeight)
+                    } else {
+                        performGlobalAction(GLOBAL_ACTION_BACK)
+                    }
+                    task.backNavigationCount++
                     task.lastActionAtMs = now
-                    scheduleRetry(380L)
+                    scheduleRetry(420L)
                     return
                 }
-            } else {
-                // Check if we are NOT yet on the Search screen (no editable field and no service chips visible)
-                val anyOtherServiceNode = findAnyOtherServiceNode(allNodes, task.targetService, screenHeight)
-                if (editableNode == null && anyOtherServiceNode == null) {
-                    val navSearchNode = findBottomSearchTab(allNodes, screenHeight)
-                    if (navSearchNode != null && clickNodeOrAncestor(navSearchNode)) {
-                        task.searchTabClicked = true
-                        task.lastActionAtMs = now
-                        scheduleRetry(420L)
-                        return
-                    }
-                    // If Murglar was left on a nested page (album/player/settings) without bottom bar, press Back once
-                    if (!task.backPressedOnce && task.attempts >= 3) {
-                        task.backPressedOnce = true
+                abortServiceNotFound(task.targetService)
+                return
+            }
+
+            // 2b. Ensure bottom navigation "Search" tab is active (unless a full-height service drawer overlays it)
+            val bottomSearchTab = findBottomSearchTab(allNodes, screenWidth, screenHeight)
+            if (bottomSearchTab != null && !isNodeOrAncestorSelected(bottomSearchTab)) {
+                if (clickNodeOrAncestor(bottomSearchTab, screenWidth, screenHeight)) {
+                    task.lastActionAtMs = now
+                    scheduleRetry(420L)
+                    return
+                }
+            }
+            if (bottomSearchTab == null) {
+                val anyServiceVisible = findAnyClickableServiceNode(allNodes, screenWidth, screenHeight) != null
+                if (!anyServiceVisible && task.backNavigationCount < 6) {
+                    val backBtn = findTopLeftButton(allNodes, backLabels, screenWidth, screenHeight)
+                    if (backBtn != null) {
+                        clickNodeOrAncestor(backBtn, screenWidth, screenHeight)
+                    } else {
                         performGlobalAction(GLOBAL_ACTION_BACK)
-                        task.lastActionAtMs = now
-                        scheduleRetry(450L)
-                        return
                     }
-                } else if (anyOtherServiceNode != null) {
-                    // We are on the Search screen, and a different service chip/dropdown is visible.
-                    // Try scrolling horizontal service chip bar once, or tapping the service dropdown.
-                    if (!task.scrolledChipsOnce) {
-                        val scrollableRow = findTopHorizontalScrollable(allNodes, screenHeight)
-                        if (scrollableRow != null && scrollableRow.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
-                            task.scrolledChipsOnce = true
+                    task.backNavigationCount++
+                    task.lastActionAtMs = now
+                    scheduleRetry(420L)
+                    return
+                }
+            }
+
+            // 2c. Unwind nested child screens inside Search tab (e.g. Artist/Album page) back to SearchOptionsRoot
+            val targetNode = findClickableServiceNode(allNodes, task.targetService, screenWidth, screenHeight)
+            val openMenuBtn = findTopLeftButton(allNodes, openMenuLabels, screenWidth, screenHeight)
+            val topBackBtn = findTopLeftButton(allNodes, backLabels, screenWidth, screenHeight)
+            if (topBackBtn != null && targetNode == null && openMenuBtn == null && task.backNavigationCount < 6) {
+                clickNodeOrAncestor(topBackBtn, screenWidth, screenHeight)
+                task.backNavigationCount++
+                task.lastActionAtMs = now
+                scheduleRetry(420L)
+                return
+            }
+
+            // 2d. Inspect active service header/indicator and verify or switch on SearchOptionsRoot
+            val activeHeaderService = findActiveHeaderService(allNodes, screenWidth, screenHeight)
+            if (task.sourceClicked) {
+                if (activeHeaderService != null && activeHeaderService != task.targetService) {
+                    if (targetNode != null && task.sourceClickRetries < 2) {
+                        if (clickNodeOrAncestor(targetNode, screenWidth, screenHeight)) {
+                            task.sourceClickRetries++
                             task.lastActionAtMs = now
-                            scheduleRetry(350L)
+                            scheduleRetry(460L)
                             return
                         }
                     }
-                    if (!task.sourcePickerOpened && clickNodeOrAncestor(anyOtherServiceNode)) {
-                        task.sourcePickerOpened = true
-                        task.lastActionAtMs = now
-                        scheduleRetry(380L)
+                    if (targetNode == null && openMenuBtn != null && !task.drawerOpened) {
+                        if (clickNodeOrAncestor(openMenuBtn, screenWidth, screenHeight)) {
+                            task.drawerOpened = true
+                            task.lastActionAtMs = now
+                            scheduleRetry(420L)
+                            return
+                        }
+                    }
+                    if (task.sourceClickRetries >= 2 || (targetNode == null && task.attempts >= 12)) {
+                        abortServiceNotFound(task.targetService)
                         return
                     }
-                    // If dropdown/scroll didn't reveal the requested service (e.g. user not logged into it),
-                    // proceed with filling text rather than getting stuck.
-                    if (task.attempts >= 8) {
-                        task.sourceSelected = true
+                    scheduleRetry(380L)
+                    return
+                } else {
+                    val closeMenuBtn = findTopLeftButton(allNodes, closeMenuLabels, screenWidth, screenHeight)
+                    val searchOptionNode = findSearchOptionNode(allNodes, screenWidth, screenHeight)
+                    if (closeMenuBtn != null && searchOptionNode == null) {
+                        if (clickNodeOrAncestor(closeMenuBtn, screenWidth, screenHeight)) {
+                            task.lastActionAtMs = now
+                            scheduleRetry(360L)
+                            return
+                        }
                     }
-                } else if (editableNode != null && task.attempts >= 6) {
-                    // Already have editable search field and no service switcher found on screen
-                    task.sourceSelected = true
+                    task.sourceVerified = true
+                }
+            } else {
+                if (targetNode != null) {
+                    // Murglar ServiceItem uses Modifier.clickable (not selectable), so always click it
+                    if (clickNodeOrAncestor(targetNode, screenWidth, screenHeight)) {
+                        task.sourceClicked = true
+                        task.lastActionAtMs = now
+                        scheduleRetry(440L)
+                        return
+                    }
+                } else if (activeHeaderService == task.targetService) {
+                    task.sourceVerified = true
+                } else {
+                    if (openMenuBtn != null && !task.drawerOpened) {
+                        if (clickNodeOrAncestor(openMenuBtn, screenWidth, screenHeight)) {
+                            task.drawerOpened = true
+                            task.lastActionAtMs = now
+                            scheduleRetry(440L)
+                            return
+                        }
+                    }
+
+                    val scrollContainer = findServiceScrollContainer(allNodes, screenWidth, screenHeight)
+                    if (scrollContainer != null) {
+                        val scrolled = if (task.targetService == MurglarTargetService.ALL) {
+                            when {
+                                task.scrollBackwardCount < 2 &&
+                                    scrollContainer.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) -> {
+                                    task.scrollBackwardCount++
+                                    true
+                                }
+                                task.scrollForwardCount < 3 &&
+                                    scrollContainer.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) -> {
+                                    task.scrollForwardCount++
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else {
+                            when {
+                                task.scrollForwardCount < 3 &&
+                                    scrollContainer.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) -> {
+                                    task.scrollForwardCount++
+                                    true
+                                }
+                                task.scrollBackwardCount < 2 &&
+                                    scrollContainer.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) -> {
+                                    task.scrollBackwardCount++
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                        if (scrolled) {
+                            task.lastActionAtMs = now
+                            scheduleRetry(380L)
+                            return
+                        }
+                    }
+
+                    val drawerDone = openMenuBtn == null || task.drawerOpened
+                    if (drawerDone && task.attempts >= 12) {
+                        abortServiceNotFound(task.targetService)
+                        return
+                    }
                 }
             }
         }
 
-        // Step 3: Fill the search query into the editable search box
-        if (task.sourceSelected) {
+        // Phase 3: Once the target service is verified, open Search input and enter query
+        if (task.sourceVerified) {
             if (editableNode != null) {
                 editableNode.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                 editableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -305,6 +506,15 @@ class MurglarAutoSearchService : AccessibilityService() {
                 }
                 val setOk = editableNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                 val pastedOk = if (!setOk) {
+                    if (editableNode.text?.toString()?.isNotBlank() == true && !task.clearClickedBeforePaste) {
+                        val clearBtn = findClearButton(allNodes, screenWidth, screenHeight)
+                        if (clearBtn != null && clickNodeOrAncestor(clearBtn, screenWidth, screenHeight)) {
+                            task.clearClickedBeforePaste = true
+                            task.lastActionAtMs = now
+                            scheduleRetry(260L)
+                            return
+                        }
+                    }
                     editableNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)
                 } else {
                     true
@@ -317,17 +527,10 @@ class MurglarAutoSearchService : AccessibilityService() {
                     return
                 }
             } else {
-                // Maybe the top search bar needs a tap to expand into an editable field
-                val topSearchBar = findTopSearchTrigger(allNodes, screenHeight)
-                if (topSearchBar != null && clickNodeOrAncestor(topSearchBar)) {
+                val searchOption = findSearchOptionNode(allNodes, screenWidth, screenHeight)
+                if (searchOption != null && clickNodeOrAncestor(searchOption, screenWidth, screenHeight)) {
                     task.lastActionAtMs = now
-                    scheduleRetry(360L)
-                    return
-                }
-                val navSearchNode = findBottomSearchTab(allNodes, screenHeight)
-                if (navSearchNode != null && clickNodeOrAncestor(navSearchNode)) {
-                    task.lastActionAtMs = now
-                    scheduleRetry(400L)
+                    scheduleRetry(420L)
                     return
                 }
             }
@@ -367,125 +570,266 @@ class MurglarAutoSearchService : AccessibilityService() {
 
     private fun findEditableSearchNode(
         nodes: List<AccessibilityNodeInfo>,
+        screenWidth: Int,
         screenHeight: Int
     ): AccessibilityNodeInfo? {
         val editables = nodes.filter { n ->
-            n.isVisibleToUser && (n.isEditable || n.className?.toString()?.contains("EditText", ignoreCase = true) == true)
+            if (!n.isVisibleToUser) return@filter false
+            val rect = nodeBounds(n)
+            if (!isOnScreen(rect, screenWidth, screenHeight)) return@filter false
+            n.isEditable || n.className?.toString()?.contains("EditText", ignoreCase = true) == true
         }
         if (editables.isEmpty()) return null
-        // Prefer the topmost editable field on screen (the search input bar)
         return editables.minByOrNull { nodeBounds(it).top }
             ?.takeIf { nodeBounds(it).top < screenHeight * 0.75f }
     }
 
     private fun findBottomSearchTab(
         nodes: List<AccessibilityNodeInfo>,
+        screenWidth: Int,
         screenHeight: Int
     ): AccessibilityNodeInfo? {
-        // First look in bottom navigation bar (bottom 22% of screen)
-        val bottomMatch = nodes.firstOrNull { n ->
-            if (!n.isVisibleToUser || n.isEditable) return@firstOrNull false
-            val rect = nodeBounds(n)
-            rect.bottom > screenHeight * 0.76f && matchesExactLabel(n, searchNavLabels)
-        }
-        if (bottomMatch != null) return bottomMatch
-
-        // Fallback: any clickable tab/button labeled "Поиск" / "Search"
-        return nodes.firstOrNull { n ->
-            n.isVisibleToUser && !n.isEditable && matchesExactLabel(n, searchNavLabels)
-        }
-    }
-
-    private fun findTopSearchTrigger(
-        nodes: List<AccessibilityNodeInfo>,
-        screenHeight: Int
-    ): AccessibilityNodeInfo? {
-        return nodes.firstOrNull { n ->
-            if (!n.isVisibleToUser || n.isEditable) return@firstOrNull false
-            val rect = nodeBounds(n)
-            rect.top < screenHeight * 0.28f && matchesExactLabel(n, searchNavLabels)
-        }
-    }
-
-    private fun findServiceNode(
-        nodes: List<AccessibilityNodeInfo>,
-        aliases: List<String>,
-        screenHeight: Int
-    ): AccessibilityNodeInfo? {
-        val loweredAliases = aliases.map { it.lowercase(Locale.ROOT) }
         val candidates = nodes.filter { n ->
             if (!n.isVisibleToUser || n.isEditable) return@filter false
             val rect = nodeBounds(n)
-            if (rect.width() <= 0 || rect.height() <= 0) return@filter false
-            // Exclude bottom navigation bar
-            if (rect.top > screenHeight * 0.85f) return@filter false
-            val label = nodeLabel(n) ?: return@filter false
-            loweredAliases.any { alias -> label == alias || label.startsWith("$alias ") || label.endsWith(" $alias") }
+            isOnScreen(rect, screenWidth, screenHeight) &&
+                rect.bottom > screenHeight * 0.76f &&
+                matchesExactLabel(n, searchNavLabels)
         }
-        // Prefer nodes closer to the top (chips / dropdown menu items) and clickable
-        return candidates.minByOrNull { n ->
-            val r = nodeBounds(n)
-            r.top + if (hasClickableAncestor(n)) 0 else 500
-        }
+        if (candidates.isEmpty()) return null
+        return candidates.firstOrNull { isNodeOrAncestorSelected(it) }
+            ?: candidates.firstOrNull { hasClickableAncestor(it, screenWidth, screenHeight) }
+            ?: candidates.first()
     }
 
-    private fun findAnyOtherServiceNode(
+    private fun findTopLeftButton(
         nodes: List<AccessibilityNodeInfo>,
-        target: MurglarTargetService,
+        labels: Set<String>,
+        screenWidth: Int,
         screenHeight: Int
     ): AccessibilityNodeInfo? {
-        val targetSet = target.aliases.map { it.lowercase(Locale.ROOT) }.toSet()
-        val otherAliases = MurglarTargetService.allKnownServiceAliases - targetSet
+        val candidates = nodes.filter { n ->
+            if (!n.isVisibleToUser || n.isEditable) return@filter false
+            val rect = nodeBounds(n)
+            isOnScreen(rect, screenWidth, screenHeight) &&
+                rect.top < screenHeight * 0.24f &&
+                rect.left < screenWidth * 0.45f &&
+                matchesExactLabel(n, labels) &&
+                hasClickableAncestor(n, screenWidth, screenHeight)
+        }
+        return candidates.minByOrNull { nodeBounds(it).left + nodeBounds(it).top }
+    }
+
+    private fun findClearButton(
+        nodes: List<AccessibilityNodeInfo>,
+        screenWidth: Int,
+        screenHeight: Int
+    ): AccessibilityNodeInfo? {
         return nodes.firstOrNull { n ->
             if (!n.isVisibleToUser || n.isEditable) return@firstOrNull false
             val rect = nodeBounds(n)
-            if (rect.top > screenHeight * 0.45f || rect.width() <= 0) return@firstOrNull false
-            val label = nodeLabel(n) ?: return@firstOrNull false
-            otherAliases.any { alias -> label == alias }
+            isOnScreen(rect, screenWidth, screenHeight) &&
+                rect.top < screenHeight * 0.24f &&
+                matchesExactLabel(n, clearLabels) &&
+                hasClickableAncestor(n, screenWidth, screenHeight)
         }
     }
 
-    private fun findTopHorizontalScrollable(
+    private fun findClickableServiceNode(
         nodes: List<AccessibilityNodeInfo>,
+        target: MurglarTargetService,
+        screenWidth: Int,
+        screenHeight: Int
+    ): AccessibilityNodeInfo? {
+        val candidates = nodes.filter { n ->
+            if (!n.isVisibleToUser || n.isEditable) return@filter false
+            val rect = nodeBounds(n)
+            if (!isOnScreen(rect, screenWidth, screenHeight)) return@filter false
+            if (rect.top > screenHeight * 0.85f) return@filter false
+            if (!hasClickableAncestor(n, screenWidth, screenHeight)) return@filter false
+            nodeLabels(n).any { MurglarTargetService.matchService(it) == target }
+        }
+        return candidates.minByOrNull { nodeBounds(it).top }
+    }
+
+    private fun findAnyClickableServiceNode(
+        nodes: List<AccessibilityNodeInfo>,
+        screenWidth: Int,
         screenHeight: Int
     ): AccessibilityNodeInfo? {
         return nodes.firstOrNull { n ->
-            if (!n.isVisibleToUser || !n.isScrollable) return@firstOrNull false
+            if (!n.isVisibleToUser || n.isEditable) return@firstOrNull false
             val rect = nodeBounds(n)
-            rect.top < screenHeight * 0.45f && rect.height() < screenHeight * 0.20f && rect.width() > rect.height() * 2
+            if (!isOnScreen(rect, screenWidth, screenHeight)) return@firstOrNull false
+            if (rect.top > screenHeight * 0.85f) return@firstOrNull false
+            if (!hasClickableAncestor(n, screenWidth, screenHeight)) return@firstOrNull false
+            nodeLabels(n).any { MurglarTargetService.matchService(it) != null }
+        }
+    }
+
+    private fun findActiveHeaderService(
+        nodes: List<AccessibilityNodeInfo>,
+        screenWidth: Int,
+        screenHeight: Int
+    ): MurglarTargetService? {
+        // 1. Check any explicitly selected/checked service node (if exposed)
+        for (n in nodes) {
+            if (!n.isVisibleToUser || n.isEditable) continue
+            val rect = nodeBounds(n)
+            if (!isOnScreen(rect, screenWidth, screenHeight) || rect.bottom > screenHeight * 0.85f) continue
+            if (n.isSelected || n.isChecked) {
+                for (lbl in nodeLabels(n)) {
+                    val match = MurglarTargetService.matchService(lbl)
+                    if (match != null) return match
+                }
+            }
+        }
+        // 2. Check non-clickable header title near the top of SearchOptionsRoot
+        val headerMatches = nodes.filter { n ->
+            if (!n.isVisibleToUser || n.isEditable) return@filter false
+            val rect = nodeBounds(n)
+            isOnScreen(rect, screenWidth, screenHeight) &&
+                rect.top < screenHeight * 0.28f &&
+                rect.bottom <= screenHeight * 0.35f &&
+                !hasClickableAncestor(n, screenWidth, screenHeight)
+        }.sortedBy { nodeBounds(it).top }
+
+        for (n in headerMatches) {
+            for (lbl in nodeLabels(n)) {
+                val match = MurglarTargetService.matchService(lbl)
+                if (match != null) return match
+            }
+        }
+        return null
+    }
+
+    private fun findServiceScrollContainer(
+        nodes: List<AccessibilityNodeInfo>,
+        screenWidth: Int,
+        screenHeight: Int
+    ): AccessibilityNodeInfo? {
+        val candidates = nodes.filter { n ->
+            if (!n.isVisibleToUser || !n.isScrollable) return@filter false
+            val rect = nodeBounds(n)
+            isOnScreen(rect, screenWidth, screenHeight) && rect.top < screenHeight * 0.80f
+        }
+        if (candidates.isEmpty()) return null
+        // Prefer side rail / drawer list containers narrower than the full screen
+        return candidates.firstOrNull { nodeBounds(it).width() < screenWidth * 0.85f }
+            ?: candidates.maxByOrNull { nodeBounds(it).height() }
+    }
+
+    private fun findSearchOptionNode(
+        nodes: List<AccessibilityNodeInfo>,
+        screenWidth: Int,
+        screenHeight: Int
+    ): AccessibilityNodeInfo? {
+        val validNodes = nodes.filter { n ->
+            if (!n.isVisibleToUser || n.isEditable) return@filter false
+            val rect = nodeBounds(n)
+            if (!isOnScreen(rect, screenWidth, screenHeight)) return@filter false
+            if (rect.bottom > screenHeight * 0.80f) return@filter false
+            if (!hasClickableAncestor(n, screenWidth, screenHeight)) return@filter false
+            val labels = nodeLabels(n)
+            labels.isNotEmpty() && labels.none { it in excludedSearchOptionLabels }
+        }
+
+        // Priority 1: exact "Поиск" / "Search" option in content body (below top bar)
+        validNodes.firstOrNull { n ->
+            val rect = nodeBounds(n)
+            rect.top >= screenHeight * 0.08f &&
+                nodeLabels(n).any { it in searchNavLabels }
+        }?.let { return it }
+
+        // Priority 2: exact "Поиск треков" / "Search tracks"
+        validNodes.firstOrNull { n ->
+            nodeLabels(n).any { it in searchTrackLabels }
+        }?.let { return it }
+
+        // Priority 3: clickable option in body starting with "поиск " / "search " / "пошук "
+        validNodes.firstOrNull { n ->
+            val rect = nodeBounds(n)
+            rect.top >= screenHeight * 0.08f &&
+                nodeLabels(n).any { lbl ->
+                    lbl.startsWith("поиск ") || lbl.startsWith("search ") || lbl.startsWith("пошук ")
+                }
+        }?.let { return it }
+
+        // Priority 4: clickable top-bar search icon/button
+        return validNodes.firstOrNull { n ->
+            val rect = nodeBounds(n)
+            rect.top < screenHeight * 0.22f &&
+                nodeLabels(n).any { it in searchNavLabels }
         }
     }
 
     private fun submitSearch(
         editableNode: AccessibilityNodeInfo,
         allNodes: List<AccessibilityNodeInfo>,
+        screenWidth: Int,
         screenHeight: Int
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val imeOk = editableNode.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
             if (imeOk) return
         }
-        // Fallback: click a submit/search icon button in the top bar (not the bottom nav tab)
         val submitBtn = allNodes.firstOrNull { n ->
             if (!n.isVisibleToUser || n.isEditable || n == editableNode) return@firstOrNull false
             val rect = nodeBounds(n)
-            rect.top < screenHeight * 0.28f && matchesExactLabel(n, submitLabels) && hasClickableAncestor(n)
+            isOnScreen(rect, screenWidth, screenHeight) &&
+                rect.top < screenHeight * 0.28f &&
+                matchesExactLabel(n, submitLabels) &&
+                hasClickableAncestor(n, screenWidth, screenHeight)
         }
         if (submitBtn != null) {
-            clickNodeOrAncestor(submitBtn)
+            clickNodeOrAncestor(submitBtn, screenWidth, screenHeight)
         }
+    }
+
+    private fun isOnScreen(rect: Rect, screenWidth: Int, screenHeight: Int): Boolean {
+        return rect.width() > 0 &&
+            rect.height() > 0 &&
+            rect.right > 0 &&
+            rect.left < screenWidth &&
+            rect.bottom > 0 &&
+            rect.top < screenHeight
+    }
+
+    private fun isReasonableClickTarget(
+        node: AccessibilityNodeInfo,
+        screenWidth: Int,
+        screenHeight: Int
+    ): Boolean {
+        val rect = nodeBounds(node)
+        return rect.width() < screenWidth * 0.94f || rect.height() < screenHeight * 0.50f
+    }
+
+    private fun isNodeOrAncestorSelected(node: AccessibilityNodeInfo): Boolean {
+        var cur: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (cur != null && depth < 4) {
+            if (cur.isSelected || cur.isChecked) return true
+            cur = cur.parent
+            depth++
+        }
+        return false
     }
 
     private fun matchesExactLabel(node: AccessibilityNodeInfo, labels: Set<String>): Boolean {
-        val text = node.text?.toString()?.trim()?.lowercase(Locale.ROOT)
-        val desc = node.contentDescription?.toString()?.trim()?.lowercase(Locale.ROOT)
-        return (text != null && text in labels) || (desc != null && desc in labels)
+        return nodeLabels(node).any { it in labels }
     }
 
-    private fun nodeLabel(node: AccessibilityNodeInfo): String? {
-        val text = node.text?.toString()?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
-        if (text != null) return text
-        return node.contentDescription?.toString()?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
+    private fun nodeLabels(node: AccessibilityNodeInfo): List<String> {
+        val result = mutableListOf<String>()
+        val text = node.text?.toString()?.let { MurglarTargetService.normalizeLabel(it) }
+        if (!text.isNullOrEmpty()) {
+            result.add(text)
+        }
+        val desc = node.contentDescription?.toString()?.let { MurglarTargetService.normalizeLabel(it) }
+        if (!desc.isNullOrEmpty() && desc != text) {
+            result.add(desc)
+        }
+        return result
     }
 
     private fun nodeBounds(node: AccessibilityNodeInfo): Rect {
@@ -494,28 +838,37 @@ class MurglarAutoSearchService : AccessibilityService() {
         return r
     }
 
-    private fun hasClickableAncestor(node: AccessibilityNodeInfo): Boolean {
+    private fun hasClickableAncestor(
+        node: AccessibilityNodeInfo,
+        screenWidth: Int,
+        screenHeight: Int
+    ): Boolean {
         var cur: AccessibilityNodeInfo? = node
         var depth = 0
         while (cur != null && depth < 5) {
-            if (cur.isClickable) return true
+            if (cur.isClickable && isReasonableClickTarget(cur, screenWidth, screenHeight)) return true
             cur = cur.parent
             depth++
         }
         return false
     }
 
-    private fun clickNodeOrAncestor(node: AccessibilityNodeInfo): Boolean {
+    private fun clickNodeOrAncestor(
+        node: AccessibilityNodeInfo,
+        screenWidth: Int,
+        screenHeight: Int
+    ): Boolean {
         var cur: AccessibilityNodeInfo? = node
         var depth = 0
         while (cur != null && depth < 5) {
-            if (cur.isClickable) {
+            if (cur.isClickable && isReasonableClickTarget(cur, screenWidth, screenHeight)) {
                 if (cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
             }
             cur = cur.parent
             depth++
         }
-        return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        return isReasonableClickTarget(node, screenWidth, screenHeight) &&
+            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     companion object {

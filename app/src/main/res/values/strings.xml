@@ -831,4 +831,5 @@
     <string name="murglar_a11y_restricted_tip">On Android 13+: if the toggle is greyed out, open App Info → ⋮ → Allow restricted settings</string>
     <string name="murglar_a11y_app_info_btn">App Info</string>
     <string name="murglar_a11y_settings_title">Auto-search in Murglar</string>
+    <string name="murglar_service_not_found_toast">Service \"%1$s\" not found in Murglar. Query copied to clipboard.</string>
 </resources>
