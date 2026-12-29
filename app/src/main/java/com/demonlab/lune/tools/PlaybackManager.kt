@@ -487,7 +487,7 @@ class PlaybackManager private constructor(private val context: Context) {
                                     id = device.id,
                                     name = rawName,
                                     subtitle = "Bluetooth",
-                                    icon = SolarIcons.Headphones,
+                                    icon = SolarIcons.WirelessHeadphones,
                                     deviceInfo = device,
                                     isSpeaker = false
                                 )
@@ -541,6 +541,13 @@ class PlaybackManager private constructor(private val context: Context) {
         musicService?.setPreferredOutputDevice(device.deviceInfo)
     }
 
+    private fun isBluetoothAudioType(type: Int): Boolean {
+        return type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+            type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+            type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+            type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+    }
+
     private fun updateAudioOutput() {
         musicService?.onAudioOutputDeviceChanged()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -559,13 +566,17 @@ class PlaybackManager private constructor(private val context: Context) {
                     currentOutputName = if (isSpeaker) {
                         context.getString(R.string.output_this_phone)
                     } else {
-                        productName ?: if (stillConnected.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || stillConnected.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+                        productName ?: if (isBluetoothAudioType(stillConnected.type)) {
                             context.getString(R.string.output_bluetooth)
                         } else {
                             context.getString(R.string.output_headphones)
                         }
                     }
-                    currentOutputIcon = if (isSpeaker) SolarIcons.Speaker else SolarIcons.Headphones
+                    currentOutputIcon = when {
+                        isSpeaker -> SolarIcons.Speaker
+                        isBluetoothAudioType(stillConnected.type) -> SolarIcons.WirelessHeadphones
+                        else -> SolarIcons.Headphones
+                    }
                     return
                 } else {
                     selectedOutputDeviceId = null
@@ -587,7 +598,7 @@ class PlaybackManager private constructor(private val context: Context) {
                     AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
                     AudioDeviceInfo.TYPE_WIRED_HEADSET,
                     AudioDeviceInfo.TYPE_USB_HEADSET -> {
-                        if (bestDevice == null || (bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO)) {
+                        if (bestDevice == null || !isBluetoothAudioType(bestDevice.type)) {
                             bestDevice = device
                         }
                     }
@@ -601,13 +612,13 @@ class PlaybackManager private constructor(private val context: Context) {
                             !it.equals(Build.MODEL, ignoreCase = true) &&
                             !it.equals(Build.DEVICE, ignoreCase = true)
                     }
-                currentOutputName = productName ?: if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+                currentOutputName = productName ?: if (isBluetoothAudioType(bestDevice.type)) {
                     context.getString(R.string.output_bluetooth)
                 } else {
                     context.getString(R.string.output_headphones)
                 }
-                currentOutputIcon = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
-                    SolarIcons.Bluetooth
+                currentOutputIcon = if (isBluetoothAudioType(bestDevice.type)) {
+                    SolarIcons.WirelessHeadphones
                 } else {
                     SolarIcons.Headphones
                 }
@@ -650,6 +661,7 @@ class PlaybackManager private constructor(private val context: Context) {
             activePlaylist = playlist
             activePlaylistId = playlistId
             activePlaylistName = playlistName
+            queueRevision++
             resetQueueCounts()
             
             if (category != null) {
@@ -680,6 +692,7 @@ class PlaybackManager private constructor(private val context: Context) {
             } else {
                 shuffledIndices = emptyList()
                 currentShufflePosition = -1
+                queueRevision++
             }
         } else if (!fromQueue && playlist.isNotEmpty()) {
             if (shuffleMode != null) {
@@ -701,6 +714,7 @@ class PlaybackManager private constructor(private val context: Context) {
             } else {
                 shuffledIndices = emptyList()
                 currentShufflePosition = -1
+                queueRevision++
             }
         }
         
@@ -902,6 +916,7 @@ class PlaybackManager private constructor(private val context: Context) {
             }
             currentShufflePosition = 0
             shuffledIndices = allIndices
+            queueRevision++
         } else {
             val allIndices = activePlaylist.indices.toMutableList()
             val currentIdx = activePlaylist.indexOfFirst { it.id == currentSong?.id }
@@ -916,6 +931,7 @@ class PlaybackManager private constructor(private val context: Context) {
 
             currentShufflePosition = 0
             shuffledIndices = allIndices
+            queueRevision++
         }
     }
 
@@ -2391,6 +2407,7 @@ class PlaybackManager private constructor(private val context: Context) {
                 shuffledIndices = mutable
             }
         }
+        queueRevision++
     }
 
     fun setVolume(percent: Float) {
@@ -2426,6 +2443,7 @@ class PlaybackManager private constructor(private val context: Context) {
             }
             shuffledIndices = shufMutable
         }
+        queueRevision++
     }
 
     fun moveToNextInQueue(songId: Long) {

@@ -1468,7 +1468,7 @@ fun PlayerOptionsBottomSheet(
 
             val volumeIcon = when {
                 sliderValue == 0f -> SolarIcons.VolumeOff
-                playbackManager.currentOutputIcon == SolarIcons.Headphones -> SolarIcons.Headphones
+                playbackManager.currentOutputIcon == SolarIcons.Headphones || playbackManager.currentOutputIcon == SolarIcons.WirelessHeadphones -> playbackManager.currentOutputIcon
                 sliderValue < 0.5f -> SolarIcons.VolumeDown
                 else -> SolarIcons.VolumeUp
             }

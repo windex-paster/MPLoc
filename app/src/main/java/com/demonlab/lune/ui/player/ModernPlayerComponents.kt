@@ -182,7 +182,6 @@ fun ModernFullPlayer(
     val liveIsControlsFilled = settingsManager.isControlsFilled
     val liveUseCustomControlsColor = settingsManager.useCustomControlsColor
     val liveControlsColorPalette = settingsManager.controlsColorPalette
-    val liveGesturesEnabled = settingsManager.isGesturesEnabled
     val liveDoubleTapAction = settingsManager.playerDoubleTapCoverAction
     val liveShowQuickCards = settingsManager.playerShowQuickCards
     val liveShowOutputBar = settingsManager.playerShowOutputBar
@@ -222,6 +221,7 @@ fun ModernFullPlayer(
     val playIconTint = if (activeAccent.luminance() > 0.45f) Color(0xFF0E1116) else Color.White
 
     val tabPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
+    var isCoverDragging by remember { mutableStateOf(false) }
     val tabCoroutineScope = rememberCoroutineScope()
     var showFilterDurationDialog by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
@@ -448,16 +448,17 @@ fun ModernFullPlayer(
             HorizontalPager(
                 state = tabPagerState,
                 beyondViewportPageCount = 1,
+                userScrollEnabled = !isCoverDragging,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) { tab ->
                 if (tab == 0) {
                     // TAB 0: Main Player
-                    val prevSwipeSong = remember(song.id, playbackManager.activePlaylist, playbackManager.isShuffle, playbackManager.repeatMode) {
+                    val prevSwipeSong = remember(song.id, playbackManager.activePlaylist, playbackManager.isShuffle, playbackManager.repeatMode, playbackManager.queueRevision) {
                         playbackManager.getPreviousSongForSwipe()
                     }
-                    val nextSwipeSong = remember(song.id, playbackManager.activePlaylist, playbackManager.isShuffle, playbackManager.repeatMode) {
+                    val nextSwipeSong = remember(song.id, playbackManager.activePlaylist, playbackManager.isShuffle, playbackManager.repeatMode, playbackManager.queueRevision) {
                         playbackManager.getNextSongForSwipe()
                     }
                     val handleCoverSwipePrevious: () -> Unit = {
@@ -536,11 +537,12 @@ fun ModernFullPlayer(
                                 currentSong = song,
                                 previousSong = prevSwipeSong,
                                 nextSong = nextSwipeSong,
-                                enabled = liveGesturesEnabled,
+                                enabled = true,
                                 coverScale = liveCoverScale,
                                 onSwipeNext = onNext,
                                 onSwipePrevious = handleCoverSwipePrevious,
                                 onDoubleTap = if (liveDoubleTapAction != 2) handleCoverDoubleTap else null,
+                                onDragStateChange = { isCoverDragging = it },
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(vertical = 8.dp)
@@ -644,22 +646,13 @@ fun ModernFullPlayer(
                                     modifier = Modifier.basicMarquee()
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = playbackManager.currentOutputIcon,
-                                        contentDescription = null,
-                                        tint = textSecondary,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = song.artist,
-                                        color = textSecondary,
-                                        fontSize = 14.sp,
-                                        maxLines = 1,
-                                        modifier = Modifier.basicMarquee()
-                                    )
-                                }
+                                Text(
+                                    text = song.artist,
+                                    color = textSecondary,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    modifier = Modifier.basicMarquee()
+                                )
                             }
 
                             Row(
@@ -1729,7 +1722,7 @@ fun AudioOutputBottomSheet(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = if (device.isSpeaker) SolarIcons.Smartphone else SolarIcons.Headphones,
+                                    imageVector = if (device.isSpeaker) SolarIcons.Smartphone else device.icon,
                                     contentDescription = null,
                                     tint = textPrimary,
                                     modifier = Modifier.size(22.dp)
@@ -2763,6 +2756,7 @@ fun SwipeableAlbumCoverCarousel(
     onSwipeNext: () -> Unit,
     onSwipePrevious: () -> Unit,
     onDoubleTap: (() -> Unit)? = null,
+    onDragStateChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
     coverContent: @Composable (song: Song, isCurrent: Boolean, modifier: Modifier) -> Unit
 ) {
@@ -2781,7 +2775,14 @@ fun SwipeableAlbumCoverCarousel(
     val currentOnNext by rememberUpdatedState(onSwipeNext)
     val currentOnPrevious by rememberUpdatedState(onSwipePrevious)
     val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
+    val currentOnDragStateChange by rememberUpdatedState(onDragStateChange)
     val currentEnabled by rememberUpdatedState(enabled)
+
+    DisposableEffect(Unit) {
+        onDispose {
+            currentOnDragStateChange?.invoke(false)
+        }
+    }
 
     LaunchedEffect(currentSong.id) {
         if (!isDragging && !isCommitting) {
@@ -2920,6 +2921,7 @@ fun SwipeableAlbumCoverCarousel(
                             val sp = dragProgress
                             val sr = dragRubberX
                             isDragging = false
+                            currentOnDragStateChange?.invoke(false)
                             currentFinishDrag(sp, sr, velX, false)
                         } else if (!change.isConsumed && currentOnDoubleTap != null) {
                             val dist = (change.position - lastTapPos).getDistance()
@@ -2954,9 +2956,10 @@ fun SwipeableAlbumCoverCarousel(
                             break
                         }
 
-                        // Claim horizontal swipe early (0.55x touchSlop) before parent HorizontalPager can intercept
-                        if (abs(accumX) > touchSlop * 0.55f && abs(accumX) >= abs(accumY)) {
+                        // Claim horizontal swipe early (0.45x touchSlop) before parent HorizontalPager can intercept
+                        if (abs(accumX) > touchSlop * 0.45f && abs(accumX) >= abs(accumY) * 0.85f) {
                             horizontalLocked = true
+                            currentOnDragStateChange?.invoke(true)
                             lastTapTimeMs = 0L
                             change.consume()
                             coroutineScope.launch {
@@ -3012,6 +3015,7 @@ fun SwipeableAlbumCoverCarousel(
                     val sp = dragProgress
                     val sr = dragRubberX
                     isDragging = false
+                    currentOnDragStateChange?.invoke(false)
                     currentFinishDrag(sp, sr, 0f, true)
                 }
             }
