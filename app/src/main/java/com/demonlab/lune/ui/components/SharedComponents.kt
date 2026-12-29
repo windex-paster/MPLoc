@@ -318,6 +318,7 @@ fun SongItem(
     hasBlurBackground: Boolean = false,
     useCustomControlsColor: Boolean = false,
     controlsColorPalette: Int = 0,
+    isHighlighted: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onOptionsClick: (() -> Unit)? = null,
@@ -334,6 +335,12 @@ fun SongItem(
     }
 
     val activePrimary = if (hasBlurBackground && !useCustomControlsColor) Color.White else com.demonlab.lune.ui.theme.getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
+    val highlightAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isHighlighted) 1f else 0f,
+        animationSpec = tween(durationMillis = if (isHighlighted) 180 else 420),
+        label = "songItemHighlight"
+    )
+    val highlightTint = if (useCustomControlsColor || hasBlurBackground) activePrimary else MaterialTheme.colorScheme.primary
 
     val shape = if (isFirst && isLast) {
         RoundedCornerShape(28.dp)
@@ -345,7 +352,7 @@ fun SongItem(
         RoundedCornerShape(4.dp)
     }
 
-    val cardBg = if (hasBlurBackground) {
+    val baseCardBg = if (hasBlurBackground) {
         if (currentlyPlaying) {
             if (useCustomControlsColor) activePrimary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.20f)
         } else {
@@ -354,8 +361,19 @@ fun SongItem(
     } else {
         if (currentlyPlaying) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
     }
+    val cardBg = if (highlightAlpha > 0.01f) {
+        androidx.compose.ui.graphics.lerp(
+            baseCardBg,
+            highlightTint.copy(alpha = if (hasBlurBackground) 0.42f else 0.30f),
+            highlightAlpha
+        )
+    } else {
+        baseCardBg
+    }
 
-    val itemBorder = if (hasBlurBackground && currentlyPlaying) {
+    val itemBorder = if (highlightAlpha > 0.01f) {
+        BorderStroke(1.5.dp, highlightTint.copy(alpha = 0.88f * highlightAlpha))
+    } else if (hasBlurBackground && currentlyPlaying) {
         BorderStroke(1.dp, (if (useCustomControlsColor) activePrimary else Color.White).copy(alpha = 0.45f))
     } else null
 

@@ -413,6 +413,7 @@ class Lune : AppCompatActivity() {
             var useCustomControlsColor by remember { mutableStateOf(settingsManager.useCustomControlsColor) }
             var controlsColorPalette by remember { mutableIntStateOf(settingsManager.controlsColorPalette) }
             var isPlayerGradientBackgroundEnabled by remember { mutableStateOf(settingsManager.isPlayerGradientBackgroundEnabled) }
+            var sectionOrder by remember { mutableStateOf(settingsManager.sectionOrder) }
 
             LaunchedEffect(currentSong, isPlayerExpanded) {
                 if (currentSong == null && isPlayerExpanded) {
@@ -504,6 +505,7 @@ class Lune : AppCompatActivity() {
                         isPlayerGradientBackgroundEnabled = settingsManager.isPlayerGradientBackgroundEnabled
                         isSectionCustomizationEnabled = settingsManager.isSectionCustomizationEnabled
                         hiddenSectionTabs = settingsManager.hiddenSectionTabs
+                        sectionOrder = settingsManager.sectionOrder
                         showAiSection = settingsManager.showAiSection
                         keepScreenOn = settingsManager.keepScreenOn
                         if (hasPermission || settingsManager.murglarTreeUris.isNotEmpty() || !settingsManager.murglarDownloadFolderUri.isNullOrBlank()) {
@@ -569,7 +571,7 @@ class Lune : AppCompatActivity() {
             val visibleFolders = remember(allFolders, hiddenFolders.value) {
                 allFolders.filter { !hiddenFolders.value.contains(it) }
             }
-            val folders = remember(visibleFolders, rawAllSongs, sTabPlaylists, isSectionCustomizationEnabled, hiddenSectionTabs, showAiSection, defaultSectionTab) {
+            val folders = remember(visibleFolders, rawAllSongs, sTabPlaylists, isSectionCustomizationEnabled, hiddenSectionTabs, showAiSection, defaultSectionTab, sectionOrder) {
                 val hasFavorites = rawAllSongs.any { it.isFavorite }
                 val base = mutableListOf("HOME")
                 if (showAiSection) base.add("MIXES")
@@ -584,12 +586,27 @@ class Lune : AppCompatActivity() {
                     base.removeAll(hiddenSectionTabs)
                     if ("HOME" !in base && defaultSectionTab != "HOME" && defaultSectionTab != "RESUME") base.add(0, "HOME")
                 }
-                val effectiveDefault = if (defaultSectionTab == "RESUME") "HOME" else defaultSectionTab
-                if (effectiveDefault.isNotEmpty() && effectiveDefault in base) {
-                    base.remove(effectiveDefault)
-                    base.add(0, effectiveDefault)
+                if (sectionOrder.isNotEmpty()) {
+                    val ordered = mutableListOf<String>()
+                    sectionOrder.forEach { key ->
+                        if (key in base && key !in ordered) {
+                            ordered.add(key)
+                        }
+                    }
+                    base.forEach { key ->
+                        if (key !in ordered) {
+                            ordered.add(key)
+                        }
+                    }
+                    ordered
+                } else {
+                    val effectiveDefault = if (defaultSectionTab == "RESUME") "HOME" else defaultSectionTab
+                    if (effectiveDefault.isNotEmpty() && effectiveDefault in base) {
+                        base.remove(effectiveDefault)
+                        base.add(0, effectiveDefault)
+                    }
+                    base
                 }
-                base
             }
             LaunchedEffect(folders) {
                 if (selectedFolder !in folders && selectedFolder.isNotEmpty()) {
@@ -639,6 +656,13 @@ class Lune : AppCompatActivity() {
                     onDefaultSectionTabChange = { newTab ->
                         defaultSectionTab = newTab
                         settingsManager.defaultSectionTab = newTab
+                    },
+                    onSectionOrderChange = { newOrder ->
+                        sectionOrder = newOrder
+                        settingsManager.sectionOrder = newOrder
+                        val first = newOrder.firstOrNull().orEmpty()
+                        defaultSectionTab = first
+                        settingsManager.defaultSectionTab = first
                     },
                     showFolderSheet = showFolderSheet,
                     onShowFolderSheetChange = { showFolderSheet = it },
@@ -701,6 +725,7 @@ fun MainScreen(
     onSelectedFolderChange: (String) -> Unit,
     defaultSectionTab: String = "",
     onDefaultSectionTabChange: (String) -> Unit = {},
+    onSectionOrderChange: (List<String>) -> Unit = {},
     showFolderSheet: Boolean,
     onShowFolderSheetChange: (Boolean) -> Unit,
     hiddenFolders: MutableState<Set<String>>,
@@ -902,6 +927,8 @@ fun MainScreen(
     
     var showMenu by remember { mutableStateOf(false) }
     var selectedAlbum by remember { mutableStateOf<Album?>(null) }
+    var playlistTargetSongId by remember { mutableStateOf<Long?>(null) }
+    var playlistTargetToken by remember { mutableIntStateOf(0) }
     var selectedFolderItem by remember { mutableStateOf<String?>(null) }
     var isAlbumView by remember { mutableStateOf(settingsManager.albumBrowseMode) }
     var folderHierarchyMode by remember { mutableStateOf(settingsManager.folderHierarchyMode) }
@@ -1165,6 +1192,7 @@ fun MainScreen(
     if (selectedPlaylist != null) {
         BackHandler {
             selectedPlaylist = null
+            playlistTargetSongId = null
         }
     }
 
@@ -1626,6 +1654,7 @@ fun MainScreen(
                                     onIsPlayingChange(true)
                                 },
                                 onPlaylistClick = { playlist ->
+                                    playlistTargetSongId = null
                                     selectedPlaylist = playlist
                                 },
                                 onArtistClick = { artistName ->
@@ -1866,7 +1895,11 @@ fun MainScreen(
                         "PLAYLIST_GRID" -> {
                             PlaylistListScreen(
                                 viewModel = musicViewModel,
-                                onPlaylistClick = { selectedPlaylist = it },
+                                onPlaylistClick = { playlist, targetSongId ->
+                                    playlistTargetSongId = targetSongId
+                                    playlistTargetToken++
+                                    selectedPlaylist = playlist
+                                },
                                 onPlayPlaylist = { playlist ->
                                     musicViewModel.getSongsForPlaylist(playlist.id) { songs ->
                                         if (songs.isNotEmpty()) {
@@ -2550,7 +2583,10 @@ fun MainScreen(
                     songs = playlistSongs,
                     sortOption = activeSortOption,
                     isSortAscending = activeIsSortAscending,
-                    onBack = { selectedPlaylist = null },
+                    onBack = {
+                        selectedPlaylist = null
+                        playlistTargetSongId = null
+                    },
                     onSongClick = { song, sortedList ->
                         playbackManager.play(song, sortedList, playListRender.id, playListRender.name, category = "PLAYLISTS")
                         onCurrentSongChange(song)
@@ -2570,6 +2606,8 @@ fun MainScreen(
                         }
                     },
                     scrollToCurrentTrigger = scrollToCurrentTrigger,
+                    targetSongId = playlistTargetSongId,
+                    targetSongTrigger = playlistTargetToken,
                     hasBlurBackground = hasBlurBackgroundMini,
                     isDarkTheme = isDarkThemeMini,
                     useCustomControlsColor = useCustomControlsColor,
@@ -3140,6 +3178,7 @@ fun MainScreen(
                 onSelectedFolderChange("ALBUMS")
             },
             onNavigateToPlaylist = { playlist ->
+                playlistTargetSongId = null
                 selectedPlaylist = playlist
                 showSearchScreen = false
                 onSelectedFolderChange("PLAYLISTS")
@@ -3521,110 +3560,161 @@ fun MainScreen(
                         modifier = Modifier.padding(start = 8.dp, bottom = 16.dp)
                     )
 
-                    folders.forEach { folder ->
-                        val isSelected = selectedFolder == folder
-                        val isDefaultSection = defaultSectionTab == folder
-                        val label = when (folder) {
-                            "HOME", "RESUME" -> sTabHome
-                            "MIXES" -> sTabMixes
-                            "ALL" -> sTabAll
-                            "FAVORITES" -> sTabFavorites
-                            "ALBUMS" -> sTabAlbums
-                            "ARTISTS" -> sTabArtists
-                            "GENRES" -> sTabGenres
-                            "PLAYLISTS" -> sTabPlaylists
-                            "FOLDERS" -> sTabFolders
-                            else -> folder
+                    var localFolders by remember(showSectionMenuSheet) { mutableStateOf(folders) }
+                    val sectionListState = rememberLazyListState()
+                    val reorderState = rememberReorderableState(
+                        listState = sectionListState,
+                        canDragOver = { it in localFolders.indices },
+                        onDragStart = {
+                            if (settingsManager.isHapticVibrationEnabled) {
+                                vibrator.triggerLightVibration()
+                            }
+                        },
+                        onItemSwap = {
+                            if (settingsManager.isHapticVibrationEnabled) {
+                                vibrator.triggerLightVibration()
+                            }
+                        },
+                        onDragEnd = {
+                            onSectionOrderChange(localFolders)
+                        },
+                        onMove = { from, to ->
+                            if (from in localFolders.indices && to in localFolders.indices && from != to) {
+                                val mutable = localFolders.toMutableList()
+                                val moved = mutable.removeAt(from)
+                                mutable.add(to, moved)
+                                localFolders = mutable
+                            }
                         }
+                    )
+                    LaunchedEffect(folders) {
+                        if (reorderState.draggedKey == null) {
+                            localFolders = folders
+                        }
+                    }
 
-                        Surface(
-                            onClick = {
-                                onSelectedFolderChange(folder)
-                                showSectionMenuSheet = false
-                            },
-                            shape = RoundedCornerShape(20.dp),
-                            color = if (isSelected) selectedRowBg else unselectedRowBg,
-                            border = if (isSelected) {
-                                BorderStroke(1.dp, if (useDarkSheet) sheetAccent.copy(alpha = 0.24f) else sheetAccent.copy(alpha = 0.45f))
-                            } else if (useDarkSheet) {
-                                BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
-                            } else {
-                                null
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .bounceClick()
-                        ) {
-                            Row(
+                    LazyColumn(
+                        state = sectionListState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 520.dp)
+                            .reorderableHandleHost(reorderState),
+                        contentPadding = PaddingValues(bottom = 12.dp)
+                    ) {
+                        itemsIndexed(
+                            items = localFolders,
+                            key = { _, folder -> folder }
+                        ) { index, folder ->
+                            val isSelected = selectedFolder == folder
+                            val isDragged = reorderState.isItemDragged(folder, index)
+                            val label = when (folder) {
+                                "HOME", "RESUME" -> sTabHome
+                                "MIXES" -> sTabMixes
+                                "ALL" -> sTabAll
+                                "FAVORITES" -> sTabFavorites
+                                "ALBUMS" -> sTabAlbums
+                                "ARTISTS" -> sTabArtists
+                                "GENRES" -> sTabGenres
+                                "PLAYLISTS" -> sTabPlaylists
+                                "FOLDERS" -> sTabFolders
+                                else -> folder
+                            }
+
+                            val rowBg = when {
+                                isDragged && useDarkSheet -> Color(0xFF26262C)
+                                isDragged -> MaterialTheme.colorScheme.secondaryContainer
+                                isSelected -> selectedRowBg
+                                else -> unselectedRowBg
+                            }
+                            val rowBorder = when {
+                                isDragged -> BorderStroke(1.dp, sheetAccent.copy(alpha = 0.55f))
+                                isSelected -> BorderStroke(1.dp, if (useDarkSheet) sheetAccent.copy(alpha = 0.24f) else sheetAccent.copy(alpha = 0.45f))
+                                useDarkSheet -> BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
+                                else -> null
+                            }
+
+                            Surface(
+                                onClick = {
+                                    onSelectedFolderChange(folder)
+                                    showSectionMenuSheet = false
+                                },
+                                shape = RoundedCornerShape(20.dp),
+                                color = rowBg,
+                                border = rowBorder,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .animateItem(
+                                        placementSpec = spring(
+                                            dampingRatio = 0.85f,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        )
+                                    )
+                                    .reorderableItem(reorderState, itemKey = folder, index = index)
+                                    .padding(vertical = 4.dp)
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (isSelected) sheetAccent else unselectedIconBg,
-                                    modifier = Modifier.size(40.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        val iconTint = if (isSelected) selectedIconTint else unselectedIconTint
-                                        when (folder) {
-                                            "HOME", "RESUME" -> Icon(SolarIcons.Home, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "MIXES" -> Icon(SolarIcons.Sparkles, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "ALL" -> Icon(SolarIcons.LibraryMusic, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "ALBUMS" -> Icon(SolarIcons.Album, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "ARTISTS" -> Icon(SolarIcons.Person, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "GENRES" -> Icon(SolarIcons.Category, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "PLAYLISTS" -> Icon(SolarIcons.QueueMusic, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "FOLDERS" -> Icon(SolarIcons.Folder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            "FAVORITES" -> Icon(SolarIcons.HeartBorder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-                                            else -> Icon(SolarIcons.Folder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isSelected) sheetAccent else unselectedIconBg,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            val iconTint = if (isSelected) selectedIconTint else unselectedIconTint
+                                            when (folder) {
+                                                "HOME", "RESUME" -> Icon(SolarIcons.Home, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                "MIXES" -> Icon(SolarIcons.Sparkles, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                "ALL" -> Icon(SolarIcons.LibraryMusic, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                "ALBUMS" -> Icon(SolarIcons.Album, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                "ARTISTS" -> Icon(SolarIcons.Person, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                "GENRES" -> Icon(SolarIcons.Category, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                "PLAYLISTS" -> Icon(SolarIcons.QueueMusic, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                "FOLDERS" -> Icon(SolarIcons.Folder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                "FAVORITES" -> Icon(SolarIcons.HeartBorder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                                else -> Icon(SolarIcons.Folder, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                                            }
                                         }
                                     }
-                                }
-                                Spacer(modifier = Modifier.width(16.dp))
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected && !useDarkSheet) MaterialTheme.colorScheme.onPrimaryContainer else sheetTextColor,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton(
-                                    onClick = {
-                                        if (settingsManager.isHapticVibrationEnabled) {
-                                            vibrator.triggerLightVibration()
-                                        }
-                                        if (isDefaultSection) {
-                                            onDefaultSectionTabChange("")
-                                        } else {
-                                            onDefaultSectionTabChange(folder)
-                                            onSelectedFolderChange(folder)
-                                        }
-                                    },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isDefaultSection) SolarIcons.Bookmark else SolarIcons.BookmarkBorder,
-                                        contentDescription = if (isDefaultSection) "Restaurar estado predeterminado" else "Definir como sección favorita al abrir",
-                                        tint = if (isDefaultSection) sheetAccent else unselectedBookmarkTint,
-                                        modifier = Modifier.size(22.dp)
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected && !useDarkSheet) MaterialTheme.colorScheme.onPrimaryContainer else sheetTextColor,
+                                        modifier = Modifier.weight(1f)
                                     )
-                                }
-                                if (isSelected) {
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = SolarIcons.Check,
-                                        contentDescription = null,
-                                        tint = sheetAccent,
-                                        modifier = Modifier.size(22.dp)
-                                    )
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = SolarIcons.Check,
+                                            contentDescription = null,
+                                            tint = sheetAccent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .width(42.dp)
+                                            .height(44.dp)
+                                            .reorderableHandleBounds(reorderState, folder),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = SolarIcons.DragHandle,
+                                            contentDescription = null,
+                                            tint = if (isDragged) sheetAccent else unselectedBookmarkTint,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         }

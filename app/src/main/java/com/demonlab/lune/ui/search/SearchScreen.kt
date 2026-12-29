@@ -528,6 +528,22 @@ fun SearchScreen(
                     .fillMaxSize()
                     .padding(padding)
             ) {
+                val searchSourceIcon: (SearchSource) -> androidx.compose.ui.graphics.vector.ImageVector = { source ->
+                    when (source) {
+                        SearchSource.LOCAL -> SolarIcons.MusicNote
+                        SearchSource.MURGLAR_ALL -> SolarIcons.Search
+                        SearchSource.YANDEX -> SolarIcons.ServiceYandexMusic
+                        SearchSource.VK -> SolarIcons.ServiceVk
+                        SearchSource.DEEZER -> SolarIcons.ServiceDeezer
+                        SearchSource.ZVUK -> SolarIcons.ServiceZvuk
+                        SearchSource.SOUNDCLOUD -> SolarIcons.ServiceSoundCloud
+                        SearchSource.YOUTUBE_MUSIC -> SolarIcons.ServiceYouTubeMusic
+                        SearchSource.TIDAL -> SolarIcons.ServiceTidal
+                        SearchSource.QOBUZ -> SolarIcons.ServiceQobuz
+                        SearchSource.MURGLAR_PASS -> SolarIcons.CloudDownload
+                    }
+                }
+
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -538,12 +554,7 @@ fun SearchScreen(
                 ) {
                     items(SearchSource.entries) { source ->
                         val isSelected = selectedSource == source
-                        val icon = when (source) {
-                            SearchSource.LOCAL -> SolarIcons.MusicNote
-                            SearchSource.MURGLAR_PASS -> SolarIcons.CloudDownload
-                            SearchSource.MURGLAR_ALL -> SolarIcons.Search
-                            else -> SolarIcons.OpenInNew
-                        }
+                        val icon = searchSourceIcon(source)
                         Surface(
                             onClick = {
                                 selectedSource = source
@@ -1533,7 +1544,7 @@ fun SearchScreen(
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
                                                         Icon(
-                                                            imageVector = SolarIcons.Search,
+                                                            imageVector = searchSourceIcon(selectedSource),
                                                             contentDescription = null,
                                                             tint = blurColors.textColor,
                                                             modifier = Modifier.size(20.dp)
@@ -1585,7 +1596,7 @@ fun SearchScreen(
                                                     horizontalArrangement = Arrangement.Center
                                                 ) {
                                                     Icon(
-                                                        imageVector = SolarIcons.OpenInNew,
+                                                        imageVector = searchSourceIcon(selectedSource),
                                                         contentDescription = null,
                                                         tint = if (hasQuery) chipSelectedFg else blurColors.textSecondaryColor,
                                                         modifier = Modifier.size(18.dp)
@@ -1605,59 +1616,51 @@ fun SearchScreen(
                                     }
                                 }
 
-                                // 2. Accessibility Auto-Search status & 1-tap setup card
-                                item {
-                                    val statusAccent = if (isA11yEnabled) Color(0xFF4ADE80) else Color(0xFFFBBF24)
-                                    Surface(
-                                        shape = RoundedCornerShape(20.dp),
-                                        color = cardBg,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (isA11yEnabled) statusAccent.copy(alpha = 0.30f)
-                                            else if (isDarkSurface) Color.White.copy(alpha = 0.08f)
-                                            else MaterialTheme.colorScheme.outlineVariant
-                                        ),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp),
-                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                // 2. Accessibility Auto-Search setup prompt (shown only when disabled)
+                                if (!isA11yEnabled) {
+                                    item {
+                                        val statusAccent = Color(0xFFFBBF24)
+                                        Surface(
+                                            shape = RoundedCornerShape(20.dp),
+                                            color = cardBg,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isDarkSurface) Color.White.copy(alpha = 0.08f)
+                                                else MaterialTheme.colorScheme.outlineVariant
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(16.dp),
+                                                verticalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = if (isA11yEnabled) SolarIcons.CheckCircle else SolarIcons.Info,
-                                                    contentDescription = null,
-                                                    tint = statusAccent,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = SolarIcons.Info,
+                                                        contentDescription = null,
+                                                        tint = statusAccent,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                    Text(
+                                                        text = stringResource(R.string.murglar_a11y_status_off),
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = blurColors.textColor
+                                                    )
+                                                }
+
                                                 Text(
-                                                    text = stringResource(
-                                                        if (isA11yEnabled) R.string.murglar_a11y_status_on
-                                                        else R.string.murglar_a11y_status_off
-                                                    ),
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = blurColors.textColor
+                                                    text = stringResource(R.string.murglar_a11y_status_off_desc),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = blurColors.textSecondaryColor,
+                                                    lineHeight = 18.sp
                                                 )
-                                            }
 
-                                            Text(
-                                                text = if (isA11yEnabled) {
-                                                    stringResource(R.string.murglar_a11y_status_on_desc, activeLabel)
-                                                } else {
-                                                    stringResource(R.string.murglar_a11y_status_off_desc)
-                                                },
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = blurColors.textSecondaryColor,
-                                                lineHeight = 18.sp
-                                            )
-
-                                            if (!isA11yEnabled) {
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)

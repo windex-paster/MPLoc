@@ -425,6 +425,16 @@ class SettingsManager(context: Context) {
         get() = prefs.getString("default_section_tab", "") ?: ""
         set(value) = prefs.edit().putString("default_section_tab", value).apply()
 
+    var sectionOrder: List<String>
+        get() = prefs.getString("section_order", "")
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?: emptyList()
+        set(value) = prefs.edit()
+            .putString("section_order", value.joinToString(","))
+            .apply()
+
     var isSortAscending: Boolean
         get() = prefs.getBoolean("is_sort_ascending", true)
         set(value) = prefs.edit().putBoolean("is_sort_ascending", value).apply()

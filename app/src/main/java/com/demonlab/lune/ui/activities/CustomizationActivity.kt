@@ -88,7 +88,6 @@ class CustomizationActivity : ComponentActivity() {
             var useAmoledPitchBlack by remember { mutableStateOf(settingsManager.useAmoledPitchBlack) }
             var isHapticVibrationEnabled by remember { mutableStateOf(settingsManager.isHapticVibrationEnabled) }
             var isSongInfoEnabled by remember { mutableStateOf(settingsManager.isSongInfoEnabled) }
-            var isCinematicEnabled by remember { mutableStateOf(settingsManager.isCinematicPlayerEnabled) }
             LuneTheme(
                 darkTheme = targetDarkTheme,
                 useCustomColors = useCustomColors,
@@ -103,7 +102,6 @@ class CustomizationActivity : ComponentActivity() {
                     useAmoledPitchBlack = useAmoledPitchBlack,
                     isHapticVibrationEnabled = isHapticVibrationEnabled,
                     isSongInfoEnabled = isSongInfoEnabled,
-                    isCinematicEnabled = isCinematicEnabled,
                     onCustomColorsChanged = {
                         useCustomColors = it
                         settingsManager.useCustomColors = it
@@ -123,10 +121,6 @@ class CustomizationActivity : ComponentActivity() {
                     onSongInfoChanged = {
                         isSongInfoEnabled = it
                         settingsManager.isSongInfoEnabled = it
-                    },
-                    onCinematicChanged = {
-                        isCinematicEnabled = it
-                        settingsManager.isCinematicPlayerEnabled = it
                     }
                 )
             }
@@ -145,13 +139,11 @@ fun CustomizationScreen(
     useAmoledPitchBlack: Boolean,
     isHapticVibrationEnabled: Boolean,
     isSongInfoEnabled: Boolean,
-    isCinematicEnabled: Boolean,
     onCustomColorsChanged: (Boolean) -> Unit,
     onPaletteChanged: (Int) -> Unit,
     onAmoledChanged: (Boolean) -> Unit,
     onHapticChanged: (Boolean) -> Unit,
-    onSongInfoChanged: (Boolean) -> Unit,
-    onCinematicChanged: (Boolean) -> Unit
+    onSongInfoChanged: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
@@ -630,26 +622,6 @@ fun CustomizationScreen(
                         }
                     }
                 }
-
-                SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.cinematic_player),
-                    supportingText = stringResource(R.string.cinematic_player_desc),
-                    icon = SolarIcons.Sparkles,
-                    position = SectionPosition.MIDDLE,
-                    trailingContent = {
-                        BouncySwitch(
-                            checked = isCinematicEnabled,
-                            onCheckedChange = onCinematicChanged,
-                            thumbContent = {
-                                Icon(
-                                    imageVector = if (isCinematicEnabled) SolarIcons.Check else SolarIcons.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    }
-                )
 
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.quick_player),

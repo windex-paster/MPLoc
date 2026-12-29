@@ -160,6 +160,23 @@ fun PermissionsScreen(onBack: () -> Unit) {
                 )
             }
         ) { innerPadding ->
+        var isMurglarA11yEnabled by remember {
+            mutableStateOf(
+                com.demonlab.lune.tools.MurglarAutoSearchCoordinator.isAccessibilityServiceEnabled(context)
+            )
+        }
+        val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner) {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    isMurglarA11yEnabled =
+                        com.demonlab.lune.tools.MurglarAutoSearchCoordinator.isAccessibilityServiceEnabled(context)
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+
         val permissions = listOf(
             PermissionItem(
                 title = stringResource(R.string.perm_record_audio_title),
@@ -193,6 +210,13 @@ fun PermissionsScreen(onBack: () -> Unit) {
                 description = stringResource(R.string.onboarding_perm_manage_files_desc),
                 icon = SolarIcons.Folder,
                 isSaf = true
+            ),
+            PermissionItem(
+                title = stringResource(R.string.murglar_a11y_settings_title),
+                description = "${stringResource(if (isMurglarA11yEnabled) R.string.murglar_a11y_status_on else R.string.murglar_a11y_status_off)} • ${stringResource(R.string.murglar_a11y_service_desc)}",
+                icon = SolarIcons.Search,
+                isMurglarA11y = true,
+                isGranted = isMurglarA11yEnabled
             )
         )
 
@@ -250,11 +274,18 @@ fun PermissionsScreen(onBack: () -> Unit) {
                     supportingText = permission.description,
                     icon = permission.icon,
                     position = position,
+                    isGranted = permission.isGranted,
                     onClick = {
-                        if (permission.isSaf) {
-                            safLauncher.launch(initialSafUri)
-                        } else {
-                            permission.permission?.let { launcher.launch(it) }
+                        when {
+                            permission.isMurglarA11y -> {
+                                com.demonlab.lune.tools.MurglarAutoSearchCoordinator.openAccessibilitySettings(context)
+                            }
+                            permission.isSaf -> {
+                                safLauncher.launch(initialSafUri)
+                            }
+                            else -> {
+                                permission.permission?.let { launcher.launch(it) }
+                            }
                         }
                     }
                 )
@@ -274,6 +305,7 @@ fun PermissionsPreferenceItem(
     supportingText: String,
     icon: ImageVector,
     position: PermissionSectionPosition,
+    isGranted: Boolean? = null,
     onClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -339,6 +371,16 @@ fun PermissionsPreferenceItem(
                     }
                 }
             },
+            trailingContent = if (isGranted != null) {
+                {
+                    Icon(
+                        imageVector = if (isGranted) SolarIcons.CheckCircle else SolarIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = if (isGranted) Color(0xFF4ADE80) else supportingColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            } else null,
             colors = ListItemDefaults.colors(
                 containerColor = Color.Transparent
             )
@@ -357,5 +399,7 @@ data class PermissionItem(
     val description: String,
     val icon: ImageVector,
     val permission: String? = null,
-    val isSaf: Boolean = false
+    val isSaf: Boolean = false,
+    val isMurglarA11y: Boolean = false,
+    val isGranted: Boolean? = null
 )

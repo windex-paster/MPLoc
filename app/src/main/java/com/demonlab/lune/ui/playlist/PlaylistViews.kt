@@ -139,7 +139,7 @@ fun PlaylistPreviewCovers(
 @Composable
 fun PlaylistListScreen(
     viewModel: MusicViewModel,
-    onPlaylistClick: (Playlist) -> Unit,
+    onPlaylistClick: (Playlist, Long?) -> Unit,
     onPlayPlaylist: (Playlist) -> Unit,
     onShufflePlaylist: (Playlist) -> Unit,
     onDeletePlaylist: (Playlist) -> Unit,
@@ -360,6 +360,11 @@ private val PLAYLIST_GRADIENTS = listOf(
     listOf(Color(0xFFE11D48), Color(0xFFBE123C), Color(0xFF881337))
 )
 
+private data class PlaylistCoverEntry(
+    val model: Any,
+    val songId: Long?
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlaylistCard(
@@ -370,7 +375,7 @@ private fun PlaylistCard(
     isDarkTheme: Boolean = false,
     useCustomControlsColor: Boolean = false,
     controlsColorPalette: Int = 0,
-    onPlaylistClick: (Playlist) -> Unit,
+    onPlaylistClick: (Playlist, Long?) -> Unit,
     onPlayPlaylist: (Playlist) -> Unit,
     onShufflePlaylist: (Playlist) -> Unit,
     onLongClick: (Playlist) -> Unit,
@@ -396,13 +401,23 @@ private fun PlaylistCard(
         }
     }
 
-    val availableCovers: List<Any?> = remember(customCovers, songsWithCover, playlistSongs) {
+    val availableCovers: List<PlaylistCoverEntry> = remember(customCovers, songsWithCover, playlistSongs) {
         if (customCovers.isNotEmpty()) {
-            customCovers
+            customCovers.map { PlaylistCoverEntry(it, songId = null) }
         } else if (songsWithCover.isNotEmpty()) {
-            songsWithCover.map { it.coverUrl ?: it.albumArtUri }
+            songsWithCover.mapNotNull { s ->
+                (s.coverUrl ?: s.albumArtUri)?.let { model ->
+                    PlaylistCoverEntry(model, songId = s.id)
+                }
+            }
         } else {
-            listOfNotNull(playlistSongs.firstOrNull()?.let { it.coverUrl ?: it.albumArtUri })
+            val first = playlistSongs.firstOrNull()
+            val model = first?.let { it.coverUrl ?: it.albumArtUri }
+            if (first != null && model != null) {
+                listOf(PlaylistCoverEntry(model, songId = first.id))
+            } else {
+                emptyList()
+            }
         }
     }
 
@@ -419,9 +434,10 @@ private fun PlaylistCard(
         }
     }
 
-    val activeCoverObj = remember(availableCovers, currentCoverIndex) {
+    val activeCoverEntry = remember(availableCovers, currentCoverIndex) {
         availableCovers.getOrNull(currentCoverIndex)
     }
+    val activeCoverObj = activeCoverEntry?.model
 
     val gradientColors = remember(playlist.id) {
         val index = kotlin.math.abs(playlist.id.hashCode()) % PLAYLIST_GRADIENTS.size
@@ -448,10 +464,6 @@ private fun PlaylistCard(
             .fillMaxWidth()
             .bounceClick(scaleDown = 0.98f)
             .clip(RoundedCornerShape(20.dp))
-            .combinedClickable(
-                onClick = { onPlaylistClick(playlist) },
-                onLongClick = { onLongClick(playlist) }
-            )
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Card Top Banner with Full Cover & Random Change
@@ -460,6 +472,10 @@ private fun PlaylistCard(
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .background(Brush.horizontalGradient(gradientColors))
+                    .combinedClickable(
+                        onClick = { onPlaylistClick(playlist, activeCoverEntry?.songId) },
+                        onLongClick = { onLongClick(playlist) }
+                    )
             ) {
                 val coverObj = activeCoverObj
                 if (coverObj != null) {
@@ -620,7 +636,15 @@ private fun PlaylistCard(
             }
 
             // Playlist Details
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        onClick = { onPlaylistClick(playlist, null) },
+                        onLongClick = { onLongClick(playlist) }
+                    )
+                    .padding(12.dp)
+            ) {
                 Text(
                     text = playlist.name,
                     style = MaterialTheme.typography.titleMedium,

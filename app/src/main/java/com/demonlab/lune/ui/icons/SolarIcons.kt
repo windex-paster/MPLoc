@@ -266,10 +266,9 @@ object SolarIcons {
     }
     val DragHandle: ImageVector by lazy {
         buildIcon("DragHandle",
-            PathSpec("M19 10L5 10"),
-            PathSpec("M19 14L5 14"),
-            PathSpec("M19 6L5 6"),
-            PathSpec("M19 18L5 18")
+            PathSpec("M19 7L5 7", strokeWidth = 1.8f),
+            PathSpec("M19 12L5 12", strokeWidth = 1.8f),
+            PathSpec("M19 17L5 17", strokeWidth = 1.8f)
         )
     }
     val Visibility: ImageVector by lazy {
@@ -983,6 +982,106 @@ object SolarIcons {
             PathSpec("M 2 12 A 10 10 0 1 0 22 12 A 10 10 0 1 0 2 12 Z"),
             PathSpec("M12 6V18"),
             PathSpec("M15 9.5C15 8.11929 13.6569 7 12 7C10.3431 7 9 8.11929 9 9.5C9 10.8807 10.3431 12 12 12C13.6569 12 15 13.1193 15 14.5C15 15.8807 13.6569 17 12 17C10.3431 17 9 15.8807 9 14.5")
+        )
+    }
+
+    val ServiceYandexMusic: ImageVector by lazy {
+        buildIcon("ServiceYandexMusic",
+            PathSpec(
+                "M12.9 2.2L14.3 7.6L17.9 3.4L16.3 8.4L21.3 6.2L17.6 10.1L22.2 10.6L17.6 12.1L21.6 14.9L16.8 13.9L19.0 18.8L14.8 15.1L14.6 20.4L12.6 15.5L9.4 21.8L10.4 15.0L3.3 18.8L9.0 12.8L2.0 11.4L9.2 9.8L4.2 5.4L10.7 8.4L8.6 3.0L12.3 7.4Z",
+                isFilled = true,
+                isStroked = false
+            )
+        )
+    }
+
+    val ServiceVk: ImageVector by lazy {
+        buildIcon("ServiceVk",
+            PathSpec(
+                "M12.92 17.6C6.75 17.6 3.24 13.38 3.09 6.35H6.18C6.28 11.51 8.56 13.7 10.36 14.15V6.35H13.27V10.8C15.05 10.61 16.92 8.58 17.55 6.35H20.46C19.97 9.1 17.94 11.13 16.49 11.97C17.94 12.65 20.25 14.42 21.13 17.6H17.92C17.24 15.46 15.52 13.81 13.27 13.59V17.6H12.92Z",
+                isFilled = true,
+                isStroked = false
+            )
+        )
+    }
+
+    val ServiceDeezer: ImageVector by lazy {
+        buildIcon("ServiceDeezer",
+            PathSpec("M3.4 9.6V13.4", isFilled = false, isStroked = true, strokeWidth = 1.9f),
+            PathSpec("M6.3 6.2V16.0", isFilled = false, isStroked = true, strokeWidth = 2.0f),
+            PathSpec("M9.15 7.4V18.0", isFilled = false, isStroked = true, strokeWidth = 2.0f),
+            PathSpec("M12.0 9.6V20.0", isFilled = false, isStroked = true, strokeWidth = 2.1f),
+            PathSpec("M14.85 7.4V18.0", isFilled = false, isStroked = true, strokeWidth = 2.0f),
+            PathSpec("M17.7 6.2V16.0", isFilled = false, isStroked = true, strokeWidth = 2.0f),
+            PathSpec("M20.6 9.6V13.4", isFilled = false, isStroked = true, strokeWidth = 1.9f)
+        )
+    }
+
+    val ServiceZvuk: ImageVector by lazy {
+        buildIcon("ServiceZvuk",
+            PathSpec(
+                "M4.5 6.5H19.5L6.5 17.5H19.5",
+                isFilled = false,
+                isStroked = true,
+                strokeWidth = 2.4f
+            ),
+            PathSpec(
+                "M3 12H7.5M16.5 12H21",
+                isFilled = false,
+                isStroked = true,
+                strokeWidth = 2.0f
+            )
+        )
+    }
+
+    val ServiceSoundCloud: ImageVector by lazy {
+        buildIcon("ServiceSoundCloud",
+            PathSpec(
+                "M11.6 17.5H18.9C20.61 17.5 22.0 16.11 22.0 14.4C22.0 12.82 20.81 11.51 19.28 11.32C18.98 8.61 16.69 6.5 13.9 6.5C13.06 6.5 12.26 6.69 11.55 7.04V17.5H11.6Z",
+                isFilled = true,
+                isStroked = false
+            ),
+            PathSpec("M9.1 8.5V17.2", isFilled = false, isStroked = true, strokeWidth = 1.7f),
+            PathSpec("M6.7 10.1V17.2", isFilled = false, isStroked = true, strokeWidth = 1.7f),
+            PathSpec("M4.3 11.4V17.0", isFilled = false, isStroked = true, strokeWidth = 1.7f),
+            PathSpec("M2.1 13.2V16.0", isFilled = false, isStroked = true, strokeWidth = 1.5f)
+        )
+    }
+
+    val ServiceYouTubeMusic: ImageVector by lazy {
+        buildIcon("ServiceYouTubeMusic",
+            PathSpec("M 2.5 12 A 9.5 9.5 0 1 0 21.5 12 A 9.5 9.5 0 1 0 2.5 12 Z", strokeWidth = 1.8f),
+            PathSpec("M 6.0 12 A 6.0 6.0 0 1 0 18.0 12 A 6.0 6.0 0 1 0 6.0 12 Z", strokeWidth = 1.4f),
+            PathSpec(
+                "M10.4 9.1L15.4 12.0L10.4 14.9Z",
+                isFilled = true,
+                isStroked = false
+            )
+        )
+    }
+
+    val ServiceTidal: ImageVector by lazy {
+        buildIcon("ServiceTidal",
+            PathSpec("M5.6 6.6L8.8 9.8L5.6 13.0L2.4 9.8Z", isFilled = true, isStroked = false),
+            PathSpec("M12.0 6.6L15.2 9.8L12.0 13.0L8.8 9.8Z", isFilled = true, isStroked = false),
+            PathSpec("M18.4 6.6L21.6 9.8L18.4 13.0L15.2 9.8Z", isFilled = true, isStroked = false),
+            PathSpec("M12.0 13.0L15.2 16.2L12.0 19.4L8.8 16.2Z", isFilled = true, isStroked = false)
+        )
+    }
+
+    val ServiceQobuz: ImageVector by lazy {
+        buildIcon("ServiceQobuz",
+            PathSpec(
+                "M12 2.4C6.7 2.4 2.4 6.7 2.4 12C2.4 17.3 6.7 21.6 12 21.6C13.95 21.6 15.76 21.02 17.28 20.02L19.4 22.1L21.4 20.1L19.35 18.05C20.76 16.44 21.6 14.32 21.6 12C21.6 6.7 17.3 2.4 12 2.4ZM12 19.0C8.13 19.0 5.0 15.87 5.0 12C5.0 8.13 8.13 5.0 12 5.0C15.87 5.0 19.0 8.13 19.0 12C19.0 13.56 18.49 15.0 17.63 16.17L15.8 14.34C16.24 13.66 16.5 12.86 16.5 12C16.5 9.51 14.49 7.5 12 7.5C9.51 7.5 7.5 9.51 7.5 12C7.5 14.49 9.51 16.5 12 16.5C12.88 16.5 13.7 16.24 14.39 15.8L16.2 17.61C15.02 18.48 13.57 19.0 12 19.0Z",
+                isFilled = true,
+                isStroked = false,
+                evenOdd = true
+            ),
+            PathSpec(
+                "M12 10.6C11.23 10.6 10.6 11.23 10.6 12C10.6 12.77 11.23 13.4 12 13.4C12.77 13.4 13.4 12.77 13.4 12C13.4 11.23 12.77 10.6 12 10.6Z",
+                isFilled = true,
+                isStroked = false
+            )
         )
     }
 }

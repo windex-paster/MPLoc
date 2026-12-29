@@ -5,6 +5,7 @@ import android.os.Vibrator
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -90,6 +92,8 @@ fun PlaylistDetailView(
     viewModel: MusicViewModel,
     onFavoriteClick: ((Song) -> Unit)? = null,
     scrollToCurrentTrigger: MutableState<Int>,
+    targetSongId: Long? = null,
+    targetSongTrigger: Int = 0,
     hasBlurBackground: Boolean = false,
     isDarkTheme: Boolean = false,
     useCustomControlsColor: Boolean = false,
@@ -98,6 +102,7 @@ fun PlaylistDetailView(
     val playbackManager = PlaybackManager.getInstance(LocalContext.current)
     val settingsManager = SettingsManager.getInstance(LocalContext.current)
     val vibrator = LocalContext.current.getSystemService(Vibrator::class.java)!!
+    val density = LocalDensity.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var showPlaylistOptions by remember { mutableStateOf(false) }
@@ -105,7 +110,7 @@ fun PlaylistDetailView(
     val isPlaying = playbackManager.isPlaying
     val activeControlsPrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
     val stretchProgress = remember { Animatable(0f) }
-    
+
     val sortedSongs = remember(songs, sortOption, isSortAscending) {
         playbackManager.getSortedList(songs, sortOption, isSortAscending)
     }
@@ -114,6 +119,46 @@ fun PlaylistDetailView(
     var currentPlaylistSongs by remember(sortedSongs) { mutableStateOf(sortedSongs) }
     LaunchedEffect(sortedSongs) {
         currentPlaylistSongs = sortedSongs
+    }
+
+    var highlightedSongId by remember(playlist.id, targetSongTrigger) { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(playlist.id, targetSongId, targetSongTrigger, currentPlaylistSongs.isNotEmpty()) {
+        val targetId = targetSongId ?: return@LaunchedEffect
+        if (currentPlaylistSongs.isEmpty()) return@LaunchedEffect
+        val songIdx = currentPlaylistSongs.indexOfFirst { it.id == targetId }
+        if (songIdx < 0) return@LaunchedEffect
+        val lazyIndex = songIdx + 1
+
+        var frames = 0
+        while (listState.layoutInfo.viewportEndOffset <= 0 && frames < 12) {
+            withFrameNanos { }
+            frames++
+        }
+
+        val viewportHeight = (listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).coerceAtLeast(1)
+        if (songIdx == 0) {
+            listState.scrollToItem(0)
+        } else {
+            val estRowPx = with(density) { 74.dp.roundToPx() }
+            val centerOffset = -((viewportHeight - estRowPx) / 2).coerceAtLeast(0)
+            listState.scrollToItem(index = lazyIndex, scrollOffset = centerOffset)
+            withFrameNanos { }
+            val visibleItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == lazyIndex }
+            if (visibleItem != null) {
+                val viewportCenter = (listState.layoutInfo.viewportStartOffset + listState.layoutInfo.viewportEndOffset) / 2
+                val delta = (visibleItem.offset + visibleItem.size / 2) - viewportCenter
+                if (kotlin.math.abs(delta) > 2) {
+                    listState.scrollBy(delta.toFloat())
+                }
+            }
+        }
+
+        highlightedSongId = targetId
+        delay(1150L)
+        if (highlightedSongId == targetId) {
+            highlightedSongId = null
+        }
     }
 
     val reorderState = rememberReorderableState(
@@ -539,12 +584,13 @@ fun PlaylistDetailView(
                         SongItem(
                             isFirst = isFirst,
                             isLast = isLast,
-                            song = song, 
-                            currentlyPlaying = song.id == currentlyPlayingId, 
+                            song = song,
+                            currentlyPlaying = song.id == currentlyPlayingId,
                             isPlaying = isPlaying,
                             hasBlurBackground = hasBlurBackground,
                             useCustomControlsColor = useCustomControlsColor,
                             controlsColorPalette = controlsColorPalette,
+                            isHighlighted = song.id == highlightedSongId,
                             onClick = { onSongClick(song, currentPlaylistSongs) },
                             onOptionsClick = { onOptionsClick(song) },
                             onFavoriteClick = onFavoriteClick,

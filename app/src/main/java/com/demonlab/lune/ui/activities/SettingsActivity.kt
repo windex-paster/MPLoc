@@ -199,10 +199,8 @@ fun SettingsScreen(
     val isBlurActive = hasBlurBackground && currentSong != null
 
     // ─── Section 2: Reproductor (Now Playing) ───
-    var isCinematicPlayerEnabled by remember { mutableStateOf(settingsManager.isCinematicPlayerEnabled) }
     var coverShape by remember { mutableIntStateOf(settingsManager.coverShape) }
     var progressBarStyle by remember { mutableIntStateOf(settingsManager.progressBarStyle) }
-    var isPlayerGradientBackgroundEnabled by remember { mutableStateOf(settingsManager.isPlayerGradientBackgroundEnabled) }
     var coverSpin by remember { mutableStateOf(settingsManager.coverSpin) }
     var coverVinylEffect by remember { mutableStateOf(settingsManager.coverVinylEffect) }
     var useQuickPlayer by remember { mutableStateOf(settingsManager.useQuickPlayer) }
@@ -265,10 +263,8 @@ fun SettingsScreen(
                 useCustomColors = settingsManager.useCustomColors
                 customColorPalette = settingsManager.customColorPalette
                 appIconKey = AppIconManager.getCurrentIcon(context)
-                isCinematicPlayerEnabled = settingsManager.isCinematicPlayerEnabled
                 coverShape = settingsManager.coverShape
                 progressBarStyle = settingsManager.progressBarStyle
-                isPlayerGradientBackgroundEnabled = settingsManager.isPlayerGradientBackgroundEnabled
                 coverSpin = settingsManager.coverSpin
                 coverVinylEffect = settingsManager.coverVinylEffect
                 useQuickPlayer = settingsManager.useQuickPlayer
@@ -785,7 +781,6 @@ fun SettingsScreen(
 
     // ─── Títulos de Secciones Unificadas ───
     val themeSectionTitle = stringResource(R.string.theme)
-    val playerSectionTitle = stringResource(R.string.media_player)
     val audioSettingsSectionTitle = stringResource(R.string.audio_settings)
     val murglarSectionTitle = stringResource(R.string.murglar_section_title)
     val librarySectionTitle = stringResource(R.string.library_organization)
@@ -801,10 +796,8 @@ fun SettingsScreen(
         useCustomColors,
         customColorPalette,
         appIconKey,
-        isCinematicPlayerEnabled,
         coverShape,
         progressBarStyle,
-        isPlayerGradientBackgroundEnabled,
         coverSpin,
         coverVinylEffect,
         useQuickPlayer,
@@ -832,7 +825,6 @@ fun SettingsScreen(
         isScrollToTopEnabled,
         currentLanguage,
         themeSectionTitle,
-        playerSectionTitle,
         audioSettingsSectionTitle,
         murglarSectionTitle,
         librarySectionTitle,
@@ -915,7 +907,7 @@ fun SettingsScreen(
                 id = "player_customization",
                 title = context.getString(R.string.player_customization),
                 description = context.getString(R.string.player_customization_desc),
-                section = playerSectionTitle,
+                section = themeSectionTitle,
                 icon = SolarIcons.PlayCircle,
                 keywords = listOf("player", "reproductor", "caratula", "cover", "onda", "waveform", "controles", "personalizar"),
                 onClick = { context.startActivity(Intent(context, PlayerCustomizationActivity::class.java)) }
@@ -924,23 +916,10 @@ fun SettingsScreen(
                 id = "lyrics_on_cover",
                 title = context.getString(R.string.lyrics_on_cover_title),
                 description = context.getString(R.string.lyrics_on_cover_desc),
-                section = playerSectionTitle,
+                section = themeSectionTitle,
                 icon = SolarIcons.Lyrics,
                 keywords = listOf("lyrics", "letras", "cover", "caratula", "portada", "lrc", "sincronizadas"),
                 onClick = { context.startActivity(Intent(context, PlayerCustomizationActivity::class.java)) }
-            ),
-            SearchableSetting(
-                id = "cinematic_player",
-                title = context.getString(R.string.cinematic_player),
-                description = context.getString(R.string.cinematic_player_desc),
-                section = playerSectionTitle,
-                icon = SolarIcons.Movie,
-                keywords = listOf("cinematic", "cinematico", "pantalla completa", "inmersivo", "capa em tela cheia"),
-                onClick = {
-                    val newVal = !isCinematicPlayerEnabled
-                    isCinematicPlayerEnabled = newVal
-                    settingsManager.isCinematicPlayerEnabled = newVal
-                }
             ),
             SearchableSetting(
                 id = "cover_shape",
@@ -950,7 +929,7 @@ fun SettingsScreen(
                     2 -> context.getString(R.string.shape_circular)
                     else -> context.getString(R.string.shape_default)
                 },
-                section = playerSectionTitle,
+                section = themeSectionTitle,
                 icon = SolarIcons.Album,
                 keywords = listOf("cover shape", "forma caratula", "squircle", "cuadrada", "circulo", "redondeada"),
                 onClick = { showCoverShapeDialog = true }
@@ -959,7 +938,7 @@ fun SettingsScreen(
                 id = "progress_bar_style",
                 title = context.getString(R.string.progress_bar_style_title),
                 description = context.getString(com.demonlab.lune.ui.components.ProgressBarStyle.nameRes(progressBarStyle)),
-                section = playerSectionTitle,
+                section = themeSectionTitle,
                 icon = SolarIcons.EqualizerSquare,
                 keywords = listOf("progress bar", "barra de progreso", "onda", "wave", "lineal", "capsule", "waveform", "glow", "шкала", "волна", "капсула", "эквалайзер", "неон", "пунктир"),
                 onClick = {
@@ -969,23 +948,10 @@ fun SettingsScreen(
                 }
             ),
             SearchableSetting(
-                id = "player_gradient_background",
-                title = context.getString(R.string.player_gradient_background),
-                description = context.getString(R.string.player_gradient_background_desc),
-                section = playerSectionTitle,
-                icon = SolarIcons.Gradient,
-                keywords = listOf("degradado", "gradient", "fondo reproductor", "ambient", "ambiental", "desfoque"),
-                onClick = {
-                    val newVal = !isPlayerGradientBackgroundEnabled
-                    isPlayerGradientBackgroundEnabled = newVal
-                    settingsManager.isPlayerGradientBackgroundEnabled = newVal
-                }
-            ),
-            SearchableSetting(
                 id = "cover_spin",
                 title = context.getString(R.string.cover_spin),
                 description = context.getString(R.string.cover_spin_desc),
-                section = playerSectionTitle,
+                section = themeSectionTitle,
                 icon = SolarIcons.Refresh,
                 keywords = listOf("girar", "rotar", "spin", "animacion caratula", "disco giratorio"),
                 onClick = {
@@ -998,7 +964,7 @@ fun SettingsScreen(
                 id = "cover_vinyl",
                 title = context.getString(R.string.cover_vinyl),
                 description = context.getString(R.string.cover_vinyl_desc),
-                section = playerSectionTitle,
+                section = themeSectionTitle,
                 icon = SolarIcons.Album,
                 keywords = listOf("vinilo", "vinyl", "disco vinilo", "anillo vinilo"),
                 onClick = {
@@ -1011,7 +977,7 @@ fun SettingsScreen(
                 id = "quick_player",
                 title = context.getString(R.string.quick_player),
                 description = context.getString(R.string.use_quick_player_desc),
-                section = playerSectionTitle,
+                section = themeSectionTitle,
                 icon = SolarIcons.Stopwatch,
                 keywords = listOf("quick player", "reproductor rapido", "mini", "modal", "flotante"),
                 onClick = {
@@ -1024,7 +990,7 @@ fun SettingsScreen(
                 id = "gesture",
                 title = context.getString(R.string.gesture),
                 description = context.getString(R.string.enable_gestures_desc),
-                section = playerSectionTitle,
+                section = themeSectionTitle,
                 icon = SolarIcons.Gesture,
                 keywords = listOf("gestos", "gesture", "swipe", "deslizar", "mini reproductor"),
                 onClick = { context.startActivity(Intent(context, PlayerCustomizationActivity::class.java)) }
@@ -1847,55 +1813,16 @@ fun SettingsScreen(
                                 else -> stringResource(R.string.app_icon_default)
                             },
                             icon = SolarIcons.Apps,
-                            position = SectionPosition.LAST,
+                            position = SectionPosition.MIDDLE,
                             onClick = { showAppIconDialog = true }
                         )
-                    }
 
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // ──────────────────────────────────────────────
-                    // 2. REPRODUCTOR (NOW PLAYING)
-                    // ──────────────────────────────────────────────
-                    SettingsSection(title = playerSectionTitle) {
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.player_customization),
                             supportingText = stringResource(R.string.player_customization_desc),
                             icon = SolarIcons.PlayCircle,
-                            position = SectionPosition.FIRST,
-                            onClick = { context.startActivity(Intent(context, PlayerCustomizationActivity::class.java)) }
-                        )
-
-                        SettingsPreferenceItem(
-                            headlineText = stringResource(R.string.cinematic_player),
-                            supportingText = stringResource(R.string.cinematic_player_desc),
-                            icon = SolarIcons.Movie,
-                            position = SectionPosition.MIDDLE,
-                            trailingContent = {
-                                SettingsMonochromeSwitch(
-                                    checked = isCinematicPlayerEnabled,
-                                    onCheckedChange = {
-                                        isCinematicPlayerEnabled = it
-                                        settingsManager.isCinematicPlayerEnabled = it
-                                    }
-                                )
-                            }
-                        )
-
-                        SettingsPreferenceItem(
-                            headlineText = stringResource(R.string.player_gradient_background),
-                            supportingText = stringResource(R.string.player_gradient_background_desc),
-                            icon = SolarIcons.Gradient,
                             position = SectionPosition.LAST,
-                            trailingContent = {
-                                SettingsMonochromeSwitch(
-                                    checked = isPlayerGradientBackgroundEnabled,
-                                    onCheckedChange = {
-                                        isPlayerGradientBackgroundEnabled = it
-                                        settingsManager.isPlayerGradientBackgroundEnabled = it
-                                    }
-                                )
-                            }
+                            onClick = { context.startActivity(Intent(context, PlayerCustomizationActivity::class.java)) }
                         )
                     }
 

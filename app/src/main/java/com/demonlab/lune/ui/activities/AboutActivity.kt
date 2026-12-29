@@ -483,14 +483,14 @@ fun AboutScreen() {
                                 color = iconBg,
                                 modifier = Modifier.size(46.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = SolarIcons.Person,
-                                        contentDescription = null,
-                                        tint = iconTint,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
+                                Image(
+                                    painter = painterResource(id = R.drawable.avatar_windex_paster),
+                                    contentDescription = "windex-paster",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                )
                             }
                             Spacer(modifier = Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -538,17 +538,17 @@ fun AboutScreen() {
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = iconBg,
+                                color = Color(0xFF11131A),
                                 modifier = Modifier.size(46.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = SolarIcons.Sparkles,
-                                        contentDescription = null,
-                                        tint = iconTint,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_avatar_antigravity),
+                                    contentDescription = "Antigravity",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                )
                             }
                             Spacer(modifier = Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
