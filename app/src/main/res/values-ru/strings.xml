@@ -269,7 +269,7 @@
     <string name="color_palette">Цветовая палитра</string>
     <string name="restore_default_title">Восстановить по умолчанию</string>
     <string name="categories">Категории</string>
-    <string name="edit_information">Редактировать информацию</string>
+    <string name="edit_information">Редактировать теги и файл</string>
     <string name="info_updated">Информация обновлена</string>
     <string name="info_restored">Информация восстановлена</string>
     <string name="player_queue">Очередь</string>
@@ -830,4 +830,15 @@
     <string name="murglar_a11y_app_info_btn">О приложении</string>
     <string name="murglar_a11y_settings_title">Автопоиск в Murglar</string>
     <string name="murglar_service_not_found_toast">Сервис «%1$s» не найден в Murglar. Запрос скопирован в буфер обмена.</string>
+    <string name="rescanning_library">Сканирование медиатеки…</string>
+    <string name="edit_filename">Имя файла</string>
+    <string name="edit_album_artist">Исполнитель альбома</string>
+    <string name="edit_year">Год</string>
+    <string name="edit_track_number">Номер трека</string>
+    <string name="autofill_filename">Исполнитель - Название</string>
+    <string name="tags_saved_to_file">Теги и файл обновлены</string>
+    <string name="tags_saved_db_only">Сохранено в приложении (файл защищён от записи)</string>
+    <string name="file_rename_conflict">Файл с таким именем уже существует</string>
+    <string name="file_write_permission_denied">Доступ на запись файла отклонён</string>
+    <string name="saving_changes">Сохранение…</string>
 </resources>

@@ -129,7 +129,11 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
     var currentProgress by remember { mutableStateOf(playbackManager.getProgress()) }
     val currentPositionMs = (song.duration * currentProgress).toLong()
     
-    var userOffsetMs by remember(song.id) { mutableLongStateOf(0L) }
+    val lyricsStorage = remember(context) { com.demonlab.lune.tools.LyricsStorageManager.getInstance(context) }
+    var userOffsetMs by remember(song.id) { mutableLongStateOf(lyricsStorage.getLyricsOffset(song)) }
+    LaunchedEffect(song.id, lyricsStorage.offsetRevision) {
+        userOffsetMs = lyricsStorage.getLyricsOffset(song)
+    }
     var showOffsetControl by remember { mutableStateOf(false) }
 
     val lyricsLines = remember(rawLyrics, userOffsetMs) { 
@@ -440,7 +444,10 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                                 fontWeight = FontWeight.Bold
                             )
                             if (userOffsetMs != 0L) {
-                                TextButton(onClick = { userOffsetMs = 0L }) {
+                                TextButton(onClick = {
+                                    userOffsetMs = 0L
+                                    lyricsStorage.saveLyricsOffset(song, 0L)
+                                }) {
                                     Text("Reset", color = MaterialTheme.colorScheme.primary)
                                 }
                             }
@@ -451,28 +458,40 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             OutlinedButton(
-                                onClick = { userOffsetMs -= 500L },
+                                onClick = {
+                                    userOffsetMs -= 500L
+                                    lyricsStorage.saveLyricsOffset(song, userOffsetMs)
+                                },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text("-0.5s", fontSize = 12.sp)
                             }
                             OutlinedButton(
-                                onClick = { userOffsetMs -= 100L },
+                                onClick = {
+                                    userOffsetMs -= 100L
+                                    lyricsStorage.saveLyricsOffset(song, userOffsetMs)
+                                },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text("-0.1s", fontSize = 12.sp)
                             }
                             OutlinedButton(
-                                onClick = { userOffsetMs += 100L },
+                                onClick = {
+                                    userOffsetMs += 100L
+                                    lyricsStorage.saveLyricsOffset(song, userOffsetMs)
+                                },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text("+0.1s", fontSize = 12.sp)
                             }
                             OutlinedButton(
-                                onClick = { userOffsetMs += 500L },
+                                onClick = {
+                                    userOffsetMs += 500L
+                                    lyricsStorage.saveLyricsOffset(song, userOffsetMs)
+                                },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(8.dp)
                             ) {

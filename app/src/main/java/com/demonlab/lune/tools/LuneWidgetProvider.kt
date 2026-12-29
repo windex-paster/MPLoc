@@ -11,6 +11,7 @@ import android.graphics.*
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.util.SizeF
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -217,6 +218,84 @@ class LuneWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.CLASSIC) {
             }
         }
 
+        fun resolveWidgetDpSize(
+            context: Context?,
+            options: android.os.Bundle,
+            variant: WidgetVariant
+        ): Pair<Float, Float> {
+            val isPortrait = context?.resources?.configuration?.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                @Suppress("DEPRECATION")
+                val sizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
+                } else {
+                    options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                }
+                if (!sizes.isNullOrEmpty()) {
+                    val chosen = if (isPortrait) {
+                        sizes.minByOrNull { it.width }
+                    } else {
+                        sizes.maxByOrNull { it.width }
+                    }
+                    if (chosen != null && chosen.width > 0f && chosen.height > 0f) {
+                        return chosen.width to chosen.height
+                    }
+                }
+            }
+
+            val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).toFloat()
+            val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0).toFloat()
+            val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0).toFloat()
+            val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).toFloat()
+
+            val widthDp = if (isPortrait) {
+                if (minW > 0f) minW else maxW
+            } else {
+                if (maxW > 0f) maxW else minW
+            }
+            val heightDp = when {
+                variant == WidgetVariant.PILL -> if (minH > 0f) minH else maxH
+                isPortrait -> if (maxH > 0f) maxH else minH
+                else -> if (minH > 0f) minH else maxH
+            }
+
+            return if (widthDp > 0f && heightDp > 0f) {
+                widthDp to heightDp
+            } else {
+                when (variant) {
+                    WidgetVariant.PILL -> 300f to 65f
+                    WidgetVariant.ART_CARD -> 225f to 225f
+                    WidgetVariant.VINYL -> 184f to 192f
+                    WidgetVariant.CLASSIC -> {
+                        val dims = getWidgetDimensions(context, options)
+                        if (!dims.isSingleRow && dims.isTwoColumns) 175f to 175f else 284f to 134f
+                    }
+                }
+            }
+        }
+
+        private fun computeLiveBitmapSize(
+            context: Context,
+            options: android.os.Bundle,
+            variant: WidgetVariant
+        ): Pair<Int, Int> {
+            val (rawW, rawH) = resolveWidgetDpSize(context, options, variant)
+            val aspect = (rawW / rawH.coerceAtLeast(1f)).coerceIn(0.45f, 8.0f)
+            val targetMaxPx = 900f
+            var pxW = rawW * 2.4f
+            var pxH = rawH * 2.4f
+            val largest = max(pxW, pxH)
+            if (largest > targetMaxPx) {
+                val scaleDown = targetMaxPx / largest
+                pxW *= scaleDown
+                pxH *= scaleDown
+            }
+            val finalW = pxW.toInt().coerceAtLeast(200)
+            val finalH = (finalW / aspect).toInt().coerceIn(110, 900)
+            return finalW to finalH
+        }
+
         fun updateAppWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -266,6 +345,7 @@ class LuneWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.CLASSIC) {
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
             val layoutResId = getWidgetLayoutResId(context, options, variant)
             val views = RemoteViews(context.packageName, layoutResId)
+            val (actualWidthDp, _) = resolveWidgetDpSize(context, options, variant)
 
             val isNight = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             val bgMode = settingsManager.widgetBackgroundMode
@@ -279,18 +359,10 @@ class LuneWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.CLASSIC) {
             val primaryText = if (isLightSurface) Color.parseColor("#141416") else Color.WHITE
             val secondaryText = if (isLightSurface) Color.parseColor("#606068") else Color.parseColor("#D4D4DC")
             val accentColor = resolveAccentColor(art, settingsManager, isLightSurface)
-            val trackBgColor = if (isLightSurface) Color.argb(42, 20, 20, 22) else Color.argb(66, 255, 255, 255)
+            val trackBgColor = if (isLightSurface) Color.argb(46, 20, 20, 22) else Color.argb(72, 255, 255, 255)
 
-            // 1. Render background bitmap with exact corner radius, opacity, mode, and optional hairline border
-            val (bgW, bgH) = when (variant) {
-                WidgetVariant.PILL -> 720 to 150
-                WidgetVariant.ART_CARD -> 540 to 540
-                WidgetVariant.VINYL -> 440 to 460
-                WidgetVariant.CLASSIC -> {
-                    val dims = getWidgetDimensions(context, options)
-                    if (!dims.isSingleRow && dims.isTwoColumns) 420 to 420 else 680 to 320
-                }
-            }
+            // 1. Render background bitmap matching exact live widget bounds so Pill ends stay perfectly round on resize
+            val (bgW, bgH) = computeLiveBitmapSize(context, options, variant)
             val bgBitmap = renderWidgetBackgroundBitmap(
                 variant = variant,
                 art = art,
@@ -348,25 +420,48 @@ class LuneWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.CLASSIC) {
                         1 -> getSquareScaledBitmap(sourceArt, maxDim = 360)
                         2 -> getCircularBitmap(sourceArt, maxDim = 360)
                         3 -> getVinylRecordBitmap(sourceArt, size = 360)
-                        else -> getRoundedSquareBitmap(
-                            bitmap = sourceArt,
-                            maxDim = 360,
-                            cornerRadiusPx = (settingsManager.widgetCoverCornerRadius * 3.4f).toInt().coerceIn(8, 120)
-                        )
+                        else -> {
+                            val cornerPx = if (variant == WidgetVariant.PILL) {
+                                if (settingsManager.widgetCoverCornerRadius >= 20) 180
+                                else (settingsManager.widgetCoverCornerRadius * 4.5f).toInt().coerceIn(28, 180)
+                            } else {
+                                (settingsManager.widgetCoverCornerRadius * 3.4f).toInt().coerceIn(8, 120)
+                            }
+                            getRoundedSquareBitmap(
+                                bitmap = sourceArt,
+                                maxDim = 360,
+                                cornerRadiusPx = cornerPx
+                            )
+                        }
                     }
                 }
                 views.setImageViewBitmap(R.id.widget_cover, coverBitmap)
             }
 
-            // 4. Progress bar bitmap
+            // 4. Progress bar bitmap sized proportionally so playhead dot remains perfectly circular
             if (settingsManager.widgetShowProgress && song != null) {
+                val progressWidth = when (variant) {
+                    WidgetVariant.PILL -> (bgW * 0.34f).toInt().coerceIn(160, 360)
+                    WidgetVariant.CLASSIC -> {
+                        val dims = getWidgetDimensions(context, options)
+                        if (!dims.isSingleRow && dims.isTwoColumns) {
+                            (bgW * 0.78f).toInt().coerceIn(200, 360)
+                        } else {
+                            (bgW * 0.52f).toInt().coerceIn(220, 460)
+                        }
+                    }
+                    WidgetVariant.VINYL, WidgetVariant.ART_CARD -> (bgW * 0.80f).toInt().coerceIn(220, 460)
+                }
                 views.setViewVisibility(R.id.widget_progress_img, View.VISIBLE)
                 views.setImageViewBitmap(
                     R.id.widget_progress_img,
                     renderProgressBarBitmap(
                         progress = progress,
                         activeColor = accentColor,
-                        trackColor = trackBgColor
+                        trackColor = trackBgColor,
+                        width = progressWidth,
+                        height = 22,
+                        isLightSurface = isLightSurface
                     )
                 )
             } else {
@@ -409,7 +504,8 @@ class LuneWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.CLASSIC) {
             // 6. Favorite heart button (present on Classic 4x2, 2x3, Pill, Art Card, Vinyl)
             val hasFavoriteView = layoutResId != R.layout.lune_widget_layout_2x2
             if (hasFavoriteView) {
-                val showFav = settingsManager.widgetShowFavorite && song != null
+                val pillTooNarrow = variant == WidgetVariant.PILL && actualWidthDp in 1f..225f
+                val showFav = settingsManager.widgetShowFavorite && song != null && !pillTooNarrow
                 views.setViewVisibility(R.id.widget_favorite, if (showFav) View.VISIBLE else View.GONE)
                 if (showFav) {
                     val isFav = song?.isFavorite == true
@@ -619,7 +715,12 @@ class LuneWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.CLASSIC) {
             val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
             val rect = RectF(0f, 0f, width.toFloat(), height.toFloat())
-            val radiusPx = (settingsManager.widgetCornerRadius * 2.2f).coerceIn(12f, min(width, height) / 2f)
+            val radiusPx = if (variant == WidgetVariant.PILL) {
+                min(width, height) / 2f
+            } else {
+                val scaleFactor = (min(width, height) / 145f).coerceIn(1.6f, 3.0f)
+                (settingsManager.widgetCornerRadius * scaleFactor).coerceIn(12f, min(width, height) / 2f)
+            }
             val path = Path().apply { addRoundRect(rect, radiusPx, radiusPx, Path.Direction.CW) }
 
             val saveCount = canvas.save()
@@ -785,25 +886,92 @@ class LuneWidgetProvider : BaseLuneWidgetProvider(WidgetVariant.CLASSIC) {
             )
         }
 
+        private fun brightenColor(color: Int, factor: Float = 0.25f): Int {
+            val r = (Color.red(color) + ((255 - Color.red(color)) * factor)).toInt().coerceIn(0, 255)
+            val g = (Color.green(color) + ((255 - Color.green(color)) * factor)).toInt().coerceIn(0, 255)
+            val b = (Color.blue(color) + ((255 - Color.blue(color)) * factor)).toInt().coerceIn(0, 255)
+            return Color.rgb(r, g, b)
+        }
+
         fun renderProgressBarBitmap(
             progress: Float,
             activeColor: Int,
             trackColor: Int,
             width: Int = 440,
-            height: Int = 14
+            height: Int = 22,
+            isLightSurface: Boolean = false
         ): Bitmap {
             val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            val radius = height / 2f
-            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = trackColor }
-            canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, trackPaint)
-
+            val trackH = height * 0.36f
+            val trackTop = (height - trackH) / 2f
+            val trackBottom = trackTop + trackH
+            val trackR = trackH / 2f
+            val thumbR = height * 0.32f
+            val usableW = (width - thumbR * 2f).coerceAtLeast(1f)
             val clamped = progress.coerceIn(0f, 1f)
-            val fillW = (width * clamped).coerceAtLeast(if (clamped > 0.005f) height.toFloat() else 0f)
-            if (fillW > 0f) {
-                val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = activeColor }
-                canvas.drawRoundRect(RectF(0f, 0f, fillW, height.toFloat()), radius, radius, activePaint)
+            val thumbX = thumbR + usableW * clamped
+            val cy = height / 2f
+
+            // Background track
+            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = trackColor }
+            canvas.drawRoundRect(
+                RectF(thumbR - trackR, trackTop, width - thumbR + trackR, trackBottom),
+                trackR,
+                trackR,
+                trackPaint
+            )
+
+            // Active gradient fill
+            if (clamped > 0.002f) {
+                val startColor = Color.argb(
+                    210,
+                    Color.red(activeColor),
+                    Color.green(activeColor),
+                    Color.blue(activeColor)
+                )
+                val endColor = if (isLightSurface) activeColor else brightenColor(activeColor, 0.30f)
+                val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(
+                        thumbR - trackR,
+                        0f,
+                        thumbX,
+                        0f,
+                        intArrayOf(startColor, endColor),
+                        null,
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawRoundRect(
+                    RectF(thumbR - trackR, trackTop, thumbX, trackBottom),
+                    trackR,
+                    trackR,
+                    activePaint
+                )
             }
+
+            // Soft outer glow halo around playhead dot
+            val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(
+                    if (isLightSurface) 54 else 82,
+                    Color.red(activeColor),
+                    Color.green(activeColor),
+                    Color.blue(activeColor)
+                )
+            }
+            canvas.drawCircle(thumbX, cy, height * 0.48f, glowPaint)
+
+            // Crisp playhead dot
+            val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isLightSurface) activeColor else Color.WHITE
+            }
+            canvas.drawCircle(thumbX, cy, thumbR, dotPaint)
+
+            if (isLightSurface) {
+                val innerDot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+                canvas.drawCircle(thumbX, cy, thumbR * 0.42f, innerDot)
+            }
+
             return bmp
         }
 

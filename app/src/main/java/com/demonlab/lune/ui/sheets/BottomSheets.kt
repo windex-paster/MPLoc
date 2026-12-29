@@ -2,12 +2,19 @@ package com.demonlab.lune.ui.sheets
 import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.demonlab.lune.tools.AudioTagEditor
+import com.demonlab.lune.tools.TagEditRequest
+import com.demonlab.lune.tools.TagEditResult
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -1040,27 +1047,11 @@ fun QueueBottomSheet(
                     }
                 )
             },
-            onSave = { updatedTitle, updatedArtist, updatedAlbum, updatedGenre, updatedCoverUri ->
-                musicViewModel.updateMetadata(
-                    song = optionsSong!!,
-                    title = updatedTitle,
-                    artist = updatedArtist,
-                    album = updatedAlbum,
-                    genre = updatedGenre,
-                    coverUri = updatedCoverUri,
-                    onSuccess = {
-                        val updatedSong = optionsSong!!.copy(
-                            title = updatedTitle,
-                            artist = updatedArtist,
-                            album = updatedAlbum,
-                            genre = updatedGenre,
-                            coverUrl = updatedCoverUri?.toString() ?: optionsSong!!.coverUrl
-                        )
-                        playbackManager.updateSongMetadata(updatedSong)
-                        Toast.makeText(context, context.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
-                        showEditSheet = false
-                    }
-                )
+            onSaved = { updatedSong, message ->
+                musicViewModel.applyEditedSong(updatedSong)
+                playbackManager.updateSongMetadata(updatedSong)
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                showEditSheet = false
             }
         )
     }
@@ -1936,21 +1927,119 @@ fun EditSongBottomSheet(
     song: Song,
     onDismiss: () -> Unit,
     onRestore: () -> Unit,
-    onSave: (title: String, artist: String, album: String, genre: String, coverUri: Uri?) -> Unit
+    onSaved: (updatedSong: Song, message: String) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val currentSong = playbackManager.currentSong ?: song
     val blurColors = rememberBlurSheetColors(currentSong)
-    var title by remember { mutableStateOf(song.title) }
-    var artist by remember { mutableStateOf(song.artist) }
-    var album by remember { mutableStateOf(song.album) }
-    var genre by remember { mutableStateOf(song.genre ?: "") }
-    var selectedCoverUri by remember { mutableStateOf<Uri?>(null) }
+
+    var title by remember(song.id) { mutableStateOf(song.title) }
+    var artist by remember(song.id) { mutableStateOf(song.artist) }
+    var album by remember(song.id) { mutableStateOf(song.album) }
+    var albumArtist by remember(song.id) { mutableStateOf("") }
+    var genre by remember(song.id) { mutableStateOf(song.genre ?: "") }
+    var year by remember(song.id) { mutableStateOf("") }
+    var trackNumber by remember(song.id) { mutableStateOf(if (song.trackNumber > 0) song.trackNumber.toString() else "") }
+    var fileNameWithoutExt by remember(song.id) {
+        val rawName = if (song.path.isNotBlank()) java.io.File(song.path).name else song.title
+        val dot = rawName.lastIndexOf('.')
+        mutableStateOf(if (dot > 0) rawName.substring(0, dot) else rawName)
+    }
+    var fileExtension by remember(song.id) {
+        val rawName = if (song.path.isNotBlank()) java.io.File(song.path).name else ""
+        val dot = rawName.lastIndexOf('.')
+        mutableStateOf(
+            if (dot > 0 && dot < rawName.length - 1) rawName.substring(dot + 1)
+            else song.format.lowercase(java.util.Locale.ROOT).trim().trimStart('.')
+        )
+    }
+    var selectedCoverUri by remember(song.id) { mutableStateOf<Uri?>(null) }
+    var isLoadingTags by remember(song.id) { mutableStateOf(true) }
+    var isSaving by remember(song.id) { mutableStateOf(false) }
+    var pendingRequest by remember(song.id) { mutableStateOf<TagEditRequest?>(null) }
+
+    LaunchedEffect(song.id) {
+        isLoadingTags = true
+        val tags = AudioTagEditor.readTags(context, song)
+        title = tags.title
+        artist = tags.artist
+        album = tags.album
+        albumArtist = tags.albumArtist
+        genre = tags.genre
+        year = tags.year
+        trackNumber = tags.trackNumber
+        fileNameWithoutExt = tags.fileNameWithoutExt
+        fileExtension = tags.fileExtension
+        isLoadingTags = false
+    }
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
         onResult = { uri -> selectedCoverUri = uri }
     )
+
+    val writeActionHolder = remember(song.id) { arrayOf<((TagEditRequest) -> Unit)?>(null) }
+
+    val writePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val req = pendingRequest
+        if (result.resultCode == Activity.RESULT_OK && req != null) {
+            writeActionHolder[0]?.invoke(req)
+        } else {
+            isSaving = false
+            pendingRequest = null
+            Toast.makeText(
+                context,
+                context.getString(R.string.file_write_permission_denied),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val launchWriteRequest: (TagEditRequest) -> Unit = { req ->
+        isSaving = true
+        pendingRequest = req
+        scope.launch {
+            when (val res = AudioTagEditor.saveTagsAndRename(context, song, req)) {
+                is TagEditResult.Success -> {
+                    isSaving = false
+                    pendingRequest = null
+                    val msg = if (res.wroteToFile) {
+                        context.getString(R.string.tags_saved_to_file)
+                    } else {
+                        context.getString(R.string.tags_saved_db_only)
+                    }
+                    onSaved(res.updatedSong, msg)
+                }
+                is TagEditResult.NeedsWritePermission -> {
+                    try {
+                        writePermissionLauncher.launch(
+                            IntentSenderRequest.Builder(res.intentSender).build()
+                        )
+                    } catch (e: Exception) {
+                        isSaving = false
+                        pendingRequest = null
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.file_write_permission_denied),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+                is TagEditResult.Error -> {
+                    isSaving = false
+                    pendingRequest = null
+                    Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    SideEffect {
+        writeActionHolder[0] = launchWriteRequest
+    }
 
     val textFieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = blurColors.textColor,
@@ -1967,7 +2056,7 @@ fun EditSongBottomSheet(
     )
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = blurColors.containerColor,
@@ -1984,7 +2073,7 @@ fun EditSongBottomSheet(
         ) {
             val screenHeight = LocalConfiguration.current.screenHeightDp.dp
             val isSmallHeight = screenHeight < 680.dp
-            val coverSize = if (isSmallHeight) 110.dp else 160.dp
+            val coverSize = if (isSmallHeight) 104.dp else 148.dp
 
             Column(
                 modifier = Modifier
@@ -2007,7 +2096,7 @@ fun EditSongBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 16.dp),
+                        .padding(bottom = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -2015,15 +2104,24 @@ fun EditSongBottomSheet(
                         stringResource(R.string.edit_information),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = blurColors.textColor
+                        color = blurColors.textColor,
+                        modifier = Modifier.weight(1f)
                     )
-                    
+                    if (isLoadingTags) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .padding(end = 6.dp),
+                            strokeWidth = 2.dp,
+                            color = blurColors.primaryTint
+                        )
+                    }
                     IconButton(
-                        onClick = { onRestore() },
+                        onClick = { if (!isSaving) onRestore() },
                         modifier = Modifier.bounceClick()
                     ) {
                         Icon(
-                            SolarIcons.Refresh, 
+                            SolarIcons.Refresh,
                             contentDescription = stringResource(R.string.cd_restore),
                             tint = blurColors.primaryTint
                         )
@@ -2044,19 +2142,21 @@ fun EditSongBottomSheet(
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
-                    
+
                     Surface(
-                        onClick = { 
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
+                        onClick = {
+                            if (!isSaving) {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
                         },
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .size(48.dp)
+                            .size(46.dp)
                             .bounceClick(),
                         shape = CircleShape,
-                        color = (if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.primaryContainer).copy(alpha = 0.85f),
+                        color = (if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.primaryContainer).copy(alpha = 0.88f),
                         tonalElevation = 4.dp
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -2064,13 +2164,76 @@ fun EditSongBottomSheet(
                                 SolarIcons.Edit,
                                 contentDescription = stringResource(R.string.cd_change_cover),
                                 tint = if (blurColors.hasBlur && blurColors.isDark) Color.Black else MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(if (isSmallHeight) 14.dp else 24.dp))
+                Spacer(modifier = Modifier.height(if (isSmallHeight) 14.dp else 20.dp))
+
+                // Real File Name editor with non-editable extension suffix
+                OutlinedTextField(
+                    value = fileNameWithoutExt,
+                    onValueChange = { fileNameWithoutExt = it },
+                    label = { Text(stringResource(R.string.edit_filename)) },
+                    suffix = if (fileExtension.isNotBlank()) {
+                        {
+                            Text(
+                                text = ".$fileExtension",
+                                color = blurColors.textSecondaryColor,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    singleLine = true,
+                    enabled = !isSaving,
+                    colors = textFieldColors
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Surface(
+                        onClick = {
+                            if (!isSaving) {
+                                val combined = listOf(artist.trim(), title.trim())
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" - ")
+                                if (combined.isNotBlank()) {
+                                    fileNameWithoutExt = AudioTagEditor.sanitizeFileName(combined)
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        color = blurColors.itemContainerColor,
+                        modifier = Modifier.bounceClick(0.95f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = SolarIcons.MagicWand,
+                                contentDescription = null,
+                                tint = blurColors.primaryTint,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.autofill_filename),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = blurColors.textColor
+                            )
+                        }
+                    }
+                }
 
                 OutlinedTextField(
                     value = title,
@@ -2079,10 +2242,11 @@ fun EditSongBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true,
+                    enabled = !isSaving,
                     colors = textFieldColors
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = artist,
@@ -2091,10 +2255,11 @@ fun EditSongBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true,
+                    enabled = !isSaving,
                     colors = textFieldColors
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = album,
@@ -2103,10 +2268,24 @@ fun EditSongBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true,
+                    enabled = !isSaving,
                     colors = textFieldColors
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = albumArtist,
+                    onValueChange = { albumArtist = it },
+                    label = { Text(stringResource(R.string.edit_album_artist)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    singleLine = true,
+                    enabled = !isSaving,
+                    colors = textFieldColors
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = genre,
@@ -2115,10 +2294,41 @@ fun EditSongBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true,
+                    enabled = !isSaving,
                     colors = textFieldColors
                 )
 
-                Spacer(modifier = Modifier.height(if (isSmallHeight) 20.dp else 32.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = year,
+                        onValueChange = { year = it.filter { ch -> ch.isDigit() || ch == '-' }.take(10) },
+                        label = { Text(stringResource(R.string.edit_year)) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        singleLine = true,
+                        enabled = !isSaving,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = textFieldColors
+                    )
+                    OutlinedTextField(
+                        value = trackNumber,
+                        onValueChange = { trackNumber = it.filter { ch -> ch.isDigit() || ch == '/' }.take(7) },
+                        label = { Text(stringResource(R.string.edit_track_number)) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        singleLine = true,
+                        enabled = !isSaving,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = textFieldColors
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(if (isSmallHeight) 18.dp else 26.dp))
 
                 val saveButtonBg = if (blurColors.hasBlur) {
                     blurColors.primaryTint
@@ -2132,7 +2342,24 @@ fun EditSongBottomSheet(
                 }
 
                 Button(
-                    onClick = { onSave(title, artist, album, genre, selectedCoverUri) },
+                    onClick = {
+                        if (!isSaving) {
+                            launchWriteRequest(
+                                TagEditRequest(
+                                    title = title,
+                                    artist = artist,
+                                    album = album,
+                                    albumArtist = albumArtist,
+                                    genre = genre,
+                                    year = year,
+                                    trackNumber = trackNumber,
+                                    fileNameWithoutExt = fileNameWithoutExt,
+                                    newCoverUri = selectedCoverUri
+                                )
+                            )
+                        }
+                    },
+                    enabled = !isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
@@ -2143,17 +2370,31 @@ fun EditSongBottomSheet(
                         contentColor = saveButtonText
                     )
                 ) {
-                    Icon(
-                        SolarIcons.Save,
-                        contentDescription = null,
-                        tint = saveButtonText
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.save_changes),
-                        fontWeight = FontWeight.Bold,
-                        color = saveButtonText
-                    )
+                    if (isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.2.dp,
+                            color = saveButtonText
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            stringResource(R.string.saving_changes),
+                            fontWeight = FontWeight.Bold,
+                            color = saveButtonText
+                        )
+                    } else {
+                        Icon(
+                            SolarIcons.Save,
+                            contentDescription = null,
+                            tint = saveButtonText
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.save_changes),
+                            fontWeight = FontWeight.Bold,
+                            color = saveButtonText
+                        )
+                    }
                 }
             }
         }

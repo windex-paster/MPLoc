@@ -39,10 +39,59 @@ class LuneAudioPlayerAdapter(
         )
         .build()
 
+    private fun buildMediaMetadata(song: Song, includeArtworkBytes: Boolean): MediaMetadata {
+        val artUri = if (song.coverUrl != null) {
+            Uri.parse(song.coverUrl)
+        } else if (song.albumArtUri != null) {
+            song.albumArtUri
+        } else if (song.albumId > 0) {
+            ContentUris.withAppendedId(
+                Uri.parse("content://media/external/audio/albumart"),
+                song.albumId
+            )
+        } else {
+            null
+        }
+
+        val metadataBuilder = MediaMetadata.Builder()
+            .setTitle(song.title)
+            .setDisplayTitle(song.title)
+            .setArtist(song.artist)
+            .setAlbumArtist(song.artist)
+            .setSubtitle(song.artist)
+            .setAlbumTitle(song.album)
+            .setDescription(song.album)
+            .setArtworkUri(artUri)
+            .setIsPlayable(true)
+
+        if (includeArtworkBytes) {
+            currentArtworkData?.takeIf { it.size <= 384 * 1024 }?.let {
+                metadataBuilder.setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            }
+        }
+        return metadataBuilder.build()
+    }
+
+    private fun buildItemData(uid: String, song: Song, durationMs: Long, includeArtworkBytes: Boolean): MediaItemData {
+        val meta = buildMediaMetadata(song, includeArtworkBytes)
+        val item = MediaItem.Builder()
+            .setMediaId(song.id.toString())
+            .setUri(song.uri)
+            .setMediaMetadata(meta)
+            .build()
+        val durationUs = (durationMs * 1000L).coerceAtLeast(0L)
+        return MediaItemData.Builder(uid)
+            .setMediaItem(item)
+            .setMediaMetadata(meta)
+            .setDurationUs(durationUs)
+            .setIsSeekable(durationUs > 0)
+            .build()
+    }
+
     override fun getState(): State {
         val pm = PlaybackManager.getInstance(service)
         val currentSong = pm.currentSong ?: pm.playbackStateSaver.restore()?.savedSong
-        val isPlaying = service.isPlaying()
+        val isPlaying = service.isPlaying() || pm.isPlaying
 
         val playWhenReadyReason = if (service.wasPlayingBeforeLoss) {
             Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
@@ -58,54 +107,24 @@ class LuneAudioPlayerAdapter(
             .setShuffleModeEnabled(pm.isShuffle)
 
         if (currentSong != null) {
-            val artUri = if (currentSong.coverUrl != null) {
-                Uri.parse(currentSong.coverUrl)
-            } else if (currentSong.albumArtUri != null) {
-                currentSong.albumArtUri
-            } else if (currentSong.albumId > 0) {
-                ContentUris.withAppendedId(
-                    Uri.parse("content://media/external/audio/albumart"),
-                    currentSong.albumId
-                )
-            } else {
-                null
+            val prevSong = try { pm.getPreviousSongForSwipe() } catch (_: Exception) { null }
+            val nextSong = try { pm.getNextSongForSwipe() } catch (_: Exception) { null }
+
+            val playlist = mutableListOf<MediaItemData>()
+            if (prevSong != null) {
+                playlist.add(buildItemData("prev_${prevSong.id}", prevSong, prevSong.duration.coerceAtLeast(0L), false))
             }
-
-            val metadataBuilder = MediaMetadata.Builder()
-                .setTitle(currentSong.title)
-                .setDisplayTitle(currentSong.title)
-                .setArtist(currentSong.artist)
-                .setAlbumArtist(currentSong.artist)
-                .setSubtitle(currentSong.artist)
-                .setAlbumTitle(currentSong.album)
-                .setDescription(currentSong.album)
-                .setArtworkUri(artUri)
-                .setIsPlayable(true)
-
-            currentArtworkData?.takeIf { it.size <= 384 * 1024 }?.let {
-                metadataBuilder.setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
-            }
-
-            val mediaMetadata = metadataBuilder.build()
-
-            val mediaItem = MediaItem.Builder()
-                .setMediaId(currentSong.id.toString())
-                .setUri(currentSong.uri)
-                .setMediaMetadata(mediaMetadata)
-                .build()
-
+            val currentIdx = playlist.size
             val durationMs = if (currentSong.duration > 0) currentSong.duration else service.duration().toLong()
-            val durationUs = (durationMs * 1000L).coerceAtLeast(0L)
-            val itemData = MediaItemData.Builder(currentSong.id.toString())
-                .setMediaItem(mediaItem)
-                .setMediaMetadata(mediaMetadata)
-                .setDurationUs(durationUs)
-                .setIsSeekable(durationUs > 0)
-                .build()
+            val currentMeta = buildMediaMetadata(currentSong, includeArtworkBytes = true)
+            playlist.add(buildItemData("curr_${currentSong.id}", currentSong, durationMs, includeArtworkBytes = true))
+            if (nextSong != null) {
+                playlist.add(buildItemData("next_${nextSong.id}", nextSong, nextSong.duration.coerceAtLeast(0L), false))
+            }
 
-            stateBuilder.setPlaylist(listOf(itemData))
-            stateBuilder.setPlaylistMetadata(mediaMetadata)
-            stateBuilder.setCurrentMediaItemIndex(0)
+            stateBuilder.setPlaylist(playlist)
+            stateBuilder.setPlaylistMetadata(currentMeta)
+            stateBuilder.setCurrentMediaItemIndex(currentIdx)
             stateBuilder.setContentPositionMs(PositionSupplier {
                 service.currentPosition().toLong().coerceAtLeast(0L)
             })
@@ -139,7 +158,13 @@ class LuneAudioPlayerAdapter(
                 pm.playPreviousFromService()
             }
             else -> {
-                if (positionMs != C.TIME_UNSET) {
+                val hasPrev = try { pm.getPreviousSongForSwipe() != null } catch (_: Exception) { false }
+                val currentIdx = if (hasPrev) 1 else 0
+                if (mediaItemIndex > currentIdx && seekCommand == Player.COMMAND_SEEK_TO_MEDIA_ITEM) {
+                    pm.playNextFromService()
+                } else if (mediaItemIndex < currentIdx && mediaItemIndex >= 0 && seekCommand == Player.COMMAND_SEEK_TO_MEDIA_ITEM) {
+                    pm.playPreviousFromService()
+                } else if (positionMs != C.TIME_UNSET) {
                     service.seekTo(positionMs.toInt())
                 }
             }

@@ -178,15 +178,24 @@ fun LyricsEditorSheet(
 
     // Playback progress ticker for live sync
     var currentProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
+    var isScrubbing by remember(song.id) { mutableStateOf(false) }
+    var scrubPositionMs by remember(song.id) { mutableLongStateOf(0L) }
     val isPlaying = playbackManager.isPlaying
     LaunchedEffect(selectedTab) {
         while (selectedTab == 1) {
-            currentProgress = playbackManager.getProgress()
+            if (!isScrubbing) {
+                currentProgress = playbackManager.getProgress()
+            }
             delay(50)
         }
     }
 
-    val currentPositionMs = (song.duration * currentProgress).toLong().coerceAtLeast(0L)
+    val totalDurationMs = song.duration.coerceAtLeast(1L)
+    val currentPositionMs = if (isScrubbing) {
+        scrubPositionMs.coerceIn(0L, totalDurationMs)
+    } else {
+        (totalDurationMs * currentProgress).toLong().coerceIn(0L, totalDurationMs)
+    }
 
     // Import .lrc launcher
     val importLrcLauncher = rememberLauncherForActivityResult(
@@ -800,12 +809,21 @@ fun LyricsEditorSheet(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = LyricsStorageManager.formatLrcTimestamp(currentPositionMs),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = sheetTextColor
-                                    )
+                                    val totalSec = (totalDurationMs / 1000L).coerceAtLeast(0L)
+                                    val totalFormatted = String.format(java.util.Locale.US, "%02d:%02d", totalSec / 60L, totalSec % 60L)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = LyricsStorageManager.formatLrcTimestamp(currentPositionMs),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = sheetTextColor
+                                        )
+                                        Text(
+                                            text = " / $totalFormatted",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = sheetTextSecondaryColor
+                                        )
+                                    }
 
                                     TextButton(
                                         onClick = {
@@ -821,7 +839,39 @@ fun LyricsEditorSheet(
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(8.dp))
+                                val seekbarAccent = if (hasBlurBackground) {
+                                    if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
+                                Slider(
+                                    value = currentPositionMs.toFloat(),
+                                    onValueChange = { newVal ->
+                                        isScrubbing = true
+                                        scrubPositionMs = newVal.toLong().coerceIn(0L, totalDurationMs)
+                                    },
+                                    onValueChangeFinished = {
+                                        val target = scrubPositionMs.coerceIn(0L, totalDurationMs)
+                                        currentProgress = target.toFloat() / totalDurationMs.toFloat()
+                                        playbackManager.seekToTimeMs(target)
+                                        isScrubbing = false
+                                    },
+                                    valueRange = 0f..totalDurationMs.toFloat(),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = seekbarAccent,
+                                        activeTrackColor = seekbarAccent,
+                                        inactiveTrackColor = if (hasBlurBackground) {
+                                            if (isDarkTheme) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.16f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(28.dp)
+                                )
+
+                                Spacer(modifier = Modifier.height(6.dp))
 
                                 // Controls: Rewind 3s, Big Stamp Button, Play/Pause
                                 Row(

@@ -99,7 +99,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun refreshLibrary() {
+    fun refreshLibrary(onComplete: ((Int) -> Unit)? = null) {
         viewModelScope.launch {
             isLoading = true
             val refreshed = musicProvider.refreshLibrary()
@@ -108,6 +108,15 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 updateRandomResumeArtists(filteredSongs, force = false)
             }
             isLoading = false
+            onComplete?.invoke(if (refreshed.isNotEmpty()) refreshed.size else allSongs.size)
+        }
+    }
+
+    fun applyEditedSong(updatedSong: Song) {
+        allSongs = allSongs.map { if (it.id == updatedSong.id) updatedSong else it }
+        musicProvider.updateSongInCache(updatedSong)
+        viewModelScope.launch {
+            syncSongsInternal()
         }
     }
 

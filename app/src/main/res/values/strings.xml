@@ -286,7 +286,7 @@
     <string name="color_palette">Color Palette</string>
     <string name="restore_default_title">Restore default</string>
     <string name="categories">Categories</string>
-    <string name="edit_information">Edit Information</string>
+    <string name="edit_information">Edit Tags &amp; File</string>
     <string name="info_updated">Information updated</string>
     <string name="info_restored">Information restored</string>
     <string name="player_queue">Queue</string>
@@ -832,4 +832,15 @@
     <string name="murglar_a11y_app_info_btn">App Info</string>
     <string name="murglar_a11y_settings_title">Auto-search in Murglar</string>
     <string name="murglar_service_not_found_toast">Service \"%1$s\" not found in Murglar. Query copied to clipboard.</string>
+    <string name="rescanning_library">Rescanning library…</string>
+    <string name="edit_filename">File name</string>
+    <string name="edit_album_artist">Album artist</string>
+    <string name="edit_year">Year</string>
+    <string name="edit_track_number">Track #</string>
+    <string name="autofill_filename">Artist - Title</string>
+    <string name="tags_saved_to_file">Tags and file updated</string>
+    <string name="tags_saved_db_only">Saved in app (file is read-only)</string>
+    <string name="file_rename_conflict">A file with this name already exists</string>
+    <string name="file_write_permission_denied">Write permission was denied</string>
+    <string name="saving_changes">Saving…</string>
 </resources>

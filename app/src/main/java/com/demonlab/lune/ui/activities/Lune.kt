@@ -437,6 +437,16 @@ class Lune : AppCompatActivity() {
                 })
             }
 
+            var hasRequestedNotifPermission by remember { mutableStateOf(false) }
+
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) {
+                    playbackManager.requestNotificationRefresh()
+                }
+            }
+
             val launcher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestMultiplePermissions()
             ) { permissions ->
@@ -457,10 +467,20 @@ class Lune : AppCompatActivity() {
             LaunchedEffect(hasPermission) {
                 if (hasPermission) {
                     musicViewModel.loadSongs()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !hasRequestedNotifPermission &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        hasRequestedNotifPermission = true
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 } else {
                     launcher.launch(essentialPermissions.toTypedArray())
                 }
             }
+
+            // Theme State (No animation)
+            var themeMode by remember { mutableIntStateOf(settingsManager.themeMode) }
 
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
@@ -469,6 +489,7 @@ class Lune : AppCompatActivity() {
                         playbackManager.savePlaybackState()
                     }
                     if (event == Lifecycle.Event.ON_RESUME) {
+                        themeMode = settingsManager.themeMode
                         useCustomColors = settingsManager.useCustomColors
                         customColorPalette = settingsManager.customColorPalette
                         useAmoledPitchBlack = settingsManager.useAmoledPitchBlack
@@ -498,6 +519,18 @@ class Lune : AppCompatActivity() {
             // Sync Progress
             LaunchedEffect(isPlaying) {
                 if (isPlaying) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val notifGranted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (notifGranted) {
+                            playbackManager.requestNotificationRefresh()
+                        } else if (!hasRequestedNotifPermission) {
+                            hasRequestedNotifPermission = true
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
                     var saveCounter = 0
                     while (isPlaying) {
                         playbackProgress = playbackManager.getProgress()
@@ -574,8 +607,6 @@ class Lune : AppCompatActivity() {
                 }
             }
 
-            // Theme State (No animation)
-            var themeMode by remember { mutableIntStateOf(settingsManager.themeMode) }
             val systemInDarkTheme = isSystemInDarkTheme()
             val targetDarkTheme = when (themeMode) {
                 1 -> false // Light
@@ -591,8 +622,8 @@ class Lune : AppCompatActivity() {
             ) {
                 MainScreen(
                     themeMode = themeMode,
-                    onThemeModeChange = { 
-                        val newMode = (themeMode + 1) % 3
+                    onThemeModeChange = {
+                        val newMode = if (targetDarkTheme) 1 else 2
                         themeMode = newMode
                         settingsManager.themeMode = newMode
                     },
@@ -1390,18 +1421,36 @@ fun MainScreen(
                             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                             label = "headerChevronRotation"
                         )
+                        var rescanSpinTurns by remember { mutableIntStateOf(0) }
+                        val rescanTapRotation by animateFloatAsState(
+                            targetValue = rescanSpinTurns * 360f,
+                            animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                            label = "rescanTapRotation"
+                        )
+                        val rescanInfinite = rememberInfiniteTransition(label = "rescanInfinite")
+                        val rescanLoadingAngle by rescanInfinite.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 360f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 900, easing = LinearEasing)
+                            ),
+                            label = "rescanLoadingAngle"
+                        )
+                        val effectiveRescanRotation = if (musicViewModel.isLoading) rescanLoadingAngle else rescanTapRotation
+
                         IconButton(
                             onClick = {
                                 val newState = !showSectionHeaders
                                 showSectionHeaders = newState
                                 settingsManager.showSectionHeaders = newState
-                            }
+                            },
+                            modifier = Modifier.size(42.dp)
                         ) {
                             Surface(
                                 shape = CircleShape,
                                 color = actionBtnBg,
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(38.dp)
                                     .bounceClick()
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -1410,34 +1459,66 @@ fun MainScreen(
                                         contentDescription = if (showSectionHeaders) stringResource(R.string.hide_headers) else stringResource(R.string.show_headers),
                                         tint = actionBtnTint,
                                         modifier = Modifier
-                                            .size(24.dp)
+                                            .size(22.dp)
                                             .graphicsLayer { rotationZ = chevronRotation }
                                     )
                                 }
                             }
                         }
                         IconButton(
-                            onClick = onThemeModeChange
+                            onClick = {
+                                if (!musicViewModel.isLoading) {
+                                    rescanSpinTurns++
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.rescanning_library),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    musicViewModel.refreshLibrary { count ->
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.rescan_library_success, count),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.size(42.dp)
                         ) {
                             Surface(
                                 shape = CircleShape,
                                 color = actionBtnBg,
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(38.dp)
                                     .bounceClick()
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = when (themeMode) {
-                                            1 -> SolarIcons.LightMode
-                                            2 -> SolarIcons.DarkMode
-                                            else -> SolarIcons.BrightnessAuto
-                                        },
-                                        contentDescription = when (themeMode) {
-                                            1 -> stringResource(R.string.theme_light)
-                                            2 -> stringResource(R.string.theme_dark)
-                                            else -> stringResource(R.string.theme_auto)
-                                        },
+                                        imageVector = SolarIcons.Refresh,
+                                        contentDescription = stringResource(R.string.rescan_library),
+                                        tint = actionBtnTint,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .graphicsLayer { rotationZ = effectiveRescanRotation }
+                                    )
+                                }
+                            }
+                        }
+                        IconButton(
+                            onClick = onThemeModeChange,
+                            modifier = Modifier.size(42.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = actionBtnBg,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .bounceClick()
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (isDarkThemeMini) SolarIcons.DarkMode else SolarIcons.LightMode,
+                                        contentDescription = stringResource(if (isDarkThemeMini) R.string.theme_dark else R.string.theme_light),
                                         tint = actionBtnTint,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -1448,12 +1529,13 @@ fun MainScreen(
                             onClick = { 
                                 context.startActivity(Intent(context, SettingsActivity::class.java))
                             },
+                            modifier = Modifier.size(42.dp)
                         ) {
                             Surface(
                                 shape = CircleShape,
                                 color = actionBtnBg,
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(38.dp)
                                     .bounceClick()
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -1461,7 +1543,7 @@ fun MainScreen(
                                         imageVector = SolarIcons.Settings,
                                         contentDescription = stringResource(R.string.settings),
                                         tint = actionBtnTint,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -3100,24 +3182,16 @@ fun MainScreen(
                         }
                     )
                 },
-                onSave = { updatedTitle, updatedArtist, updatedAlbum, updatedGenre, updatedCoverUri ->
-                    musicViewModel.updateMetadata(
-                        song = song,
-                        title = updatedTitle,
-                        artist = updatedArtist,
-                        album = updatedAlbum,
-                        genre = updatedGenre,
-                        coverUri = updatedCoverUri,
-                        onSuccess = {
-                            val updatedSong = musicViewModel.allSongs.find { it.id == song.id }
-                            if (updatedSong != null && currentSong?.id == song.id) {
-                                playbackManager.updateSongMetadata(updatedSong)
-                                onCurrentSongChange(updatedSong)
-                            }
-                            Toast.makeText(context, context.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
-                            showEditSheet = false
-                        }
-                    )
+                onSaved = { updatedSong, message ->
+                    musicViewModel.applyEditedSong(updatedSong)
+                    if (currentSong?.id == updatedSong.id) {
+                        playbackManager.updateSongMetadata(updatedSong)
+                        onCurrentSongChange(updatedSong)
+                    } else {
+                        playbackManager.updateSongMetadata(updatedSong)
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    showEditSheet = false
                 }
             )
         }

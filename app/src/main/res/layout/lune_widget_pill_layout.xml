@@ -68,7 +68,7 @@
             <ImageView
                 android:id="@+id/widget_progress_img"
                 android:layout_width="match_parent"
-                android:layout_height="4dp"
+                android:layout_height="7dp"
                 android:layout_marginTop="4dp"
                 android:scaleType="fitXY" />
         </LinearLayout>
@@ -87,10 +87,10 @@
 
         <ImageButton
             android:id="@+id/widget_prev"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:padding="4dp"
+            android:padding="5dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_widget_prev"
             android:tint="@android:color/white"
@@ -99,8 +99,8 @@
         <FrameLayout
             android:layout_width="38dp"
             android:layout_height="38dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp">
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp">
 
             <ImageView
                 android:id="@+id/widget_play_bg"
@@ -122,10 +122,10 @@
 
         <ImageButton
             android:id="@+id/widget_next"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:padding="4dp"
+            android:padding="5dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_widget_next"
             android:tint="@android:color/white"

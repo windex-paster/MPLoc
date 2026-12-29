@@ -2,6 +2,9 @@ package com.demonlab.lune.tools
 
 import android.content.Context
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import java.io.File
 import java.util.Locale
 import java.util.regex.Pattern
@@ -34,8 +37,16 @@ class LyricsStorageManager private constructor(private val context: Context) {
         context.applicationContext.getSharedPreferences("lune_lyrics_offsets", Context.MODE_PRIVATE)
     }
 
+    var offsetRevision by mutableIntStateOf(0)
+        private set
+
     fun sanitizeForFileName(name: String): String {
         return name.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(100)
+    }
+
+    private fun offsetMetaKey(song: Song): String {
+        val raw = "${song.artist.trim().lowercase(Locale.ROOT)}_${song.title.trim().lowercase(Locale.ROOT)}"
+        return "offset_meta_${sanitizeForFileName(raw)}"
     }
 
     fun getCachedOnlineLyrics(song: Song): Pair<String, String?>? {
@@ -87,11 +98,42 @@ class LyricsStorageManager private constructor(private val context: Context) {
         return offsetPrefs.getLong("offset_$songId", 0L)
     }
 
+    fun getLyricsOffset(song: Song): Long {
+        val idKey = "offset_${song.id}"
+        if (offsetPrefs.contains(idKey)) {
+            return offsetPrefs.getLong(idKey, 0L)
+        }
+        return offsetPrefs.getLong(offsetMetaKey(song), 0L)
+    }
+
     fun saveLyricsOffset(songId: Long, offsetMs: Long) {
         if (offsetMs == 0L) {
             offsetPrefs.edit().remove("offset_$songId").apply()
         } else {
             offsetPrefs.edit().putLong("offset_$songId", offsetMs).apply()
+        }
+        offsetRevision++
+    }
+
+    fun saveLyricsOffset(song: Song, offsetMs: Long) {
+        val idKey = "offset_${song.id}"
+        val metaKey = offsetMetaKey(song)
+        offsetPrefs.edit().apply {
+            if (offsetMs == 0L) {
+                remove(idKey)
+                remove(metaKey)
+            } else {
+                putLong(idKey, offsetMs)
+                putLong(metaKey, offsetMs)
+            }
+        }.apply()
+        offsetRevision++
+    }
+
+    fun migrateLyricsOffset(oldSong: Song, newSong: Song) {
+        val existingOffset = getLyricsOffset(oldSong)
+        if (existingOffset != 0L) {
+            saveLyricsOffset(newSong, existingOffset)
         }
     }
 

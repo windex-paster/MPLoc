@@ -1036,7 +1036,7 @@ private fun WidgetLivePreview(
     }
     val titleText = song?.title ?: "Midnight City"
     val artistText = song?.artist ?: "M83"
-    val shape = RoundedCornerShape(cornerRadius.dp)
+    val shape = if (variant == WidgetVariant.PILL) CircleShape else RoundedCornerShape(cornerRadius.dp)
     val borderStroke = if (showBorder) {
         BorderStroke(1.dp, if (isLightSurface) Color.Black.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.22f))
     } else null
@@ -1531,19 +1531,49 @@ private fun PreviewProgressBar(
     height: Dp,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    val barHeight = maxOf(height, 8.dp)
+    androidx.compose.foundation.Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
-            .clip(CircleShape)
-            .background(trackColor)
+            .height(barHeight)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(activeColor)
+        val w = size.width
+        val h = size.height
+        val trackH = h * 0.42f
+        val trackTop = (h - trackH) / 2f
+        val trackR = trackH / 2f
+        val thumbR = h * 0.34f
+        val clamped = progress.coerceIn(0f, 1f)
+        val thumbX = thumbR + (w - thumbR * 2f).coerceAtLeast(1f) * clamped
+        val cy = h / 2f
+
+        drawRoundRect(
+            color = trackColor,
+            topLeft = androidx.compose.ui.geometry.Offset(thumbR - trackR, trackTop),
+            size = androidx.compose.ui.geometry.Size((w - thumbR * 2f + trackR * 2f).coerceAtLeast(0f), trackH),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackR, trackR)
+        )
+        if (clamped > 0.002f) {
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(activeColor.copy(alpha = 0.80f), activeColor),
+                    startX = thumbR - trackR,
+                    endX = thumbX
+                ),
+                topLeft = androidx.compose.ui.geometry.Offset(thumbR - trackR, trackTop),
+                size = androidx.compose.ui.geometry.Size((thumbX - (thumbR - trackR)).coerceAtLeast(0f), trackH),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackR, trackR)
+            )
+        }
+        drawCircle(
+            color = activeColor.copy(alpha = 0.32f),
+            radius = h * 0.50f,
+            center = androidx.compose.ui.geometry.Offset(thumbX, cy)
+        )
+        drawCircle(
+            color = Color.White,
+            radius = thumbR,
+            center = androidx.compose.ui.geometry.Offset(thumbX, cy)
         )
     }
 }

@@ -1176,18 +1176,39 @@ class PlaybackManager private constructor(private val context: Context) {
         }
     }
 
+    fun requestNotificationRefresh() {
+        _refreshNotification.tryEmit(Unit)
+    }
+
     /** Called after a metadata edit — updates currentSong and queue without changing isPlaying */
     fun updateSongMetadata(song: Song) {
-        if (currentSong?.id == song.id) {
+        val isCurrent = currentSong?.id == song.id
+        if (isCurrent) {
             currentSong = song
         }
-        
+
         // Update the song in the active playlist (queue)
-        val newList = activePlaylist.map { 
-            if (it.id == song.id) song else it 
+        val newList = activePlaylist.map {
+            if (it.id == song.id) song else it
         }
         if (newList != activePlaylist) {
             activePlaylist = newList
+        }
+
+        if (isCurrent) {
+            _refreshNotification.tryEmit(Unit)
+            managerScope.launch(Dispatchers.IO) {
+                try {
+                    if (LuneWidgetProvider.hasAnyWidgets(context)) {
+                        LuneWidgetProvider.updateAllWidgets(
+                            context = context,
+                            song = song,
+                            isPlaying = isPlaying,
+                            progress = getProgress().coerceIn(0f, 1f)
+                        )
+                    }
+                } catch (_: Exception) {}
+            }
         }
     }
 

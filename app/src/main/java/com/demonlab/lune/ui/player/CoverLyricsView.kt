@@ -90,7 +90,10 @@ fun CoverLyricsView(
         textAlignIndex = settingsManager.lyricsTextAlignment
     }
 
-    var userOffsetMs by remember(song.id) { mutableLongStateOf(lyricsStorage.getLyricsOffset(song.id)) }
+    var userOffsetMs by remember(song.id) { mutableLongStateOf(lyricsStorage.getLyricsOffset(song)) }
+    LaunchedEffect(song.id, lyricsStorage.offsetRevision) {
+        userOffsetMs = lyricsStorage.getLyricsOffset(song)
+    }
     var showOffsetControl by remember { mutableStateOf(false) }
     var showLyricsEditor by remember { mutableStateOf(false) }
 
@@ -377,7 +380,7 @@ fun CoverLyricsView(
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         userOffsetMs = 0L
-                                        lyricsStorage.saveLyricsOffset(song.id, 0L)
+                                        lyricsStorage.saveLyricsOffset(song, 0L)
                                         vibrator?.triggerLightVibration()
                                     }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -394,7 +397,7 @@ fun CoverLyricsView(
                             Surface(
                                 onClick = {
                                     userOffsetMs += delta
-                                    lyricsStorage.saveLyricsOffset(song.id, userOffsetMs)
+                                    lyricsStorage.saveLyricsOffset(song, userOffsetMs)
                                     vibrator?.triggerLightVibration()
                                 },
                                 shape = RoundedCornerShape(10.dp),

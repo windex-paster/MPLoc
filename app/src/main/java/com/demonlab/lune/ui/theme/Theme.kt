@@ -26,9 +26,32 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
+    primary = Color(0xFF141416),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFECECF0),
+    onPrimaryContainer = Color(0xFF141416),
+    secondary = Color(0xFF48484F),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFF0F0F4),
+    onSecondaryContainer = Color(0xFF18181B),
+    tertiary = Color(0xFF606068),
+    onTertiary = Color.White,
+    background = Color.White,
+    onBackground = Color(0xFF111113),
+    surface = Color.White,
+    onSurface = Color(0xFF111113),
+    surfaceVariant = Color(0xFFF2F2F6),
+    onSurfaceVariant = Color(0xFF5A5A62),
+    surfaceDim = Color(0xFFF0F0F3),
+    surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF9F9FB),
+    surfaceContainer = Color(0xFFF4F4F7),
+    surfaceContainerHigh = Color(0xFFEEEEF2),
+    surfaceContainerHighest = Color(0xFFE6E6EC),
+    surfaceTint = Color.Transparent,
+    outline = Color(0xFFC8C8D0),
+    outlineVariant = Color(0xFFE5E5EB)
 )
 
 // Soft Predefined Color Palettes
@@ -171,7 +194,7 @@ fun LuneTheme(
                     else -> DarkColorScheme
                 }
             } else {
-                when (customColorPalette) {
+                val accent = when (customColorPalette) {
                     1 -> SunsetPeachLight
                     2 -> SageGreenLight
                     3 -> OceanBreezeLight
@@ -180,11 +203,22 @@ fun LuneTheme(
                     6 -> PureBlackLight
                     else -> LightColorScheme
                 }
+                LightColorScheme.copy(
+                    primary = accent.primary,
+                    onPrimary = accent.onPrimary,
+                    primaryContainer = accent.primaryContainer,
+                    onPrimaryContainer = accent.onPrimaryContainer,
+                    secondary = accent.secondary,
+                    onSecondary = accent.onSecondary,
+                    secondaryContainer = accent.secondaryContainer,
+                    onSecondaryContainer = accent.onSecondaryContainer,
+                    tertiary = accent.tertiary,
+                    onTertiary = accent.onTertiary
+                )
             }
         }
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        darkTheme && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            dynamicDarkColorScheme(context)
         }
         darkTheme -> DarkColorScheme
         else -> LightColorScheme

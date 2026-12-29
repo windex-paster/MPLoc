@@ -296,7 +296,10 @@ class MusicService : MediaLibraryService() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             val channel = android.app.NotificationChannel(
                 channelId, "Music Playback", android.app.NotificationManager.IMPORTANCE_LOW
-            )
+            ).apply {
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
             getSystemService(android.app.NotificationManager::class.java).createNotificationChannel(channel)
         }
 
@@ -320,7 +323,10 @@ class MusicService : MediaLibraryService() {
                 val pm = PlaybackManager.getInstance(this@MusicService)
                 val song = pm.currentSong
                 if (song != null) {
-                    showNotification(song, isPlaying())
+                    val playingNow = isPlaying() || pm.isPlaying
+                    val cachedArt = if (currentNotificationArtSongId == song.id) currentNotificationArt else null
+                    val art = cachedArt ?: fetchAlbumArt(song)
+                    showNotification(song, playingNow, art, keepForeground = playingNow)
                 }
                 updatePlaybackState()
             }
@@ -1055,7 +1061,17 @@ class MusicService : MediaLibraryService() {
         updateWidget()
 
         // Promote service to foreground immediately with the active song
-        showNotification(song, true)
+        lunePlayerAdapter?.notifyStateChanged()
+        showNotification(song, true, keepForeground = true)
+        if (currentNotificationArtSongId != song.id) {
+            serviceScope.launch {
+                val art = fetchAlbumArt(song)
+                if (activeSong?.id == song.id && art != null) {
+                    val pm = PlaybackManager.getInstance(applicationContext)
+                    showNotification(song, isPlaying() || pm.isPlaying, art, keepForeground = isPlaying() || pm.isPlaying)
+                }
+            }
+        }
 
         isPlayerPrepared = false
         isSecondaryPrepared = false
@@ -2280,18 +2296,26 @@ class MusicService : MediaLibraryService() {
         }
 
         val effectiveArt = if (currentNotificationArtSongId == song.id) currentNotificationArt else art
+        val largeIconBitmap = effectiveArt ?: try {
+            android.graphics.BitmapFactory.decodeResource(resources, R.drawable.mploc_artwork_fallback)
+        } catch (_: Throwable) {
+            null
+        }
 
         val newArtBytes = if (effectiveArt != null) bitmapToSafeByteArray(effectiveArt) else null
         if (lunePlayerAdapter?.currentArtworkData?.contentEquals(newArtBytes) != true) {
             lunePlayerAdapter?.currentArtworkData = newArtBytes
-            lunePlayerAdapter?.notifyStateChanged()
         }
+        lunePlayerAdapter?.notifyStateChanged()
 
         val channelId = "music_playback_channel"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId, "Music Playback", NotificationManager.IMPORTANCE_LOW
-            )
+            ).apply {
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
 
@@ -2330,11 +2354,18 @@ class MusicService : MediaLibraryService() {
             getServicePendingIntent(ACTION_FAVORITE)
         )
 
+        val albumSubText = song.album.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+
         val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notification)
-            .setLargeIcon(effectiveArt)
+            .setLargeIcon(largeIconBitmap)
             .setContentTitle(song.title)
             .setContentText(song.artist)
+            .setSubText(albumSubText)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
             .setOngoing(isPlaying || keepForeground)
             .setContentIntent(pendingIntent)
             .setDeleteIntent(getServicePendingIntent(ACTION_DISMISS))
@@ -2356,16 +2387,25 @@ class MusicService : MediaLibraryService() {
 
         val notification = builder.build()
 
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-            } else {
-                startForeground(1, notification)
+        if (isPlaying || keepForeground) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                } else {
+                    startForeground(1, notification)
+                }
+            } catch (e: Throwable) {
+                Log.w("MusicService", "startForeground failed: ${e.message}")
+                try {
+                    getSystemService(NotificationManager::class.java)?.notify(1, notification)
+                } catch (_: Throwable) {}
             }
-        } catch (e: Exception) {
-            Log.w("MusicService", "startForeground failed: ${e.message}")
-            val notificationManager = getSystemService(NotificationManager::class.java)
-            notificationManager.notify(1, notification)
+        } else {
+            try {
+                getSystemService(NotificationManager::class.java)?.notify(1, notification)
+            } catch (e: Throwable) {
+                Log.w("MusicService", "notify failed: ${e.message}")
+            }
         }
     }
 
