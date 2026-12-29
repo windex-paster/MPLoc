@@ -810,4 +810,23 @@
     <string name="murglar_type_to_search">Введите название трека или исполнителя для поиска в %1$s</string>
     <string name="murglar_change_folder">Изменить папку</string>
     <string name="murglar_no_premium_hint">Для доступа к провайдеру требуется активный Murglar Pass</string>
+    <string name="murglar_a11y_service_label">MPLoc — автопоиск в Murglar</string>
+    <string name="murglar_a11y_service_desc">Автоматически открывает выбранный источник в Murglar, вставляет запрос из MPLoc и запускает поиск. Активен только несколько секунд после нажатия кнопки поиска в MPLoc.</string>
+    <string name="search_source_murglar_all">Все сервисы</string>
+    <string name="search_source_vk">ВКонтакте</string>
+    <string name="search_source_zvuk">Звук</string>
+    <string name="search_source_soundcloud">SoundCloud</string>
+    <string name="search_source_youtube">YouTube Music</string>
+    <string name="search_source_tidal">Tidal</string>
+    <string name="search_source_qobuz">Qobuz</string>
+    <string name="murglar_auto_search_btn">Искать в Murglar • %1$s</string>
+    <string name="murglar_auto_search_enter_query">Введи название трека или исполнителя сверху и нажми кнопку</string>
+    <string name="murglar_a11y_status_on">Автопоиск включён</string>
+    <string name="murglar_a11y_status_on_desc">MPLoc сам откроет «%1$s» в Murglar, вставит твой запрос и запустит поиск</string>
+    <string name="murglar_a11y_status_off">Автопоиск выключен</string>
+    <string name="murglar_a11y_status_off_desc">Включи «MPLoc — автопоиск в Murglar» в Специальных возможностях Android, чтобы MPLoc сам выбирал источник и вставлял запрос в Murglar</string>
+    <string name="murglar_a11y_enable_btn">Включить автопоиск</string>
+    <string name="murglar_a11y_restricted_tip">На Android 13+: если переключатель неактивен, открой «О приложении» → ⋮ → «Разрешить ограниченные настройки»</string>
+    <string name="murglar_a11y_app_info_btn">О приложении</string>
+    <string name="murglar_a11y_settings_title">Автопоиск в Murglar</string>
 </resources>

@@ -39,10 +39,17 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.demonlab.lune.R
 import com.demonlab.lune.data.Playlist
+import com.demonlab.lune.tools.MurglarAutoSearchCoordinator
 import com.demonlab.lune.tools.MurglarBridge
-import com.demonlab.lune.tools.OnlineTrackResult
+import com.demonlab.lune.tools.MurglarTargetService
 import com.demonlab.lune.tools.PlaybackManager
 import com.demonlab.lune.tools.SearchSource
 import com.demonlab.lune.tools.SettingsManager
@@ -108,8 +115,18 @@ fun SearchScreen(
     var downloadingTrackName by remember { mutableStateOf("") }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
 
-    var onlineResults by remember { mutableStateOf<List<OnlineTrackResult>>(emptyList()) }
-    var isSearchingOnline by remember { mutableStateOf(false) }
+    var isA11yEnabled by remember { mutableStateOf(MurglarAutoSearchCoordinator.isServiceEnabled(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isA11yEnabled = MurglarAutoSearchCoordinator.isServiceEnabled(context)
+                downloadFolderUri = settings.murglarDownloadFolderUri
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun startSingleSongDownload(song: Song) {
         if (isDownloading) return
@@ -235,27 +252,6 @@ fun SearchScreen(
                 context.getString(R.string.murglar_download_folder_set, label),
                 Toast.LENGTH_SHORT
             ).show()
-        }
-    }
-
-    LaunchedEffect(selectedSource, query) {
-        if (selectedSource == SearchSource.YANDEX ||
-            selectedSource == SearchSource.DEEZER ||
-            selectedSource == SearchSource.SHAZAM_MURGLAR
-        ) {
-            val trimmed = query.trim()
-            if (trimmed.length < 2) {
-                onlineResults = emptyList()
-                isSearchingOnline = false
-                return@LaunchedEffect
-            }
-            isSearchingOnline = true
-            delay(350L)
-            onlineResults = MurglarBridge.searchOnline(selectedSource, trimmed)
-            isSearchingOnline = false
-        } else {
-            onlineResults = emptyList()
-            isSearchingOnline = false
         }
     }
 
@@ -442,6 +438,15 @@ fun SearchScreen(
                                 ) 
                             },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = {
+                                    val target = selectedSource.murglarTarget
+                                    if (target != null && query.isNotBlank()) {
+                                        MurglarBridge.launchMurglarAutoSearch(context, target, query)
+                                    }
+                                }
+                            ),
                             colors = TextFieldDefaults.colors(
                                 focusedTextColor = blurColors.textColor,
                                 unfocusedTextColor = blurColors.textColor,
@@ -501,10 +506,16 @@ fun SearchScreen(
 
             val sourceLabels = mapOf(
                 SearchSource.LOCAL to stringResource(R.string.search_source_local),
-                SearchSource.MURGLAR_PASS to stringResource(R.string.search_source_murglar_pass),
+                SearchSource.MURGLAR_ALL to stringResource(R.string.search_source_murglar_all),
                 SearchSource.YANDEX to stringResource(R.string.search_source_yandex),
+                SearchSource.VK to stringResource(R.string.search_source_vk),
                 SearchSource.DEEZER to stringResource(R.string.search_source_deezer),
-                SearchSource.SHAZAM_MURGLAR to stringResource(R.string.search_source_shazam)
+                SearchSource.ZVUK to stringResource(R.string.search_source_zvuk),
+                SearchSource.SOUNDCLOUD to stringResource(R.string.search_source_soundcloud),
+                SearchSource.YOUTUBE_MUSIC to stringResource(R.string.search_source_youtube),
+                SearchSource.TIDAL to stringResource(R.string.search_source_tidal),
+                SearchSource.QOBUZ to stringResource(R.string.search_source_qobuz),
+                SearchSource.MURGLAR_PASS to stringResource(R.string.search_source_murglar_pass)
             )
             val isDarkSurface = blurColors.isDark || blurColors.hasBlur
             val chipSelectedBg = if (isDarkSurface) Color.White else MaterialTheme.colorScheme.primary
@@ -530,9 +541,8 @@ fun SearchScreen(
                         val icon = when (source) {
                             SearchSource.LOCAL -> SolarIcons.MusicNote
                             SearchSource.MURGLAR_PASS -> SolarIcons.CloudDownload
-                            SearchSource.YANDEX -> SolarIcons.Search
-                            SearchSource.DEEZER -> SolarIcons.Search
-                            SearchSource.SHAZAM_MURGLAR -> SolarIcons.OpenInNew
+                            SearchSource.MURGLAR_ALL -> SolarIcons.Search
+                            else -> SolarIcons.OpenInNew
                         }
                         Surface(
                             onClick = {
@@ -1080,8 +1090,11 @@ fun SearchScreen(
                             Text(text = "No results found", color = blurColors.textSecondaryColor)
                             Surface(
                                 onClick = {
-                                    selectedSource = SearchSource.MURGLAR_PASS
-                                    settings.murglarPreferredSearchSource = SearchSource.MURGLAR_PASS.id
+                                    MurglarBridge.launchMurglarAutoSearch(
+                                        context = context,
+                                        targetService = MurglarTargetService.ALL,
+                                        query = query
+                                    )
                                 },
                                 shape = RoundedCornerShape(14.dp),
                                 color = chipSelectedBg,
@@ -1093,13 +1106,13 @@ fun SearchScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
-                                        imageVector = SolarIcons.CloudDownload,
+                                        imageVector = SolarIcons.OpenInNew,
                                         contentDescription = null,
                                         tint = chipSelectedFg,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        text = stringResource(R.string.search_source_murglar_pass),
+                                        text = stringResource(R.string.murglar_pass_open_search),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = chipSelectedFg
@@ -1359,19 +1372,11 @@ fun SearchScreen(
 
                                                 Surface(
                                                     onClick = {
-                                                        val trimmed = query.trim()
-                                                        if (trimmed.length >= 2) {
-                                                            coroutineScope.launch {
-                                                                val shazamUrl = MurglarBridge.resolveShazamAutoSearchUrl(trimmed)
-                                                                if (shazamUrl != null) {
-                                                                    MurglarBridge.openUrlInMurglar(context, shazamUrl, trimmed)
-                                                                } else {
-                                                                    MurglarBridge.copyQueryAndOpenMurglar(context, trimmed)
-                                                                }
-                                                            }
-                                                        } else {
-                                                            MurglarBridge.copyQueryAndOpenMurglar(context, trimmed)
-                                                        }
+                                                        MurglarBridge.launchMurglarAutoSearch(
+                                                            context = context,
+                                                            targetService = MurglarTargetService.ALL,
+                                                            query = query
+                                                        )
                                                     },
                                                     shape = RoundedCornerShape(14.dp),
                                                     color = cardInnerBg,
@@ -1485,137 +1490,258 @@ fun SearchScreen(
                             }
                         }
 
-                        SearchSource.YANDEX,
-                        SearchSource.DEEZER,
-                        SearchSource.SHAZAM_MURGLAR -> {
+                        else -> {
                             val activeLabel = sourceLabels[selectedSource] ?: selectedSource.name
+                            val targetService = selectedSource.murglarTarget ?: MurglarTargetService.ALL
                             val cardBg = if (isDarkSurface) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+                            val cardInnerBg = if (isDarkSurface) Color(0xFF1F1F23) else MaterialTheme.colorScheme.surfaceVariant
+                            val folderLabel = remember(downloadFolderUri) {
+                                MurglarBridge.formatDownloadFolderLabel(context, downloadFolderUri)
+                            }
+                            val hasQuery = query.trim().isNotEmpty()
 
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                if (query.trim().length >= 2) {
-                                    item {
-                                        Surface(
-                                            onClick = {
-                                                val trimmed = query.trim()
-                                                if (selectedSource == SearchSource.SHAZAM_MURGLAR && onlineResults.isNotEmpty()) {
-                                                    val first = onlineResults.first()
-                                                    MurglarBridge.openUrlInMurglar(context, first.targetUrl, trimmed)
-                                                } else {
-                                                    coroutineScope.launch {
-                                                        val shazamUrl = MurglarBridge.resolveShazamAutoSearchUrl(trimmed)
-                                                        if (shazamUrl != null) {
-                                                            MurglarBridge.openUrlInMurglar(context, shazamUrl, trimmed)
+                                // 1. Primary 1-tap Search in Murglar card
+                                item {
+                                    Surface(
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = cardBg,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isDarkSurface) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = cardInnerBg,
+                                                    modifier = Modifier.size(40.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(
+                                                            imageVector = SolarIcons.Search,
+                                                            contentDescription = null,
+                                                            tint = blurColors.textColor,
+                                                            modifier = Modifier.size(20.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = activeLabel,
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = blurColors.textColor
+                                                    )
+                                                    Text(
+                                                        text = if (hasQuery) {
+                                                            "«${query.trim()}»"
                                                         } else {
-                                                            MurglarBridge.copyQueryAndOpenMurglar(context, trimmed)
+                                                            stringResource(R.string.murglar_auto_search_enter_query)
+                                                        },
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = blurColors.textSecondaryColor,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+
+                                            // 1-tap button: opens Murglar, switches to chosen source, pastes query & searches!
+                                            Surface(
+                                                onClick = {
+                                                    MurglarBridge.launchMurglarAutoSearch(
+                                                        context = context,
+                                                        targetService = targetService,
+                                                        query = query
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = if (hasQuery) chipSelectedBg else cardInnerBg,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(50.dp)
+                                                    .bounceClick()
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(horizontal = 16.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = SolarIcons.OpenInNew,
+                                                        contentDescription = null,
+                                                        tint = if (hasQuery) chipSelectedFg else blurColors.textSecondaryColor,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        text = stringResource(R.string.murglar_auto_search_btn, activeLabel),
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (hasQuery) chipSelectedFg else blurColors.textSecondaryColor,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // 2. Accessibility Auto-Search status & 1-tap setup card
+                                item {
+                                    val statusAccent = if (isA11yEnabled) Color(0xFF4ADE80) else Color(0xFFFBBF24)
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = cardBg,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isA11yEnabled) statusAccent.copy(alpha = 0.30f)
+                                            else if (isDarkSurface) Color.White.copy(alpha = 0.08f)
+                                            else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isA11yEnabled) SolarIcons.CheckCircle else SolarIcons.Info,
+                                                    contentDescription = null,
+                                                    tint = statusAccent,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Text(
+                                                    text = stringResource(
+                                                        if (isA11yEnabled) R.string.murglar_a11y_status_on
+                                                        else R.string.murglar_a11y_status_off
+                                                    ),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = blurColors.textColor
+                                                )
+                                            }
+
+                                            Text(
+                                                text = if (isA11yEnabled) {
+                                                    stringResource(R.string.murglar_a11y_status_on_desc, activeLabel)
+                                                } else {
+                                                    stringResource(R.string.murglar_a11y_status_off_desc)
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = blurColors.textSecondaryColor,
+                                                lineHeight = 18.sp
+                                            )
+
+                                            if (!isA11yEnabled) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Surface(
+                                                        onClick = { MurglarAutoSearchCoordinator.openAccessibilitySettings(context) },
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        color = chipSelectedBg,
+                                                        modifier = Modifier
+                                                            .weight(1.3f)
+                                                            .height(42.dp)
+                                                            .bounceClick()
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Text(
+                                                                text = stringResource(R.string.murglar_a11y_enable_btn),
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = chipSelectedFg,
+                                                                maxLines = 1
+                                                            )
+                                                        }
+                                                    }
+                                                    Surface(
+                                                        onClick = { MurglarAutoSearchCoordinator.openAppDetailsSettings(context) },
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        color = cardInnerBg,
+                                                        modifier = Modifier
+                                                            .weight(0.9f)
+                                                            .height(42.dp)
+                                                            .bounceClick()
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Text(
+                                                                text = stringResource(R.string.murglar_a11y_app_info_btn),
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = blurColors.textColor,
+                                                                maxLines = 1
+                                                            )
                                                         }
                                                     }
                                                 }
-                                            },
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = chipSelectedBg,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(44.dp)
-                                                .bounceClick()
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .padding(horizontal = 14.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = SolarIcons.OpenInNew,
-                                                    contentDescription = null,
-                                                    tint = chipSelectedFg,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(Modifier.width(8.dp))
+
                                                 Text(
-                                                    text = "${stringResource(R.string.murglar_pass_open_search)}: ${query.trim()}",
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = chipSelectedFg,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    text = stringResource(R.string.murglar_a11y_restricted_tip),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = blurColors.textSecondaryColor.copy(alpha = 0.85f),
+                                                    lineHeight = 16.sp
                                                 )
                                             }
                                         }
                                     }
                                 }
 
-                                when {
-                                    query.trim().length < 2 -> {
-                                        item {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 48.dp, horizontal = 24.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.murglar_type_to_search, activeLabel),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = blurColors.textSecondaryColor
-                                                )
-                                            }
-                                        }
-                                    }
-                                    isSearchingOnline -> {
-                                        item {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 40.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                                            ) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(28.dp),
-                                                    strokeWidth = 2.5.dp,
-                                                    color = if (isDarkSurface) Color.White else MaterialTheme.colorScheme.primary
-                                                )
-                                                Text(
-                                                    text = stringResource(R.string.murglar_searching_online, activeLabel),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = blurColors.textSecondaryColor
-                                                )
-                                            }
-                                        }
-                                    }
-                                    onlineResults.isEmpty() -> {
-                                        item {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 40.dp, horizontal = 24.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.murglar_no_online_results, activeLabel),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = blurColors.textSecondaryColor
-                                                )
-                                            }
-                                        }
-                                    }
-                                    else -> {
-                                        items(onlineResults, key = { it.id }) { item ->
+                                // 3. Quick download folder bar & Murglar Pass direct download
+                                item {
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = cardBg,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isDarkSurface) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
                                             Surface(
                                                 onClick = {
-                                                    MurglarBridge.openUrlInMurglar(
-                                                        context = context,
-                                                        url = item.targetUrl,
-                                                        fallbackQuery = "${item.artist} ${item.title}"
-                                                    )
+                                                    try {
+                                                        pickDownloadFolderLauncher.launch(
+                                                            MurglarBridge.buildDownloadFolderPickerIntent(context)
+                                                        )
+                                                    } catch (e: Throwable) {
+                                                        Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_SHORT).show()
+                                                    }
                                                 },
-                                                shape = RoundedCornerShape(16.dp),
-                                                color = cardBg,
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = cardInnerBg,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .bounceClick()
@@ -1625,48 +1751,76 @@ fun SearchScreen(
                                                         .fillMaxWidth()
                                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                                 ) {
-                                                    AsyncImage(
-                                                        model = item.coverUrl ?: R.drawable.mploc_artwork_fallback,
+                                                    Icon(
+                                                        imageVector = SolarIcons.FolderOpen,
                                                         contentDescription = null,
-                                                        modifier = Modifier
-                                                            .size(48.dp)
-                                                            .clip(RoundedCornerShape(10.dp)),
-                                                        contentScale = ContentScale.Crop
+                                                        tint = blurColors.textColor,
+                                                        modifier = Modifier.size(18.dp)
                                                     )
                                                     Column(modifier = Modifier.weight(1f)) {
                                                         Text(
-                                                            text = item.title,
-                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            text = stringResource(R.string.murglar_download_folder_title),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = blurColors.textSecondaryColor
+                                                        )
+                                                        Text(
+                                                            text = folderLabel,
+                                                            style = MaterialTheme.typography.bodySmall,
                                                             fontWeight = FontWeight.SemiBold,
                                                             color = blurColors.textColor,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
-                                                        Text(
-                                                            text = buildString {
-                                                                append(item.artist)
-                                                                if (item.album.isNotBlank() && item.album != "Murglar") {
-                                                                    append(" • ")
-                                                                    append(item.album)
-                                                                }
-                                                                if (item.durationMs > 0L) {
-                                                                    append(" • ")
-                                                                    append(formatDuration(item.durationMs))
-                                                                }
-                                                            },
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = blurColors.textSecondaryColor,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
                                                     }
+                                                    Text(
+                                                        text = stringResource(R.string.murglar_change_folder),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = blurColors.textColor
+                                                    )
+                                                }
+                                            }
+
+                                            Surface(
+                                                onClick = {
+                                                    try {
+                                                        pickMurglarForDownloadLauncher.launch(
+                                                            MurglarBridge.buildMurglarPickerIntent(allowMultiple = true)
+                                                        )
+                                                    } catch (_: Throwable) {
+                                                        Toast.makeText(
+                                                            context,
+                                                            context.getString(R.string.murglar_status_not_installed),
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = cardInnerBg,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(42.dp)
+                                                    .bounceClick()
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center
+                                                ) {
                                                     Icon(
-                                                        imageVector = SolarIcons.OpenInNew,
-                                                        contentDescription = stringResource(R.string.murglar_open_in_app),
-                                                        tint = blurColors.textSecondaryColor,
-                                                        modifier = Modifier.size(20.dp)
+                                                        imageVector = SolarIcons.Download,
+                                                        contentDescription = null,
+                                                        tint = blurColors.textColor,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        text = stringResource(R.string.murglar_pass_pick_download),
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = blurColors.textColor
                                                     )
                                                 }
                                             }

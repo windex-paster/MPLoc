@@ -1907,10 +1907,17 @@ class MusicService : MediaLibraryService() {
                 return@launch
             }
 
-            // 0.5 Use pre-populated lyrics (e.g. synced/plain lyrics from Murglar Pass)
-            if (!song.lyrics.isNullOrBlank()) {
+            // 0.5 Use pre-populated lyrics or single-document Murglar Pass lyrics
+            val murglarLyrics = if (!song.lyrics.isNullOrBlank()) {
+                song.lyrics
+            } else if (MurglarBridge.isMurglarSong(song)) {
+                MurglarBridge.fetchDocumentLyrics(applicationContext, song.uri)
+            } else {
+                null
+            }
+            if (!murglarLyrics.isNullOrBlank()) {
                 val sourceLabel = if (MurglarBridge.isMurglarSong(song)) "Murglar" else null
-                val sanitized = CharsetUtils.sanitizeText(song.lyrics)
+                val sanitized = CharsetUtils.sanitizeText(murglarLyrics)
                 withContext(Dispatchers.Main) {
                     if (playbackManager.currentSong?.id == song.id) {
                         playbackManager.updateLyrics(sanitized, sourceLabel)

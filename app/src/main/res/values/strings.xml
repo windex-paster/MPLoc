@@ -812,4 +812,23 @@
     <string name="murglar_type_to_search">Enter a track or artist name to search %1$s</string>
     <string name="murglar_change_folder">Change folder</string>
     <string name="murglar_no_premium_hint">Murglar Pass is required for provider access</string>
+    <string name="murglar_a11y_service_label">MPLoc — Murglar Auto-Search</string>
+    <string name="murglar_a11y_service_desc">Automatically opens the chosen music service in Murglar, inserts the query from MPLoc, and starts searching. Active only for a few seconds after tapping Search in MPLoc.</string>
+    <string name="search_source_murglar_all">All services</string>
+    <string name="search_source_vk">VKontakte</string>
+    <string name="search_source_zvuk">Zvuk</string>
+    <string name="search_source_soundcloud">SoundCloud</string>
+    <string name="search_source_youtube">YouTube Music</string>
+    <string name="search_source_tidal">Tidal</string>
+    <string name="search_source_qobuz">Qobuz</string>
+    <string name="murglar_auto_search_btn">Search in Murglar • %1$s</string>
+    <string name="murglar_auto_search_enter_query">Enter a song or artist name above, then tap the button</string>
+    <string name="murglar_a11y_status_on">Auto-search active</string>
+    <string name="murglar_a11y_status_on_desc">MPLoc will open %1$s in Murglar, paste your query, and start searching automatically</string>
+    <string name="murglar_a11y_status_off">Auto-search is off</string>
+    <string name="murglar_a11y_status_off_desc">Enable \"MPLoc — Murglar Auto-Search\" in Android Accessibility so MPLoc automatically selects the source and pastes the query into Murglar</string>
+    <string name="murglar_a11y_enable_btn">Enable auto-search</string>
+    <string name="murglar_a11y_restricted_tip">On Android 13+: if the toggle is greyed out, open App Info → ⋮ → Allow restricted settings</string>
+    <string name="murglar_a11y_app_info_btn">App Info</string>
+    <string name="murglar_a11y_settings_title">Auto-search in Murglar</string>
 </resources>

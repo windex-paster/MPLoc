@@ -28,12 +28,24 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 
-enum class SearchSource(val id: String) {
-    LOCAL("local"),
-    MURGLAR_PASS("murglar_pass"),
-    YANDEX("yandex"),
-    DEEZER("deezer"),
-    SHAZAM_MURGLAR("shazam_murglar");
+enum class SearchSource(
+    val id: String,
+    val murglarTarget: MurglarTargetService? = null
+) {
+    LOCAL("local", null),
+    MURGLAR_ALL("murglar_all", MurglarTargetService.ALL),
+    YANDEX("yandex", MurglarTargetService.YANDEX),
+    VK("vk", MurglarTargetService.VK),
+    DEEZER("deezer", MurglarTargetService.DEEZER),
+    ZVUK("zvuk", MurglarTargetService.ZVUK),
+    SOUNDCLOUD("soundcloud", MurglarTargetService.SOUNDCLOUD),
+    YOUTUBE_MUSIC("youtube_music", MurglarTargetService.YOUTUBE_MUSIC),
+    TIDAL("tidal", MurglarTargetService.TIDAL),
+    QOBUZ("qobuz", MurglarTargetService.QOBUZ),
+    MURGLAR_PASS("murglar_pass", null);
+
+    val isMurglarDirectSearch: Boolean
+        get() = murglarTarget != null
 
     companion object {
         fun fromId(id: String?): SearchSource =
@@ -322,6 +334,84 @@ object MurglarBridge {
     }
 
     /**
+     * Copies [query] to clipboard, enqueues an auto-search task for [MurglarAutoSearchService]
+     * targeting [targetService] (if the Accessibility helper is enabled), and opens Murglar.
+     */
+    fun launchMurglarAutoSearch(
+        context: Context,
+        targetService: MurglarTargetService,
+        query: String
+    ): Boolean {
+        val cleaned = query.trim()
+        if (cleaned.isNotEmpty()) {
+            try {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("MPLoc Search", cleaned))
+            } catch (_: Throwable) {}
+        }
+
+        val a11yActive = MurglarAutoSearchCoordinator.isServiceEnabled(context)
+        if (a11yActive && cleaned.isNotEmpty()) {
+            MurglarAutoSearchCoordinator.enqueue(targetService, cleaned)
+        } else {
+            MurglarAutoSearchCoordinator.clear()
+        }
+
+        val launch = context.packageManager.getLaunchIntentForPackage(MURGLAR_PACKAGE)
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(launch)
+                if (!a11yActive && cleaned.isNotEmpty()) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.murglar_copied_open_hint),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                return true
+            } catch (_: Throwable) {
+                MurglarAutoSearchCoordinator.clear()
+            }
+        } else {
+            MurglarAutoSearchCoordinator.clear()
+        }
+
+        Toast.makeText(
+            context,
+            context.getString(R.string.murglar_status_not_installed),
+            Toast.LENGTH_SHORT
+        ).show()
+        return false
+    }
+
+    /**
+     * Fetches synced or plain lyrics for a single Murglar Pass document URI on demand
+     * (per Murglar DOCUMENT_PROVIDER contract, lyrics are only populated on single-document queries).
+     */
+    suspend fun fetchDocumentLyrics(context: Context, docUri: Uri): String? = withContext(Dispatchers.IO) {
+        if (!isMurglarUri(docUri)) return@withContext null
+        try {
+            context.contentResolver.query(
+                docUri,
+                arrayOf("lyrics_synced", "lyrics"),
+                null,
+                null,
+                null
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    val synced = c.getStringSafe("lyrics_synced")?.trim()?.takeIf { it.isNotBlank() }
+                    val plain = c.getStringSafe("lyrics")?.trim()?.takeIf { it.isNotBlank() }
+                    return@withContext synced ?: plain
+                }
+            }
+        } catch (e: Throwable) {
+            Log.d(TAG, "fetchDocumentLyrics skipped: ${e.message}")
+        }
+        null
+    }
+
+    /**
      * Scans all user-connected Murglar Pass SAF trees (via NodesProvider) and builds native MPLoc [Song] objects.
      */
     fun scanConnectedMurglarTrees(context: Context): MurglarScanResult {
@@ -577,7 +667,7 @@ object MurglarBridge {
             when (source) {
                 SearchSource.YANDEX -> searchYandexMusic(query)
                 SearchSource.DEEZER -> searchDeezer(query)
-                SearchSource.SHAZAM_MURGLAR -> searchShazamForMurglar(query)
+                SearchSource.MURGLAR_ALL -> searchShazamForMurglar(query)
                 else -> emptyList()
             }
         }
@@ -739,7 +829,7 @@ object MurglarBridge {
                         durationMs = 0L,
                         coverUrl = coverUrl,
                         targetUrl = "https://www.shazam.com/track/$key",
-                        source = SearchSource.SHAZAM_MURGLAR
+                        source = SearchSource.MURGLAR_ALL
                     )
                 )
             }

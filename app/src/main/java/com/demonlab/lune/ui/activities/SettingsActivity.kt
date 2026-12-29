@@ -234,6 +234,7 @@ fun SettingsScreen(
     var murglarTreeUris by remember { mutableStateOf(settingsManager.murglarTreeUris) }
     var murglarDownloadFolderUri by remember { mutableStateOf(settingsManager.murglarDownloadFolderUri) }
     var isMurglarInstalled by remember { mutableStateOf(MurglarBridge.isMurglarInstalled(context)) }
+    var isMurglarA11yEnabled by remember { mutableStateOf(com.demonlab.lune.tools.MurglarAutoSearchCoordinator.isServiceEnabled(context)) }
 
     // ─── Section 5: Copia de Seguridad y Datos ───
     val backupManager = remember { PlaylistBackupManager(context) }
@@ -288,6 +289,7 @@ fun SettingsScreen(
                 murglarTreeUris = settingsManager.murglarTreeUris
                 murglarDownloadFolderUri = settingsManager.murglarDownloadFolderUri
                 isMurglarInstalled = MurglarBridge.isMurglarInstalled(context)
+                isMurglarA11yEnabled = com.demonlab.lune.tools.MurglarAutoSearchCoordinator.isServiceEnabled(context)
                 autoSyncBackupUri = settingsManager.autoSyncBackupUri
                 isAutoSyncEnabled = settingsManager.isAutoSyncBackupEnabled
                 showAiSection = settingsManager.showAiSection
@@ -1944,10 +1946,23 @@ fun SettingsScreen(
                         )
 
                         SettingsPreferenceItem(
+                            headlineText = stringResource(R.string.murglar_a11y_settings_title),
+                            supportingText = stringResource(
+                                if (isMurglarA11yEnabled) R.string.murglar_a11y_status_on
+                                else R.string.murglar_a11y_status_off
+                            ),
+                            icon = SolarIcons.Search,
+                            position = SectionPosition.FIRST,
+                            onClick = {
+                                com.demonlab.lune.tools.MurglarAutoSearchCoordinator.openAccessibilitySettings(context)
+                            }
+                        )
+
+                        SettingsPreferenceItem(
                             headlineText = stringResource(R.string.murglar_download_folder_title),
                             supportingText = downloadFolderLabel,
                             icon = SolarIcons.FolderOpen,
-                            position = SectionPosition.FIRST,
+                            position = SectionPosition.MIDDLE,
                             onClick = {
                                 try {
                                     murglarDownloadFolderLauncher.launch(
