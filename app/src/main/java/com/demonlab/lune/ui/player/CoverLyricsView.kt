@@ -1134,8 +1134,7 @@ fun CoverLyricsView(
             song = song,
             initialLyrics = rawLyrics,
             onDismiss = { showLyricsEditor = false },
-            onLyricsSaved = { saved ->
-                playbackManager.updateLyrics(saved, source = null)
+            onLyricsSaved = {
                 showLyricsEditor = false
             }
         )

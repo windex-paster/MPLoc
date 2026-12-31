@@ -111,9 +111,14 @@ fun LyricsEditorSheet(
         if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
     } else MaterialTheme.colorScheme.primary
 
+    // Pin the song that was open when editing began so automatic track transitions
+    // never cause timings or edits to be saved onto the next track.
+    val targetSong = remember { song }
+    val isTargetSongActive = playbackManager.currentSong?.id == targetSong.id
+
     var selectedTab by remember { mutableIntStateOf(0) }
     var textContent by remember { mutableStateOf(initialLyrics ?: "") }
-    val hasCustomLyrics = remember(song.id) { lyricsStorage.hasCustomLyrics(song) }
+    val hasCustomLyrics = remember(targetSong.id) { lyricsStorage.hasCustomLyrics(targetSong) }
 
     // Synchronizer state
     val syncLines = remember { mutableStateListOf<SyncLine>() }
@@ -128,8 +133,12 @@ fun LyricsEditorSheet(
         raw.lines().forEach { rawLine ->
             val trimmed = rawLine.trim()
             if (trimmed.isEmpty()) return@forEach
-            if (trimmed.startsWith("[ti:") || trimmed.startsWith("[ar:") || trimmed.startsWith("[al:") ||
-                trimmed.startsWith("[by:") || trimmed.startsWith("[offset:")
+            if (trimmed.startsWith("[ti:", ignoreCase = true) ||
+                trimmed.startsWith("[ar:", ignoreCase = true) ||
+                trimmed.startsWith("[al:", ignoreCase = true) ||
+                trimmed.startsWith("[by:", ignoreCase = true) ||
+                trimmed.startsWith("[offset:", ignoreCase = true) ||
+                trimmed.startsWith("[source:", ignoreCase = true)
             ) return@forEach
 
             val matcher = timeRegex.matcher(trimmed)
@@ -177,9 +186,9 @@ fun LyricsEditorSheet(
     }
 
     // Auto-sync state
-    var isAutoSyncing by remember(song.id) { mutableStateOf(false) }
-    var autoSyncStageRes by remember(song.id) { mutableIntStateOf(R.string.auto_sync_searching_online) }
-    var autoSyncProgress by remember(song.id) { mutableFloatStateOf(0f) }
+    var isAutoSyncing by remember(targetSong.id) { mutableStateOf(false) }
+    var autoSyncStageRes by remember(targetSong.id) { mutableIntStateOf(R.string.auto_sync_searching_online) }
+    var autoSyncProgress by remember(targetSong.id) { mutableFloatStateOf(0f) }
 
     fun triggerAutoSync() {
         if (isAutoSyncing) return
@@ -191,7 +200,7 @@ fun LyricsEditorSheet(
             try {
                 val res = com.demonlab.lune.tools.AutoLyricsSyncEngine.autoSync(
                     context = context,
-                    song = song,
+                    song = targetSong,
                     rawInputLyrics = sourceText,
                     allowOnlineLookup = true,
                     onProgress = { stageRes, prog ->
@@ -224,13 +233,15 @@ fun LyricsEditorSheet(
         }
     }
 
-    // Playback progress ticker for live sync
-    var currentProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
-    var isScrubbing by remember(song.id) { mutableStateOf(false) }
-    var scrubPositionMs by remember(song.id) { mutableLongStateOf(0L) }
-    val isPlaying = playbackManager.isPlaying
-    LaunchedEffect(selectedTab) {
-        while (selectedTab == 1) {
+    // Playback progress ticker for live sync (only tracks progress while targetSong is active)
+    var currentProgress by remember {
+        mutableFloatStateOf(if (playbackManager.currentSong?.id == targetSong.id) playbackManager.getProgress() else 0f)
+    }
+    var isScrubbing by remember(targetSong.id) { mutableStateOf(false) }
+    var scrubPositionMs by remember(targetSong.id) { mutableLongStateOf(0L) }
+    val isPlaying = isTargetSongActive && playbackManager.isPlaying
+    LaunchedEffect(selectedTab, isTargetSongActive) {
+        while (selectedTab == 1 && isTargetSongActive) {
             if (!isScrubbing) {
                 currentProgress = playbackManager.getProgress()
             }
@@ -238,7 +249,7 @@ fun LyricsEditorSheet(
         }
     }
 
-    val totalDurationMs = song.duration.coerceAtLeast(1L)
+    val totalDurationMs = targetSong.duration.coerceAtLeast(1L)
     val currentPositionMs = if (isScrubbing) {
         scrubPositionMs.coerceIn(0L, totalDurationMs)
     } else {
@@ -307,7 +318,7 @@ fun LyricsEditorSheet(
             if (hasBlurBackground) {
                 // Blurred Background with album art
                 AsyncImage(
-                    model = song.coverUrl ?: song.albumArtUri ?: song.uri,
+                    model = targetSong.coverUrl ?: targetSong.albumArtUri ?: targetSong.uri,
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
@@ -389,7 +400,7 @@ fun LyricsEditorSheet(
                             maxLines = 1
                         )
                         Text(
-                            text = "${song.title} • ${song.artist}",
+                            text = "${targetSong.title} • ${targetSong.artist}",
                             style = MaterialTheme.typography.bodySmall,
                             color = sheetTextSecondaryColor,
                             maxLines = 1,
@@ -400,8 +411,10 @@ fun LyricsEditorSheet(
                     if (hasCustomLyrics) {
                         IconButton(
                             onClick = {
-                                lyricsStorage.deleteCustomLyrics(song)
-                                playbackManager.updateLyrics(null)
+                                lyricsStorage.deleteCustomLyrics(targetSong)
+                                if (playbackManager.currentSong?.id == targetSong.id) {
+                                    playbackManager.updateLyrics(null)
+                                }
                                 Toast.makeText(context, context.getString(R.string.lyrics_deleted), Toast.LENGTH_SHORT).show()
                                 onDismiss()
                             },
@@ -429,8 +442,10 @@ fun LyricsEditorSheet(
                         onClick = {
                             val finalContent = if (selectedTab == 1) buildLrcFromSyncLines() else textContent
                             if (finalContent.isNotBlank()) {
-                                lyricsStorage.saveLyrics(song, finalContent)
-                                playbackManager.updateLyrics(finalContent)
+                                lyricsStorage.saveLyrics(targetSong, finalContent)
+                                if (playbackManager.currentSong?.id == targetSong.id) {
+                                    playbackManager.updateLyrics(finalContent)
+                                }
                                 onLyricsSaved(finalContent)
                                 Toast.makeText(context, context.getString(R.string.lyrics_saved), Toast.LENGTH_SHORT).show()
                                 onDismiss()
@@ -648,7 +663,7 @@ fun LyricsEditorSheet(
 
                             OutlinedButton(
                                 onClick = {
-                                    val safeFileName = LyricsStorageManager.getInstance(context).sanitizeForFileName("${song.title}.lrc")
+                                    val safeFileName = LyricsStorageManager.getInstance(context).sanitizeForFileName("${targetSong.title}.lrc")
                                     exportLrcLauncher.launch(safeFileName)
                                 },
                                 modifier = Modifier.weight(1f),
@@ -821,7 +836,18 @@ fun LyricsEditorSheet(
                                                         if (isDarkTheme) Color.White.copy(alpha = 0.2f) else Color.Black.copy(alpha = 0.1f)
                                                     } else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                                     modifier = Modifier.clickable {
-                                                        playbackManager.seekToTimeMs(line.timeMs ?: 0L)
+                                                        val targetMs = line.timeMs ?: 0L
+                                                        if (isTargetSongActive) {
+                                                            playbackManager.seekToTimeMs(targetMs)
+                                                        } else {
+                                                            playbackManager.play(targetSong, fromQueue = true)
+                                                            scope.launch {
+                                                                delay(220)
+                                                                if (playbackManager.currentSong?.id == targetSong.id) {
+                                                                    playbackManager.seekToTimeMs(targetMs)
+                                                                }
+                                                            }
+                                                        }
                                                     }
                                                 ) {
                                                     Text(
@@ -906,6 +932,54 @@ fun LyricsEditorSheet(
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                             ) {
+                                AnimatedVisibility(visible = !isTargetSongActive) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 8.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = sheetCardActiveBg,
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, sheetBorderColor)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.lyrics_editor_track_changed_notice, targetSong.title),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = sheetTextColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Surface(
+                                                onClick = {
+                                                    playbackManager.play(targetSong, fromQueue = true)
+                                                    vibrator?.triggerLightVibration()
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (hasBlurBackground) {
+                                                    if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
+                                                } else MaterialTheme.colorScheme.primary
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.lyrics_editor_return_to_track),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (hasBlurBackground) {
+                                                        if (isDarkTheme) Color.Black else Color.White
+                                                    } else MaterialTheme.colorScheme.onPrimary,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
                                 // Progress & time row
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -956,7 +1030,17 @@ fun LyricsEditorSheet(
                                     onValueChangeFinished = {
                                         val target = scrubPositionMs.coerceIn(0L, totalDurationMs)
                                         currentProgress = target.toFloat() / totalDurationMs.toFloat()
-                                        playbackManager.seekToTimeMs(target)
+                                        if (isTargetSongActive) {
+                                            playbackManager.seekToTimeMs(target)
+                                        } else {
+                                            playbackManager.play(targetSong, fromQueue = true)
+                                            scope.launch {
+                                                delay(220)
+                                                if (playbackManager.currentSong?.id == targetSong.id) {
+                                                    playbackManager.seekToTimeMs(target)
+                                                }
+                                            }
+                                        }
                                         isScrubbing = false
                                     },
                                     valueRange = 0f..totalDurationMs.toFloat(),
@@ -986,7 +1070,18 @@ fun LyricsEditorSheet(
                                     IconButton(
                                         onClick = {
                                             val target = (currentPositionMs - 3000L).coerceAtLeast(0L)
-                                            playbackManager.seekToTimeMs(target)
+                                            currentProgress = target.toFloat() / totalDurationMs.toFloat()
+                                            if (isTargetSongActive) {
+                                                playbackManager.seekToTimeMs(target)
+                                            } else {
+                                                playbackManager.play(targetSong, fromQueue = true)
+                                                scope.launch {
+                                                    delay(220)
+                                                    if (playbackManager.currentSong?.id == targetSong.id) {
+                                                        playbackManager.seekToTimeMs(target)
+                                                    }
+                                                }
+                                            }
                                             vibrator?.triggerLightVibration()
                                         },
                                         modifier = Modifier.size(48.dp)
@@ -1040,7 +1135,13 @@ fun LyricsEditorSheet(
                                     // Play / Pause
                                     IconButton(
                                         onClick = {
-                                            if (isPlaying) playbackManager.pause() else playbackManager.resume()
+                                            if (!isTargetSongActive) {
+                                                playbackManager.play(targetSong, fromQueue = true)
+                                            } else if (isPlaying) {
+                                                playbackManager.pause()
+                                            } else {
+                                                playbackManager.resume()
+                                            }
                                             vibrator?.triggerLightVibration()
                                         },
                                         modifier = Modifier.size(48.dp)

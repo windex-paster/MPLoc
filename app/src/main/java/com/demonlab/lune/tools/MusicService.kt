@@ -1980,12 +1980,15 @@ class MusicService : MediaLibraryService() {
                         Log.d("MusicService", "Found .lrc file: ${lrcFile.absolutePath}")
                         val lrcContent = CharsetUtils.readText(lrcFile)
                         if (lrcContent.isNotBlank()) {
-                            withContext(Dispatchers.Main) {
-                                if (playbackManager.currentSong?.id == song.id) {
-                                    playbackManager.updateLyrics(lrcContent, null)
+                            val (cleanLrc, lrcSource) = LyricsStorageManager.extractSourceAndBody(lrcContent)
+                            if (cleanLrc.isNotBlank()) {
+                                withContext(Dispatchers.Main) {
+                                    if (playbackManager.currentSong?.id == song.id) {
+                                        playbackManager.updateLyrics(cleanLrc, lrcSource)
+                                    }
                                 }
+                                return@launch
                             }
-                            return@launch
                         }
                     } catch (e: Throwable) {
                         e.printStackTrace()
@@ -2072,6 +2075,9 @@ class MusicService : MediaLibraryService() {
             // 4. Cached online lyrics
             val cachedOnline = lyricsStorage.getCachedOnlineLyrics(song)
             if (cachedOnline != null) {
+                if (!lyricsStorage.hasSidecarLrc(song)) {
+                    lyricsStorage.saveSidecarLrc(song, cachedOnline.first, cachedOnline.second)
+                }
                 withContext(Dispatchers.Main) {
                     if (playbackManager.currentSong?.id == song.id) {
                         playbackManager.updateLyrics(cachedOnline.first, cachedOnline.second)

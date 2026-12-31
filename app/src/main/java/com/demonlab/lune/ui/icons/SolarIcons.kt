@@ -1020,16 +1020,22 @@ object SolarIcons {
     val ServiceZvuk: ImageVector by lazy {
         buildIcon("ServiceZvuk",
             PathSpec(
-                "M4.5 6.5H19.5L6.5 17.5H19.5",
+                "M12 2.3C18.5 2.3 21.7 5.5 21.7 12C21.7 18.5 18.5 21.7 12 21.7C5.5 21.7 2.3 18.5 2.3 12C2.3 5.5 5.5 2.3 12 2.3Z",
                 isFilled = false,
                 isStroked = true,
-                strokeWidth = 2.4f
+                strokeWidth = 2.55f
             ),
             PathSpec(
-                "M3 12H7.5M16.5 12H21",
+                "M3.3 6.6C10.8 7.5 16.5 13.2 17.3 20.6",
                 isFilled = false,
                 isStroked = true,
-                strokeWidth = 2.0f
+                strokeWidth = 2.55f
+            ),
+            PathSpec(
+                "M2.4 12.4C7.5 13.1 10.9 16.5 11.6 21.5",
+                isFilled = false,
+                isStroked = true,
+                strokeWidth = 2.55f
             )
         )
     }

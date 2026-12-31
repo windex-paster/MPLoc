@@ -916,4 +916,13 @@
     <string name="lyrics_synced_tag_hint">• Синхронный LRC</string>
     <string name="font_carousel_section">Карусель шрифтов</string>
     <string name="font_carousel_hint">Листайте вверх/вниз — шрифт из центра выбирается автоматически (%1$d шт.)</string>
+    <string name="lyrics_editor_track_changed_notice">Играет другой трек • Сохранится для «%1$s»</string>
+    <string name="lyrics_editor_return_to_track">Вернуть</string>
+    <string name="font_count_badge">%1$d шрифтов</string>
+    <string name="font_reset_all">Сброс</string>
+    <string name="font_custom_section">Свои шрифты</string>
+    <string name="font_import_short">Импорт</string>
+    <string name="font_preview_default_title">Ночной ритм</string>
+    <string name="font_preview_default_artist">MPLoc • Hi-Fi Audio</string>
+    <string name="font_preview_scale_label">Масштаб</string>
 </resources>

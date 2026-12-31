@@ -1,10 +1,18 @@
 package com.demonlab.lune.tools
 
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.util.Locale
 import java.util.regex.Pattern
@@ -163,6 +171,234 @@ class LyricsStorageManager private constructor(private val context: Context) {
         return null
     }
 
+    fun hasSidecarLrc(song: Song): Boolean {
+        if (MurglarBridge.isMurglarSong(song) || song.path.isBlank()) return false
+        return try {
+            val songFile = File(song.path)
+            val parentDir = songFile.parentFile ?: return false
+            val baseName = songFile.nameWithoutExtension
+            if (baseName.isBlank()) return false
+            val lower = File(parentDir, "$baseName.lrc")
+            val upper = File(parentDir, "$baseName.LRC")
+            (lower.exists() && lower.isFile && lower.length() > 0L) ||
+                (upper.exists() && upper.isFile && upper.length() > 0L)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Saves or overwrites a sidecar .lrc file directly in the track's folder.
+     * Uses a 3-tier strategy so it works across Android versions and Scoped Storage:
+     * 1) Direct java.io.File write (overwrites existing .lrc/.LRC or creates .lrc)
+     * 2) Persisted SAF DocumentFile tree write (if the track folder is inside a granted SAF tree)
+     * 3) MediaStore.Files update/insert (API 29+)
+     */
+    fun saveSidecarLrc(song: Song, content: String, source: String? = null): Boolean {
+        if (content.isBlank() || MurglarBridge.isMurglarSong(song) || song.path.isBlank()) {
+            return false
+        }
+        val songFile = File(song.path)
+        val parentDir = songFile.parentFile ?: return false
+        val baseName = songFile.nameWithoutExtension
+        if (baseName.isBlank()) return false
+
+        val cleanBody = extractSourceAndBody(content).first.trim()
+        if (cleanBody.isBlank()) return false
+        val withMeta = ensureMetadataHeaders(cleanBody, song.title, song.artist)
+        val finalContent = if (!source.isNullOrBlank()) {
+            "[source:${source.trim()}]\n$withMeta"
+        } else {
+            withMeta
+        }
+
+        // 1. Direct filesystem write
+        try {
+            if (parentDir.exists() && parentDir.isDirectory) {
+                val lowerFile = File(parentDir, "$baseName.lrc")
+                val upperFile = File(parentDir, "$baseName.LRC")
+                val targetFile = when {
+                    lowerFile.exists() && lowerFile.isFile -> lowerFile
+                    upperFile.exists() && upperFile.isFile -> upperFile
+                    else -> lowerFile
+                }
+                targetFile.writeText(finalContent, Charsets.UTF_8)
+                if (targetFile.exists() && targetFile.length() > 0L) {
+                    Log.d("LyricsStorageManager", "Saved sidecar .lrc directly: ${targetFile.absolutePath}")
+                    return true
+                }
+            }
+        } catch (e: Throwable) {
+            Log.d("LyricsStorageManager", "Direct sidecar .lrc write failed (${e.message}), trying SAF/MediaStore")
+        }
+
+        // 2. SAF DocumentFile tree write
+        if (writeSidecarViaSaf(parentDir.absolutePath, baseName, finalContent)) {
+            return true
+        }
+
+        // 3. MediaStore.Files fallback (Android 10+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (writeSidecarViaMediaStore(parentDir.absolutePath, baseName, finalContent)) {
+                return true
+            }
+        }
+
+        return false
+    }
+
+    private fun resolveTreeUriToFilesystemPath(treeUri: Uri): String? {
+        return try {
+            val docId = DocumentsContract.getTreeDocumentId(treeUri) ?: return null
+            val parts = docId.split(":", limit = 2)
+            if (parts.isEmpty()) return null
+            val volume = parts[0]
+            val rel = parts.getOrNull(1)?.trim('/') ?: ""
+            val root = if (volume.equals("primary", ignoreCase = true)) {
+                Environment.getExternalStorageDirectory().absolutePath
+            } else {
+                "/storage/$volume"
+            }
+            if (rel.isEmpty()) root else "$root/$rel"
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun writeSidecarViaSaf(parentPath: String, baseName: String, content: String): Boolean {
+        return try {
+            val settings = SettingsManager.getInstance(context)
+            val candidateUris = LinkedHashSet<Uri>()
+            settings.musicFolderUri?.let { runCatching { Uri.parse(it) }.getOrNull() }?.let { candidateUris.add(it) }
+            settings.murglarDownloadFolderUri?.let { runCatching { Uri.parse(it) }.getOrNull() }?.let { candidateUris.add(it) }
+            settings.murglarTreeUris.forEach { raw ->
+                runCatching { Uri.parse(raw) }.getOrNull()?.let { candidateUris.add(it) }
+            }
+            context.contentResolver.persistedUriPermissions
+                .filter { it.isWritePermission }
+                .forEach { candidateUris.add(it.uri) }
+
+            val normalizedParent = parentPath.trimEnd('/')
+            for (treeUri in candidateUris) {
+                val treeFsPath = resolveTreeUriToFilesystemPath(treeUri)?.trimEnd('/') ?: continue
+                val matchesExact = normalizedParent.equals(treeFsPath, ignoreCase = true)
+                val matchesChild = normalizedParent.startsWith("$treeFsPath/", ignoreCase = true)
+                if (!matchesExact && !matchesChild) continue
+
+                var currentDir = DocumentFile.fromTreeUri(context, treeUri) ?: continue
+                if (matchesChild) {
+                    val relSegments = normalizedParent.substring(treeFsPath.length + 1)
+                        .split('/')
+                        .filter { it.isNotBlank() }
+                    var foundAll = true
+                    for (segment in relSegments) {
+                        val next = currentDir.findFile(segment)
+                            ?: currentDir.listFiles().firstOrNull { it.isDirectory && it.name.equals(segment, ignoreCase = true) }
+                        if (next == null || !next.isDirectory) {
+                            foundAll = false
+                            break
+                        }
+                        currentDir = next
+                    }
+                    if (!foundAll) continue
+                }
+
+                val existing = currentDir.findFile("$baseName.lrc")
+                    ?: currentDir.findFile("$baseName.LRC")
+                    ?: currentDir.listFiles().firstOrNull {
+                        it.isFile && (it.name.equals("$baseName.lrc", ignoreCase = true))
+                    }
+                val targetDoc = existing
+                    ?: currentDir.createFile("application/octet-stream", "$baseName.lrc")
+                    ?: continue
+
+                context.contentResolver.openOutputStream(targetDoc.uri, "wt")?.use { out ->
+                    out.write(content.toByteArray(Charsets.UTF_8))
+                    out.flush()
+                } ?: continue
+                Log.d("LyricsStorageManager", "Saved sidecar .lrc via SAF: ${targetDoc.uri}")
+                return true
+            }
+            false
+        } catch (e: Throwable) {
+            Log.w("LyricsStorageManager", "SAF sidecar .lrc write failed: ${e.message}")
+            false
+        }
+    }
+
+    private fun writeSidecarViaMediaStore(parentPath: String, baseName: String, content: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        return try {
+            val extRoot = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/')
+            val normalizedParent = parentPath.trimEnd('/')
+            if (!normalizedParent.startsWith("$extRoot/", ignoreCase = true)) return false
+            val relativePath = normalizedParent.substring(extRoot.length + 1).trim('/') + "/"
+            val resolver = context.contentResolver
+            val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+
+            // Try to find and overwrite an existing .lrc file first
+            val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND (${MediaStore.MediaColumns.DISPLAY_NAME} = ? OR ${MediaStore.MediaColumns.DISPLAY_NAME} = ?)"
+            val selectionArgs = arrayOf(relativePath, "$baseName.lrc", "$baseName.LRC")
+            var existingUri: Uri? = null
+            resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                selection,
+                selectionArgs,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val id = cursor.getLong(0)
+                    existingUri = ContentUris.withAppendedId(collection, id)
+                }
+            }
+
+            if (existingUri != null) {
+                val overwritten = runCatching {
+                    resolver.openOutputStream(existingUri!!, "wt")?.use { out ->
+                        out.write(content.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                        true
+                    } ?: false
+                }.getOrDefault(false)
+                if (overwritten) {
+                    Log.d("LyricsStorageManager", "Updated sidecar .lrc via MediaStore: $existingUri")
+                    return true
+                }
+            }
+
+            // Insert new .lrc entry
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "$baseName.lrc")
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val insertedUri = resolver.insert(collection, values) ?: return false
+            try {
+                resolver.openOutputStream(insertedUri, "wt")?.use { out ->
+                    out.write(content.toByteArray(Charsets.UTF_8))
+                    out.flush()
+                } ?: run {
+                    resolver.delete(insertedUri, null, null)
+                    return false
+                }
+                val finalizeValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                resolver.update(insertedUri, finalizeValues, null, null)
+                Log.d("LyricsStorageManager", "Created sidecar .lrc via MediaStore: $insertedUri")
+                true
+            } catch (e: Throwable) {
+                runCatching { resolver.delete(insertedUri, null, null) }
+                false
+            }
+        } catch (e: Throwable) {
+            Log.w("LyricsStorageManager", "MediaStore sidecar .lrc write failed: ${e.message}")
+            false
+        }
+    }
+
     fun saveLyrics(song: Song, content: String): Boolean {
         return try {
             if (!lyricsDir.exists()) lyricsDir.mkdirs()
@@ -177,6 +413,9 @@ class LyricsStorageManager private constructor(private val context: Context) {
             // Save by Artist_Title
             val artistTitleFile = File(lyricsDir, "${sanitizeForFileName("${song.artist}_${song.title}")}.lrc")
             artistTitleFile.writeText(processedContent, Charsets.UTF_8)
+
+            // Also save/update sidecar .lrc in the track's folder
+            saveSidecarLrc(song, processedContent, source = null)
 
             // Trigger auto-sync backup if active
             PlaylistBackupManager(context).triggerAutoSync()
@@ -331,9 +570,36 @@ class LyricsStorageManager private constructor(private val context: Context) {
 
         private val TIME_TAG_REGEX = Regex("[\\[<]\\d{1,2}:\\d{2}[.:]\\d{1,3}[\\]>]")
 
+        fun extractSourceAndBody(raw: String): Pair<String, String?> {
+            val trimmed = raw.trimStart('\uFEFF').trim()
+            if (trimmed.isBlank()) return "" to null
+            val firstLineEnd = trimmed.indexOf('\n')
+            if (firstLineEnd > 0) {
+                val firstLine = trimmed.substring(0, firstLineEnd).trim()
+                if (firstLine.startsWith("[source:", ignoreCase = true) && firstLine.endsWith("]")) {
+                    val source = firstLine.substring(8, firstLine.length - 1).trim()
+                    val body = trimmed.substring(firstLineEnd + 1).trim()
+                    return body to source.ifBlank { null }
+                } else if (firstLine.startsWith("//SOURCE:", ignoreCase = true)) {
+                    val source = firstLine.substring(9).trim()
+                    val body = trimmed.substring(firstLineEnd + 1).trim()
+                    return body to source.ifBlank { null }
+                }
+            }
+            return trimmed to null
+        }
+
         fun stripTimestamps(rawLyrics: String): String {
             return rawLyrics.lines()
-                .filterNot { it.startsWith("[ti:") || it.startsWith("[ar:") || it.startsWith("[al:") || it.startsWith("[by:") || it.startsWith("[offset:") }
+                .filterNot { line ->
+                    val t = line.trimStart()
+                    t.startsWith("[ti:", ignoreCase = true) ||
+                        t.startsWith("[ar:", ignoreCase = true) ||
+                        t.startsWith("[al:", ignoreCase = true) ||
+                        t.startsWith("[by:", ignoreCase = true) ||
+                        t.startsWith("[offset:", ignoreCase = true) ||
+                        t.startsWith("[source:", ignoreCase = true)
+                }
                 .map { line -> TIME_TAG_REGEX.replace(line, "").trim() }
                 .joinToString("\n")
                 .trim()

@@ -1265,6 +1265,9 @@ class PlaybackManager private constructor(private val context: Context) {
                         preferredDisplay == null || cached.second.equals(preferredDisplay, ignoreCase = true)
                     )
                     if (cacheMatchesSource && cached != null) {
+                        if (!storage.hasSidecarLrc(song)) {
+                            storage.saveSidecarLrc(song, cached.first, cached.second)
+                        }
                         withContext(Dispatchers.Main) {
                             if (currentSong?.id == song.id) {
                                 updateLyrics(cached.first, cached.second)
@@ -1281,6 +1284,10 @@ class PlaybackManager private constructor(private val context: Context) {
                 )
                 if (result != null) {
                     storage.saveCachedOnlineLyrics(song, result.lyrics, result.source)
+                    storage.saveSidecarLrc(song, result.lyrics, result.source)
+                    if (isExplicitSourcePick || forceRefresh) {
+                        storage.deleteCustomLyrics(song)
+                    }
                     withContext(Dispatchers.Main) {
                         if (currentSong?.id == song.id) {
                             updateLyrics(result.lyrics, result.source)

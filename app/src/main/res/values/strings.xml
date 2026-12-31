@@ -918,4 +918,13 @@
     <string name="lyrics_synced_tag_hint">• Synced LRC</string>
     <string name="font_carousel_section">Font carousel</string>
     <string name="font_carousel_hint">Scroll up or down — centered font applies automatically (%1$d fonts)</string>
+    <string name="lyrics_editor_track_changed_notice">Another track is playing • Saving for \"%1$s\"</string>
+    <string name="lyrics_editor_return_to_track">Return</string>
+    <string name="font_count_badge">%1$d fonts</string>
+    <string name="font_reset_all">Reset</string>
+    <string name="font_custom_section">Custom fonts</string>
+    <string name="font_import_short">Import</string>
+    <string name="font_preview_default_title">Midnight Rhythm</string>
+    <string name="font_preview_default_artist">MPLoc • Hi-Fi Audio</string>
+    <string name="font_preview_scale_label">Scale</string>
 </resources>

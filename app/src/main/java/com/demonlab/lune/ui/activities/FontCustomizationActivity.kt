@@ -1,5 +1,4 @@
 package com.demonlab.lune.ui.activities
-import com.demonlab.lune.ui.icons.SolarIcons
 
 import android.content.Context
 import android.graphics.Typeface
@@ -12,6 +11,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,9 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,10 +40,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -49,10 +52,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.demonlab.lune.R
 import com.demonlab.lune.tools.PlaybackManager
 import com.demonlab.lune.tools.SettingsManager
+import com.demonlab.lune.tools.Song
 import com.demonlab.lune.ui.components.AppBlurBackdrop
+import com.demonlab.lune.ui.icons.SolarIcons
 import com.demonlab.lune.ui.theme.LuneTheme
 import com.demonlab.lune.ui.theme.fontCaveat
 import com.demonlab.lune.ui.theme.fontComfortaa
@@ -116,7 +122,79 @@ private data class FontWheelChoice(
     val customFileName: String = ""
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class FontStudioPalette(
+    val pageBg: Color,
+    val cardBg: Color,
+    val innerBg: Color,
+    val border: Color,
+    val activePillBg: Color,
+    val activePillFg: Color,
+    val centerFrameBg: Color,
+    val centerFrameBorder: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val accent: Color,
+    val chipBg: Color,
+    val isBlurActive: Boolean
+)
+
+@Composable
+private fun rememberFontStudioPalette(
+    isDarkTheme: Boolean,
+    isBlurActive: Boolean
+): FontStudioPalette {
+    val primary = MaterialTheme.colorScheme.primary
+    return remember(isDarkTheme, isBlurActive, primary) {
+        when {
+            isBlurActive -> FontStudioPalette(
+                pageBg = Color.Transparent,
+                cardBg = if (isDarkTheme) Color.Black.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.24f),
+                innerBg = Color.White.copy(alpha = 0.10f),
+                border = Color.White.copy(alpha = 0.18f),
+                activePillBg = Color.White,
+                activePillFg = Color(0xFF0E0E11),
+                centerFrameBg = Color.White.copy(alpha = 0.16f),
+                centerFrameBorder = Color.White.copy(alpha = 0.38f),
+                textPrimary = Color.White,
+                textSecondary = Color.White.copy(alpha = 0.70f),
+                accent = Color.White,
+                chipBg = Color.White.copy(alpha = 0.13f),
+                isBlurActive = true
+            )
+            isDarkTheme -> FontStudioPalette(
+                pageBg = Color(0xFF000000),
+                cardBg = Color(0xFF111114),
+                innerBg = Color(0xFF19191E),
+                border = Color.White.copy(alpha = 0.08f),
+                activePillBg = Color.White,
+                activePillFg = Color(0xFF0B0B0E),
+                centerFrameBg = Color(0xFF1C1C22),
+                centerFrameBorder = Color.White.copy(alpha = 0.26f),
+                textPrimary = Color(0xFFF6F6F9),
+                textSecondary = Color(0xFF9393A0),
+                accent = Color.White,
+                chipBg = Color(0xFF1B1B20),
+                isBlurActive = false
+            )
+            else -> FontStudioPalette(
+                pageBg = Color(0xFFFFFFFF),
+                cardBg = Color(0xFFF4F5F8),
+                innerBg = Color(0xFFE9EBF0),
+                border = Color.Black.copy(alpha = 0.07f),
+                activePillBg = Color(0xFF121215),
+                activePillFg = Color.White,
+                centerFrameBg = Color(0xFFFFFFFF),
+                centerFrameBorder = Color.Black.copy(alpha = 0.14f),
+                textPrimary = Color(0xFF121215),
+                textSecondary = Color(0xFF6B6B76),
+                accent = Color(0xFF121215),
+                chipBg = Color(0xFFE9EBF0),
+                isBlurActive = false
+            )
+        }
+    }
+}
+
 @Composable
 fun FontCustomizationScreen(
     onBack: () -> Unit,
@@ -133,8 +211,9 @@ fun FontCustomizationScreen(
         2 -> true
         else -> isSystemInDarkTheme()
     }
-    val isBlurEnabled = settingsManager.isBlurEnabled
-    val hasBlurBackground = isBlurEnabled
+    val hasBlurBackground = settingsManager.isBlurEnabled
+    val isBlurActive = hasBlurBackground && currentSong != null
+    val palette = rememberFontStudioPalette(isDarkTheme = isDarkTheme, isBlurActive = isBlurActive)
 
     var importedFonts by remember { mutableStateOf(settingsManager.getImportedFonts()) }
     var fontToDelete by remember { mutableStateOf<File?>(null) }
@@ -145,7 +224,7 @@ fun FontCustomizationScreen(
     val serifName = stringResource(R.string.font_serif)
     val monoName = stringResource(R.string.font_monospace)
     val cursiveName = stringResource(R.string.font_cursive)
-    val customCategory = stringResource(R.string.font_imported_section)
+    val customCategory = stringResource(R.string.font_custom_section)
 
     val allWheelFonts = remember(
         importedFonts,
@@ -192,15 +271,24 @@ fun FontCustomizationScreen(
         }
     }
 
-    val currentFontLabel = remember(settingsManager.fontType, settingsManager.customFontFileName, allWheelFonts) {
+    val currentChoice = remember(settingsManager.fontType, settingsManager.customFontFileName, allWheelFonts) {
         allWheelFonts.firstOrNull { choice ->
             if (choice.id == "custom") {
                 settingsManager.fontType == "custom" && settingsManager.customFontFileName == choice.customFileName
             } else {
                 settingsManager.fontType == choice.id
             }
-        }?.label ?: luneDefaultName
+        } ?: allWheelFonts.first()
     }
+
+    val currentIndex = remember(currentChoice, allWheelFonts) {
+        allWheelFonts.indexOfFirst {
+            it.id == currentChoice.id && it.customFileName == currentChoice.customFileName
+        }.coerceAtLeast(0)
+    }
+
+    val isModifiedFromDefault = settingsManager.fontType != "quicksand" ||
+        abs(settingsManager.fontScale - 1.0f) > 0.005f
 
     val importFontLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -213,7 +301,10 @@ fun FontCustomizationScreen(
                     val ext = safeName.substringAfterLast('.', "").lowercase()
                     val targetName = if (ext in listOf("ttf", "otf", "ttc")) safeName else "$safeName.ttf"
 
-                    val tempFile = File(context.cacheDir, "temp_import_${System.currentTimeMillis()}.${if (ext.isNotEmpty()) ext else "ttf"}")
+                    val tempFile = File(
+                        context.cacheDir,
+                        "temp_import_${System.currentTimeMillis()}.${if (ext.isNotEmpty()) ext else "ttf"}"
+                    )
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         tempFile.outputStream().use { output ->
                             input.copyTo(output)
@@ -237,7 +328,7 @@ fun FontCustomizationScreen(
                             Toast.makeText(context, context.getString(R.string.font_import_invalid), Toast.LENGTH_SHORT).show()
                         }
                     }
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     withContext(Dispatchers.Main) {
                         Toast.makeText(context, context.getString(R.string.font_import_invalid), Toast.LENGTH_SHORT).show()
                     }
@@ -246,7 +337,20 @@ fun FontCustomizationScreen(
         }
     }
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val launchFontPicker: () -> Unit = {
+        importFontLauncher.launch(
+            arrayOf(
+                "font/*",
+                "font/ttf",
+                "font/otf",
+                "application/x-font-ttf",
+                "application/x-font-otf",
+                "application/font-sfnt",
+                "application/octet-stream",
+                "*/*"
+            )
+        )
+    }
 
     AppBlurBackdrop(
         hasBlurBackground = hasBlurBackground,
@@ -254,46 +358,93 @@ fun FontCustomizationScreen(
         currentSong = currentSong
     ) {
         Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            containerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
+            containerColor = palette.pageBg,
             topBar = {
-                LargeTopAppBar(
-                    title = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = onBack,
+                        shape = CircleShape,
+                        color = palette.cardBg,
+                        border = BorderStroke(1.dp, palette.border),
+                        modifier = Modifier
+                            .size(42.dp)
+                            .bounceClick(0.92f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = SolarIcons.ArrowBack,
+                                contentDescription = stringResource(R.string.cd_back),
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            stringResource(R.string.font_customization),
+                            text = stringResource(R.string.font_customization),
+                            fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary
+                            letterSpacing = (-0.3).sp,
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.bounceClick()
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        SolarIcons.ArrowBack,
-                                        contentDescription = stringResource(R.string.cd_back),
-                                        tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
-                                    )
+                        Text(
+                            text = stringResource(R.string.font_count_badge, allWheelFonts.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.textSecondary
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = isModifiedFromDefault,
+                        enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.88f),
+                        exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.88f)
+                    ) {
+                        Surface(
+                            onClick = {
+                                settingsManager.fontType = "quicksand"
+                                settingsManager.customFontFileName = ""
+                                settingsManager.fontScale = 1.0f
+                                if (settingsManager.isHapticVibrationEnabled) {
+                                    vibrator?.triggerLightVibration()
                                 }
+                            },
+                            shape = CircleShape,
+                            color = palette.cardBg,
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier.bounceClick(0.94f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = SolarIcons.Restart,
+                                    contentDescription = stringResource(R.string.font_reset_all),
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.font_reset_all),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textPrimary
+                                )
                             }
                         }
-                    },
-                    scrollBehavior = scrollBehavior,
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
-                        titleContentColor = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.onSurface
-                    )
-                )
+                    }
+                }
             }
         ) { innerPadding ->
             Column(
@@ -301,27 +452,54 @@ fun FontCustomizationScreen(
                     .padding(innerPadding)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                // Section 1: Live Preview
-                SettingsSection(title = stringResource(R.string.font_preview)) {
-                    FontPreviewCard(
-                        hasBlurBackground = hasBlurBackground,
-                        isDarkTheme = isDarkTheme,
-                        currentFontName = currentFontLabel
-                    )
-                }
+                // 1. Hero Typography Specimen Card
+                ModernFontPreviewCard(
+                    choice = currentChoice,
+                    fontScale = settingsManager.fontScale,
+                    currentSong = currentSong,
+                    palette = palette
+                )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                // 2. 3D Vertical Wheel Carousel
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.font_carousel_section),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = palette.chipBg,
+                            border = BorderStroke(1.dp, palette.border)
+                        ) {
+                            Text(
+                                text = "${currentIndex + 1} / ${allWheelFonts.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.textSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
 
-                // Section 2: 3D Vertical Carousel Font Wheel (auto-selects centered font)
-                SettingsSection(title = stringResource(R.string.font_carousel_section)) {
                     FontWheelCarousel(
                         fonts = allWheelFonts,
                         selectedFontType = settingsManager.fontType,
                         selectedCustomFileName = settingsManager.customFontFileName,
-                        hasBlurBackground = hasBlurBackground,
-                        isDarkTheme = isDarkTheme,
+                        palette = palette,
                         onFontCentered = { choice ->
                             if (settingsManager.fontType != choice.id ||
                                 settingsManager.customFontFileName != choice.customFileName
@@ -336,131 +514,43 @@ fun FontCustomizationScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Section 3: Font Size Slider
-                SettingsSection(title = stringResource(R.string.font_size)) {
-                    FontSizeSliderCard(
-                        fontScale = settingsManager.fontScale,
-                        hasBlurBackground = hasBlurBackground,
-                        isDarkTheme = isDarkTheme,
-                        onFontScaleChange = { newScale ->
+                // 3. Modern Font Size Card with Quick Presets + Slider
+                ModernFontSizeCard(
+                    fontScale = settingsManager.fontScale,
+                    palette = palette,
+                    onFontScaleChange = { newScale ->
+                        if (abs(settingsManager.fontScale - newScale) > 0.001f) {
                             settingsManager.fontScale = newScale
-                        },
-                        onResetScale = {
-                            settingsManager.fontScale = 1.0f
-                        }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Section 4: Imported Fonts
-                SettingsSection(title = stringResource(R.string.font_imported_section)) {
-                    if (importedFonts.isEmpty()) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 1.dp),
-                            shape = RoundedCornerShape(24.dp),
-                            color = if (hasBlurBackground) {
-                                if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            },
-                            tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = SolarIcons.FolderOpen,
-                                            contentDescription = null,
-                                            tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(16.dp))
-                                Text(
-                                    text = stringResource(R.string.font_no_imported_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            if (settingsManager.isHapticVibrationEnabled) {
+                                vibrator?.triggerLightVibration()
                             }
                         }
-                    } else {
-                        Column {
-                            importedFonts.forEachIndexed { index, file ->
-                                val position = when {
-                                    importedFonts.size == 1 -> SectionPosition.SINGLE
-                                    index == 0 -> SectionPosition.FIRST
-                                    index == importedFonts.size - 1 -> SectionPosition.LAST
-                                    else -> SectionPosition.MIDDLE
-                                }
-                                val isSelected = (settingsManager.fontType == "custom" && settingsManager.customFontFileName == file.name)
-                                val fontFam = remember(file.name, file.lastModified()) {
-                                    settingsManager.getFontFamilyForFile(file)
-                                }
-
-                                FontPreferenceRow(
-                                    headlineText = file.nameWithoutExtension,
-                                    supportingText = "Aa Bb Gg 123 • ${file.name}",
-                                    icon = SolarIcons.TextFormat,
-                                    fontPreviewFamily = fontFam,
-                                    position = position,
-                                    isSelected = isSelected,
-                                    hasBlurBackground = hasBlurBackground,
-                                    isDarkTheme = isDarkTheme,
-                                    onSelect = {
-                                        settingsManager.fontType = "custom"
-                                        settingsManager.customFontFileName = file.name
-                                    },
-                                    onDelete = {
-                                        fontToDelete = file
-                                    }
-                                )
-                            }
+                    },
+                    onResetScale = {
+                        settingsManager.fontScale = 1.0f
+                        if (settingsManager.isHapticVibrationEnabled) {
+                            vibrator?.triggerLightVibration()
                         }
                     }
-                }
+                )
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Section 4: Import Font Button
-                SettingsSection(title = stringResource(R.string.font_import_button)) {
-                    SettingsPreferenceItem(
-                        headlineText = stringResource(R.string.font_import_button),
-                        supportingText = stringResource(R.string.font_import_desc),
-                        icon = SolarIcons.Add,
-                        position = SectionPosition.SINGLE,
-                        onClick = {
-                            importFontLauncher.launch(
-                                arrayOf(
-                                    "font/*",
-                                    "font/ttf",
-                                    "font/otf",
-                                    "application/x-font-ttf",
-                                    "application/x-font-otf",
-                                    "application/font-sfnt",
-                                    "application/octet-stream",
-                                    "*/*"
-                                )
-                            )
+                // 4. Custom Imported Fonts Card
+                ModernCustomFontsSection(
+                    importedFonts = importedFonts,
+                    selectedFontType = settingsManager.fontType,
+                    selectedCustomFileName = settingsManager.customFontFileName,
+                    settingsManager = settingsManager,
+                    palette = palette,
+                    onImportClick = launchFontPicker,
+                    onSelectFont = { file ->
+                        settingsManager.fontType = "custom"
+                        settingsManager.customFontFileName = file.name
+                        if (settingsManager.isHapticVibrationEnabled) {
+                            vibrator?.triggerLightVibration()
                         }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
+                    },
+                    onDeleteClick = { file -> fontToDelete = file }
+                )
             }
         }
     }
@@ -469,6 +559,10 @@ fun FontCustomizationScreen(
         val target = fontToDelete!!
         AlertDialog(
             onDismissRequest = { fontToDelete = null },
+            containerColor = if (isDarkTheme) Color(0xFF16161A) else Color.White,
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textSecondary,
+            shape = RoundedCornerShape(24.dp),
             title = {
                 Text(
                     text = stringResource(R.string.font_delete_confirm_title),
@@ -500,7 +594,7 @@ fun FontCustomizationScreen(
             },
             dismissButton = {
                 TextButton(onClick = { fontToDelete = null }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(R.string.cancel), color = palette.textSecondary)
                 }
             }
         )
@@ -508,94 +602,184 @@ fun FontCustomizationScreen(
 }
 
 @Composable
-private fun FontPreviewCard(
-    hasBlurBackground: Boolean,
-    isDarkTheme: Boolean,
-    currentFontName: String
+private fun ModernFontPreviewCard(
+    choice: FontWheelChoice,
+    fontScale: Float,
+    currentSong: Song?,
+    palette: FontStudioPalette
 ) {
-    val cardBg = if (hasBlurBackground) {
-        if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-    }
+    val scalePercent = (fontScale * 100).roundToInt()
+    val previewTitle = currentSong?.title?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.font_preview_default_title)
+    val previewArtist = currentSong?.artist?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.font_preview_default_artist)
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 1.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = cardBg,
-        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = palette.cardBg,
+        border = BorderStroke(1.dp, palette.border)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Top badge row: active font pill + category + scale pill
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                    modifier = Modifier.size(36.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = SolarIcons.Visibility,
-                            contentDescription = null,
-                            tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.activePillBg
+                    ) {
+                        Text(
+                            text = choice.label,
+                            fontFamily = choice.fontFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.activePillFg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.innerBg,
+                        border = BorderStroke(1.dp, palette.border)
+                    ) {
+                        Text(
+                            text = choice.category,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    shape = CircleShape,
+                    color = palette.innerBg,
+                    border = BorderStroke(1.dp, palette.border)
+                ) {
                     Text(
-                        text = stringResource(R.string.font_preview),
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "$scalePercent%",
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = currentFontName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.textPrimary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            // Mini-player specimen row with real artwork or stylized Aa monogram
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (currentSong != null) {
+                    AsyncImage(
+                        model = currentSong.coverUrl ?: currentSong.albumArtUri ?: currentSong.uri,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(palette.innerBg)
+                    )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = palette.innerBg,
+                        border = BorderStroke(1.dp, palette.border),
+                        modifier = Modifier.size(54.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Аа",
+                                fontFamily = choice.fontFamily,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary
+                            )
+                        }
+                    }
+                }
 
-            Text(
-                text = "MPLoc Music Player",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
-            )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = previewTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = previewArtist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "Bigflo & Oli • La vraie vie",
-                style = MaterialTheme.typography.titleMedium,
-                color = if (hasBlurBackground) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            HorizontalDivider(
-                color = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
+            // Live sentence sample
             Text(
                 text = stringResource(R.string.font_preview_sample_text),
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (hasBlurBackground) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                lineHeight = 22.sp,
+                color = palette.textPrimary.copy(alpha = 0.88f)
             )
+
+            // Recessed Cyrillic + Latin + Numerals specimen bar
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = palette.innerBg,
+                border = BorderStroke(1.dp, palette.border)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Аа Бб Вв • Aa Bb Cc",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "0123456789",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.textSecondary
+                    )
+                }
+            }
         }
     }
 }
@@ -605,14 +789,13 @@ private fun FontWheelCarousel(
     fonts: List<FontWheelChoice>,
     selectedFontType: String,
     selectedCustomFileName: String,
-    hasBlurBackground: Boolean,
-    isDarkTheme: Boolean,
+    palette: FontStudioPalette,
     onFontCentered: (FontWheelChoice) -> Unit
 ) {
     if (fonts.isEmpty()) return
 
-    val wheelHeight = 290.dp
-    val itemHeight = 56.dp
+    val wheelHeight = 286.dp
+    val itemHeight = 58.dp
     val verticalPad = (wheelHeight - itemHeight) / 2
 
     val currentSelectedIndex = remember(fonts, selectedFontType, selectedCustomFileName) {
@@ -629,7 +812,6 @@ private fun FontWheelCarousel(
     val snapFling = rememberSnapFlingBehavior(lazyListState = wheelState)
     val scope = rememberCoroutineScope()
 
-    // Track whichever item is closest to the exact center of the wheel viewport
     val centeredIndex by remember(fonts.size) {
         derivedStateOf {
             val layoutInfo = wheelState.layoutInfo
@@ -645,7 +827,6 @@ private fun FontWheelCarousel(
         }
     }
 
-    // Automatically select the centered font as the user spins the wheel
     var hasInitialized by remember { mutableStateOf(false) }
     LaunchedEffect(centeredIndex, fonts) {
         if (!hasInitialized) {
@@ -656,14 +837,12 @@ private fun FontWheelCarousel(
         onFontCentered(centeredChoice)
     }
 
-    // Keep wheel synced if user picks or imports a custom font from below
     LaunchedEffect(currentSelectedIndex) {
         if (!wheelState.isScrollInProgress && centeredIndex != currentSelectedIndex) {
             wheelState.animateScrollToItem(currentSelectedIndex)
         }
     }
 
-    // Prevent the outer verticalScroll page from stealing vertical gestures while spinning the wheel
     val wheelNestedScroll = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
@@ -676,42 +855,16 @@ private fun FontWheelCarousel(
         }
     }
 
-    val cardBg = if (hasBlurBackground) {
-        if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-    }
-    val accentColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-    val centerPillBg = if (hasBlurBackground) {
-        Color.White.copy(alpha = 0.16f)
-    } else {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-    }
-    val centerPillBorder = if (hasBlurBackground) {
-        Color.White.copy(alpha = 0.35f)
-    } else {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-    }
-    val fadeEdgeColor = if (hasBlurBackground) {
-        Color.Transparent
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
-    val textColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
-    val subTextColor = if (hasBlurBackground) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
-
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 1.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = cardBg,
-        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = palette.cardBg,
+        border = BorderStroke(1.dp, palette.border)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
@@ -727,8 +880,8 @@ private fun FontWheelCarousel(
                         .fillMaxWidth()
                         .height(itemHeight),
                     shape = RoundedCornerShape(18.dp),
-                    color = centerPillBg,
-                    border = BorderStroke(1.2.dp, centerPillBorder)
+                    color = palette.centerFrameBg,
+                    border = BorderStroke(1.2.dp, palette.centerFrameBorder)
                 ) {}
 
                 LazyColumn(
@@ -761,14 +914,14 @@ private fun FontWheelCarousel(
                                         if (index < centeredIndex) -1.2f else 1.2f
                                     }
                                     val absDist = abs(normDist)
-                                    val s = (1.05f - absDist * 0.23f).coerceIn(0.74f, 1.05f)
+                                    val s = (1.03f - absDist * 0.22f).coerceIn(0.75f, 1.03f)
                                     scaleX = s
                                     scaleY = s
-                                    alpha = (1f - absDist * 0.70f).coerceIn(0.18f, 1f)
+                                    alpha = (1f - absDist * 0.72f).coerceIn(0.18f, 1f)
                                     cameraDistance = 12f * this.density
-                                    rotationX = (-normDist * 40f).coerceIn(-52f, 52f)
+                                    rotationX = (-normDist * 42f).coerceIn(-54f, 54f)
                                 }
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .clickable {
                                     scope.launch {
                                         wheelState.animateScrollToItem(index)
@@ -779,43 +932,73 @@ private fun FontWheelCarousel(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 18.dp),
+                                    .padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    text = choice.label,
-                                    fontFamily = choice.fontFamily,
-                                    fontSize = if (isCenter) 20.sp else 17.sp,
-                                    fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isCenter) textColor else subTextColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
+                                // Subtle active center indicator dot
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (isCenter) 7.dp else 4.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isCenter) palette.accent else palette.textSecondary.copy(alpha = 0.28f)
+                                        )
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Aa Бб",
-                                    fontFamily = choice.fontFamily,
-                                    fontSize = if (isCenter) 15.sp else 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (isCenter) accentColor else subTextColor.copy(alpha = 0.7f)
-                                )
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = choice.label,
+                                        fontFamily = choice.fontFamily,
+                                        fontSize = if (isCenter) 18.sp else 16.sp,
+                                        fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isCenter) palette.textPrimary else palette.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (isCenter) {
+                                        Text(
+                                            text = choice.category,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = palette.textSecondary,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isCenter) palette.innerBg else Color.Transparent,
+                                    border = if (isCenter) BorderStroke(1.dp, palette.border) else null
+                                ) {
+                                    Text(
+                                        text = "Аа Bb",
+                                        fontFamily = choice.fontFamily,
+                                        fontSize = if (isCenter) 14.sp else 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isCenter) palette.textPrimary else palette.textSecondary.copy(alpha = 0.72f),
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // Soft top/bottom fade edge masks for non-blur mode
-                if (!hasBlurBackground) {
+                // Seamless edge gradient masks matching card surface
+                if (!palette.isBlurActive) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .height(54.dp)
+                            .height(58.dp)
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(fadeEdgeColor.copy(alpha = 0.72f), Color.Transparent)
+                                    colors = listOf(palette.cardBg, palette.cardBg.copy(alpha = 0f))
                                 )
                             )
                     )
@@ -823,10 +1006,10 @@ private fun FontWheelCarousel(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .height(54.dp)
+                            .height(58.dp)
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, fadeEdgeColor.copy(alpha = 0.72f))
+                                    colors = listOf(palette.cardBg.copy(alpha = 0f), palette.cardBg)
                                 )
                             )
                     )
@@ -837,128 +1020,193 @@ private fun FontWheelCarousel(
             Text(
                 text = stringResource(R.string.font_carousel_hint, fonts.size),
                 style = MaterialTheme.typography.labelSmall,
-                color = subTextColor
+                color = palette.textSecondary
             )
         }
     }
 }
 
 @Composable
-private fun FontSizeSliderCard(
+private fun ModernFontSizeCard(
     fontScale: Float,
-    hasBlurBackground: Boolean,
-    isDarkTheme: Boolean,
+    palette: FontStudioPalette,
     onFontScaleChange: (Float) -> Unit,
     onResetScale: () -> Unit
 ) {
-    val cardBg = if (hasBlurBackground) {
-        if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-    }
-
     val percentage = (fontScale * 100).roundToInt()
-
-    val sliderState = remember {
-        SliderState(
-            value = fontScale,
-            steps = 9,
-            trackRange = 0.80f..1.30f
-        )
-    }
-
-    LaunchedEffect(fontScale) {
-        if (sliderState.value != fontScale) {
-            sliderState.value = fontScale
-        }
-    }
+    val presets = remember { listOf(0.85f, 1.00f, 1.15f, 1.30f) }
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 1.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = cardBg,
-        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = palette.cardBg,
+        border = BorderStroke(1.dp, palette.border)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Header row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "$percentage%",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                )
-
-                if (percentage != 100) {
-                    TextButton(
-                        onClick = onResetScale,
-                        modifier = Modifier.bounceClick(),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.innerBg,
+                        border = BorderStroke(1.dp, palette.border),
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Icon(
-                            imageVector = SolarIcons.Restart,
-                            contentDescription = stringResource(R.string.font_size_reset),
-                            modifier = Modifier.size(16.dp),
-                            tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = SolarIcons.TextFormat,
+                                contentDescription = null,
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Column {
                         Text(
-                            text = stringResource(R.string.font_size_reset),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                            text = stringResource(R.string.font_size),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = stringResource(R.string.font_preview_scale_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (percentage != 100) {
+                        Surface(
+                            onClick = onResetScale,
+                            shape = CircleShape,
+                            color = palette.innerBg,
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier
+                                .size(32.dp)
+                                .bounceClick(0.92f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = SolarIcons.Restart,
+                                    contentDescription = stringResource(R.string.font_size_reset),
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.activePillBg
+                    ) {
+                        Text(
+                            text = "$percentage%",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.activePillFg,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Slider(
-                state = sliderState,
-                onValueChange = { raw ->
-                    val rounded = (raw * 20).roundToInt() / 20f
-                    onFontScaleChange(rounded.coerceIn(0.80f, 1.30f))
-                },
+            // Quick size presets segmented bar
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                colors = SliderDefaults.colors(
-                    thumbColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                    activeTrackColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = if (hasBlurBackground) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant,
-                    activeTickColor = if (hasBlurBackground) Color.Black.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onPrimary,
-                    inactiveTickColor = if (hasBlurBackground) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            )
+                shape = RoundedCornerShape(16.dp),
+                color = palette.innerBg,
+                border = BorderStroke(1.dp, palette.border)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    presets.forEach { preset ->
+                        val isSelected = abs(fontScale - preset) < 0.025f
+                        val bg by animateColorAsState(
+                            targetValue = if (isSelected) palette.activePillBg else Color.Transparent,
+                            animationSpec = tween(180),
+                            label = "presetBg"
+                        )
+                        val fg by animateColorAsState(
+                            targetValue = if (isSelected) palette.activePillFg else palette.textSecondary,
+                            animationSpec = tween(180),
+                            label = "presetFg"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(bg)
+                                .clickable { onFontScaleChange(preset) }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${(preset * 100).roundToInt()}%",
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = fg
+                            )
+                        }
+                    }
+                }
+            }
 
+            // Fine-tune slider
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "80% (A)",
+                    text = "A",
                     fontSize = 12.sp,
-                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textSecondary
+                )
+                Slider(
+                    value = fontScale.coerceIn(0.80f, 1.30f),
+                    onValueChange = { raw ->
+                        val snapped = (raw * 20f).roundToInt() / 20f
+                        onFontScaleChange(snapped.coerceIn(0.80f, 1.30f))
+                    },
+                    valueRange = 0.80f..1.30f,
+                    steps = 9,
+                    modifier = Modifier.weight(1f),
+                    colors = SliderDefaults.colors(
+                        thumbColor = palette.accent,
+                        activeTrackColor = palette.accent,
+                        inactiveTrackColor = palette.innerBg,
+                        activeTickColor = palette.activePillFg.copy(alpha = 0.45f),
+                        inactiveTickColor = palette.textSecondary.copy(alpha = 0.35f)
+                    )
                 )
                 Text(
-                    text = "100%",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "130% (A)",
-                    fontSize = 17.sp,
+                    text = "A",
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = palette.textPrimary
                 )
             }
         }
@@ -966,106 +1214,209 @@ private fun FontSizeSliderCard(
 }
 
 @Composable
-private fun FontPreferenceRow(
-    headlineText: String,
-    supportingText: String,
-    icon: ImageVector,
-    fontPreviewFamily: FontFamily,
-    position: SectionPosition,
-    isSelected: Boolean,
-    hasBlurBackground: Boolean,
-    isDarkTheme: Boolean,
-    onSelect: () -> Unit,
-    onDelete: (() -> Unit)? = null
+private fun ModernCustomFontsSection(
+    importedFonts: List<File>,
+    selectedFontType: String,
+    selectedCustomFileName: String,
+    settingsManager: SettingsManager,
+    palette: FontStudioPalette,
+    onImportClick: () -> Unit,
+    onSelectFont: (File) -> Unit,
+    onDeleteClick: (File) -> Unit
 ) {
-    val shape = when (position) {
-        SectionPosition.FIRST -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-        SectionPosition.MIDDLE -> RoundedCornerShape(4.dp)
-        SectionPosition.LAST -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
-        SectionPosition.SINGLE -> RoundedCornerShape(28.dp)
-    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Section header with integrated Import button
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.font_custom_section),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = palette.textPrimary
+            )
 
-    val cardBg = if (hasBlurBackground) {
-        if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-    }
-
-    val iconBg = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-    val iconTint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
-    val headlineColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
-    val supportingColor = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 1.dp)
-            .clip(shape)
-            .bounceClick()
-            .clickable(onClick = onSelect),
-        shape = shape,
-        color = cardBg,
-        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
-    ) {
-        ListItem(
-            supportingContent = {
-                Text(
-                    text = supportingText,
-                    color = supportingColor,
-                    fontFamily = fontPreviewFamily,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            leadingContent = {
-                Surface(
-                    shape = CircleShape,
-                    color = iconBg,
-                    modifier = Modifier.size(40.dp)
+            Surface(
+                onClick = onImportClick,
+                shape = CircleShape,
+                color = palette.activePillBg,
+                modifier = Modifier.bounceClick(0.94f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = SolarIcons.Add,
+                        contentDescription = null,
+                        tint = palette.activePillFg,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.font_import_short),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.activePillFg
+                    )
                 }
-            },
-            trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (onDelete != null) {
-                        IconButton(
-                            onClick = onDelete,
-                            modifier = Modifier.bounceClick()
-                        ) {
+            }
+        }
+
+        if (importedFonts.isEmpty()) {
+            Surface(
+                onClick = onImportClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bounceClick(0.98f),
+                shape = RoundedCornerShape(24.dp),
+                color = palette.cardBg,
+                border = BorderStroke(1.dp, palette.border)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.innerBg,
+                        border = BorderStroke(1.dp, palette.border),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = SolarIcons.Delete,
-                                contentDescription = stringResource(R.string.delete),
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(22.dp)
+                                imageVector = SolarIcons.Upload,
+                                contentDescription = null,
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
-                    RadioButton(
-                        selected = isSelected,
-                        onClick = onSelect,
-                        colors = RadioButtonDefaults.colors(
-                            selectedColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                            unselectedColor = if (hasBlurBackground) Color.White.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.font_import_button),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.textPrimary
                         )
-                    )
+                        Text(
+                            text = stringResource(R.string.font_import_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                    }
                 }
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-        ) {
-            Text(
-                text = headlineText,
-                color = headlineColor,
-                fontFamily = fontPreviewFamily,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
-            )
+            }
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = palette.cardBg,
+                border = BorderStroke(1.dp, palette.border)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    importedFonts.forEachIndexed { index, file ->
+                        val isSelected = selectedFontType == "custom" && selectedCustomFileName == file.name
+                        val fontFam = remember(file.name, file.lastModified()) {
+                            settingsManager.getFontFamilyForFile(file)
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectFont(file) }
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(13.dp),
+                                color = if (isSelected) palette.activePillBg else palette.innerBg,
+                                border = if (isSelected) null else BorderStroke(1.dp, palette.border),
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "Aa",
+                                        fontFamily = fontFam,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelected) palette.activePillFg else palette.textPrimary
+                                    )
+                                }
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = file.nameWithoutExtension,
+                                    fontFamily = fontFam,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = file.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            if (isSelected) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = palette.activePillBg,
+                                    modifier = Modifier.size(26.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = SolarIcons.Check,
+                                            contentDescription = null,
+                                            tint = palette.activePillFg,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Surface(
+                                onClick = { onDeleteClick(file) },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .bounceClick(0.92f)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = SolarIcons.Delete,
+                                        contentDescription = stringResource(R.string.delete),
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (index < importedFonts.lastIndex) {
+                            HorizontalDivider(
+                                color = palette.border,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1095,7 +1446,7 @@ private fun isValidFont(file: File): Boolean {
             val header = ByteArray(4)
             if (input.read(header) != 4) return false
             val isTrueType = (header[0] == 0.toByte() && header[1] == 1.toByte() && header[2] == 0.toByte() && header[3] == 0.toByte()) ||
-                    (header[0] == 't'.code.toByte() && header[1] == 'r'.code.toByte() && header[2] == 'u'.code.toByte() && header[3] == 'e'.code.toByte())
+                (header[0] == 't'.code.toByte() && header[1] == 'r'.code.toByte() && header[2] == 'u'.code.toByte() && header[3] == 'e'.code.toByte())
             val isOpenType = header[0] == 'O'.code.toByte() && header[1] == 'T'.code.toByte() && header[2] == 'T'.code.toByte() && header[3] == 'O'.code.toByte()
             val isTtc = header[0] == 't'.code.toByte() && header[1] == 't'.code.toByte() && header[2] == 'c'.code.toByte() && header[3] == 'f'.code.toByte()
             val isWoff = header[0] == 'w'.code.toByte() && header[1] == 'O'.code.toByte() && header[2] == 'F'.code.toByte() && header[3] == 'F'.code.toByte()
