@@ -892,4 +892,15 @@
     <string name="auto_sync_plain_banner_hint">Обычный текст • Нажми «Автосинхронизация» для таймингов</string>
     <string name="landscape_show_lyrics">Текст</string>
     <string name="landscape_show_controls">Управление</string>
+    <string name="lyrics_source_menu_title">Источник и синхронизация</string>
+    <string name="lyrics_source_local">Текст</string>
+    <string name="lyrics_source_vocal">Вокал</string>
+    <string name="lyrics_offline_vocal_sync">Офлайн-анализ вокала в аудио</string>
+    <string name="lyrics_offline_vocal_sync_desc">Анализирует голос прямо в аудиофайле без интернета</string>
+    <string name="lyrics_smart_auto_sync">Умная автосинхронизация (Сеть + Вокал)</string>
+    <string name="lyrics_smart_auto_sync_desc">Сначала ищет точный LRC онлайн, затем анализирует вокал</string>
+    <string name="lyrics_refresh_online">Обновить из онлайн-баз</string>
+    <string name="lyrics_refresh_online_desc">Повторный поиск в LRCLIB, Яндекс Музыке и Genius</string>
+    <string name="lyrics_strip_to_plain">Сбросить тайминги</string>
+    <string name="lyrics_strip_to_plain_desc">Вернуть обычный текст, чтобы синхронизировать заново</string>
 </resources>

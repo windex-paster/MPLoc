@@ -52,6 +52,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun CoverLyricsView(
     song: Song,
@@ -110,6 +111,7 @@ fun CoverLyricsView(
     var showOffsetControl by remember { mutableStateOf(false) }
     var showLyricsEditor by remember { mutableStateOf(false) }
     var showShareCardSheet by remember { mutableStateOf(false) }
+    var showSourceMenu by remember { mutableStateOf(false) }
     var shareCardInitialIndices by remember(song.id) { mutableStateOf<Set<Int>>(emptySet()) }
     var isAutoSyncing by remember(song.id) { mutableStateOf(false) }
     var autoSyncStageRes by remember(song.id) { mutableIntStateOf(R.string.auto_sync_analyzing_audio) }
@@ -232,8 +234,61 @@ fun CoverLyricsView(
         }
     }
 
+    val runAutoSync: (Boolean) -> Unit = { allowOnlineLookup ->
+        if (!isAutoSyncing) {
+            if (rawLyrics.isNullOrBlank() && !allowOnlineLookup) {
+                Toast.makeText(context, context.getString(R.string.auto_sync_failed), Toast.LENGTH_SHORT).show()
+            } else {
+                isAutoSyncing = true
+                autoSyncProgress = 0.05f
+                autoSyncStageRes = if (allowOnlineLookup) {
+                    R.string.auto_sync_searching_online
+                } else {
+                    R.string.auto_sync_analyzing_audio
+                }
+                scope.launch {
+                    try {
+                        val res = AutoLyricsSyncEngine.autoSync(
+                            context = context,
+                            song = song,
+                            rawInputLyrics = rawLyrics,
+                            allowOnlineLookup = allowOnlineLookup,
+                            onProgress = { st, pr ->
+                                autoSyncStageRes = st
+                                autoSyncProgress = pr
+                            }
+                        )
+                        if (res != null && res.lrc.isNotBlank()) {
+                            val resolvedSource = res.sourceName ?: context.getString(R.string.lyrics_source_vocal)
+                            lyricsStorage.saveLyrics(song, res.lrc)
+                            playbackManager.updateLyrics(res.lrc, source = resolvedSource)
+                            vibrator?.triggerLightVibration()
+                            val msg = when (res.method) {
+                                AutoSyncMethod.ONLINE_MATCH ->
+                                    context.getString(R.string.auto_sync_done_online, res.sourceName ?: "LRCLIB")
+                                AutoSyncMethod.AUDIO_VOCAL_ANALYSIS ->
+                                    context.getString(R.string.auto_sync_done_audio)
+                                AutoSyncMethod.SYLLABLE_ESTIMATE ->
+                                    context.getString(R.string.auto_sync_done_estimate)
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(context, context.getString(R.string.auto_sync_failed), Toast.LENGTH_SHORT).show()
+                        }
+                    } finally {
+                        isAutoSyncing = false
+                        autoSyncProgress = 0f
+                    }
+                }
+            }
+        }
+    }
+
+    val displayedSourceLabel = lyricsSource?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.lyrics_source_local)
+
     Column(modifier = modifier.fillMaxSize()) {
-        // Unified top controls row (matches user screenshot: Align | Sync Tune, then Edit squircle; NO 1x, NO OpenInFull)
+        // Unified top controls row: Clickable source pill on left; Align|Tune, compact Auto-Sync, circular Share & Edit on right
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -241,26 +296,51 @@ fun CoverLyricsView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!lyricsSource.isNullOrBlank() && !rawLyrics.isNullOrBlank()) {
+            if (!rawLyrics.isNullOrBlank()) {
                 Surface(
                     shape = CircleShape,
                     color = controlBg,
-                    border = BorderStroke(1.dp, controlBorder)
+                    border = BorderStroke(1.dp, controlBorder),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .height(38.dp)
+                        .bounceClick(0.94f)
+                        .clip(CircleShape)
+                        .clickable {
+                            showSourceMenu = true
+                            vibrator?.triggerLightVibration()
+                        }
                 ) {
-                    Text(
-                        text = lyricsSource,
-                        color = inactiveTextColor,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(start = 12.dp, end = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = displayedSourceLabel,
+                            color = if (useDarkChrome) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Icon(
+                            imageVector = SolarIcons.ChevronDown,
+                            contentDescription = stringResource(R.string.lyrics_source_menu_title),
+                            tint = inactiveTextColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
                 }
             } else {
                 Spacer(modifier = Modifier.width(1.dp))
             }
 
+            Spacer(modifier = Modifier.width(8.dp))
+
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Divided pill: Align | Sync offset
@@ -284,7 +364,7 @@ fun CoverLyricsView(
                                     settingsManager.lyricsTextAlignment = next
                                     vibrator?.triggerLightVibration()
                                 }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 9.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -317,7 +397,7 @@ fun CoverLyricsView(
                                     showOffsetControl = !showOffsetControl
                                     vibrator?.triggerLightVibration()
                                 }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 9.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -330,16 +410,50 @@ fun CoverLyricsView(
                     }
                 }
 
-                // Share quote card button
+                // Compact circular Auto-Sync button for unsynced plain lyrics
+                if (!rawLyrics.isNullOrBlank() && !hasSyncedTimestamps) {
+                    Surface(
+                        shape = CircleShape,
+                        color = activeAccent.copy(alpha = if (useDarkChrome) 0.22f else 0.16f),
+                        border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .size(38.dp)
+                            .bounceClick(0.92f)
+                            .clip(CircleShape)
+                            .clickable(enabled = !isAutoSyncing) {
+                                vibrator?.triggerLightVibration()
+                                runAutoSync(true)
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (isAutoSyncing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = activeAccent
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = SolarIcons.Sparkles,
+                                    contentDescription = stringResource(R.string.auto_sync_lyrics),
+                                    tint = activeAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Circular Share quote card button
                 if (!rawLyrics.isNullOrBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CircleShape,
                         color = controlBg,
                         border = BorderStroke(1.dp, controlBorder),
                         modifier = Modifier
                             .size(38.dp)
                             .bounceClick(0.92f)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(CircleShape)
                             .clickable {
                                 shareCardInitialIndices = if (hasSyncedTimestamps && activeIndex >= 0) {
                                     setOf(activeIndex)
@@ -361,9 +475,9 @@ fun CoverLyricsView(
                     }
                 }
 
-                // Adjacent squircle button: Edit lyrics
+                // Circular Edit lyrics button
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = CircleShape,
                     color = if (showLyricsEditor) {
                         if (useDarkChrome) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primaryContainer
                     } else controlBg,
@@ -371,7 +485,7 @@ fun CoverLyricsView(
                     modifier = Modifier
                         .size(38.dp)
                         .bounceClick(0.92f)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(CircleShape)
                         .clickable {
                             showLyricsEditor = true
                             vibrator?.triggerLightVibration()
@@ -386,6 +500,50 @@ fun CoverLyricsView(
                         )
                     }
                 }
+            }
+        }
+
+        // Compact live progress strip shown only while auto-sync / offline vocal analysis is running
+        AnimatedVisibility(
+            visible = isAutoSyncing,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(12.dp),
+                        strokeWidth = 1.8.dp,
+                        color = activeAccent
+                    )
+                    Text(
+                        text = stringResource(autoSyncStageRes),
+                        color = inactiveTextColor,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                LinearProgressIndicator(
+                    progress = { autoSyncProgress.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(CircleShape),
+                    color = activeAccent,
+                    trackColor = controlBorder
+                )
             }
         }
 
@@ -507,182 +665,66 @@ fun CoverLyricsView(
                     )
                 }
             } else if (!rawLyrics.isNullOrBlank() && !hasSyncedTimestamps) {
-                // Case 2: Plain (unsynced) lyrics + One-Tap Auto-Sync
+                // Case 2: Plain (unsynced) lyrics (compact Auto-Sync button lives in the top toolbar)
                 val displayLines = remember(rawLyrics) {
                     rawLyrics.lines()
                         .map { TIME_TAG_PATTERN.matcher(it).replaceAll("").trim() }
                         .filterNot { it.startsWith("[ti:") || it.startsWith("[ar:") || it.startsWith("[al:") || it.startsWith("[by:") || it.startsWith("[offset:") || it.startsWith("[source:") }
                 }
 
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = controlBg,
-                        border = BorderStroke(1.dp, controlBorder),
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0.00f to Color.Transparent,
+                                    0.10f to Color.Black,
+                                    0.90f to Color.Black,
+                                    1.00f to Color.Transparent
+                                ),
+                                blendMode = BlendMode.DstIn
+                            )
+                        }
+                        .verticalScroll(rememberScrollState()),
+                    contentAlignment = if (displayLines.size < 10) currentContentAlignment else Alignment.TopCenter
+                ) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 8.dp)
+                            .padding(top = 24.dp, bottom = 48.dp, start = 10.dp, end = 10.dp),
+                        horizontalAlignment = currentHorizontalAlignment
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                        displayLines.forEachIndexed { lineIdx, line ->
+                            if (line.isBlank()) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                            } else {
                                 Text(
-                                    text = if (isAutoSyncing) stringResource(autoSyncStageRes)
-                                    else stringResource(R.string.auto_sync_plain_banner_hint),
-                                    color = inactiveTextColor,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Surface(
-                                    onClick = {
-                                        if (!isAutoSyncing) {
-                                            isAutoSyncing = true
-                                            autoSyncProgress = 0.05f
-                                            autoSyncStageRes = R.string.auto_sync_searching_online
-                                            scope.launch {
-                                                try {
-                                                    val res = AutoLyricsSyncEngine.autoSync(
-                                                        context = context,
-                                                        song = song,
-                                                        rawInputLyrics = rawLyrics,
-                                                        allowOnlineLookup = true,
-                                                        onProgress = { st, pr ->
-                                                            autoSyncStageRes = st
-                                                            autoSyncProgress = pr
-                                                        }
-                                                    )
-                                                    if (res != null && res.lrc.isNotBlank()) {
-                                                        lyricsStorage.saveLyrics(song, res.lrc)
-                                                        playbackManager.updateLyrics(res.lrc, source = res.sourceName)
-                                                        vibrator?.triggerLightVibration()
-                                                        val msg = when (res.method) {
-                                                            AutoSyncMethod.ONLINE_MATCH ->
-                                                                context.getString(R.string.auto_sync_done_online, res.sourceName ?: "LRCLIB")
-                                                            AutoSyncMethod.AUDIO_VOCAL_ANALYSIS ->
-                                                                context.getString(R.string.auto_sync_done_audio)
-                                                            AutoSyncMethod.SYLLABLE_ESTIMATE ->
-                                                                context.getString(R.string.auto_sync_done_estimate)
-                                                        }
-                                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                                    }
-                                                } finally {
-                                                    isAutoSyncing = false
-                                                    autoSyncProgress = 0f
-                                                }
-                                            }
-                                        }
-                                    },
-                                    enabled = !isAutoSyncing,
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = activeAccent.copy(alpha = 0.18f),
-                                    border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.45f)),
-                                    modifier = Modifier.bounceClick(0.95f)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        if (isAutoSyncing) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(13.dp),
-                                                strokeWidth = 2.dp,
-                                                color = activeAccent
-                                            )
-                                        } else {
-                                            Icon(
-                                                imageVector = SolarIcons.Sparkles,
-                                                contentDescription = null,
-                                                tint = activeAccent,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                        Text(
-                                            text = stringResource(R.string.auto_sync_lyrics),
-                                            color = activeTextColor,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                            AnimatedVisibility(visible = isAutoSyncing) {
-                                LinearProgressIndicator(
-                                    progress = { autoSyncProgress.coerceIn(0f, 1f) },
+                                    text = line,
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontSize = lyricFontSp,
+                                        lineHeight = lyricLineHeightSp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = currentTextAlign,
+                                        shadow = textShadow
+                                    ),
+                                    color = activeTextColor,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 8.dp)
-                                        .height(3.dp)
-                                        .clip(CircleShape),
-                                    color = activeAccent,
-                                    trackColor = controlBorder
+                                        .combinedClickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = {},
+                                            onLongClick = {
+                                                shareCardInitialIndices = setOf(lineIdx)
+                                                showShareCardSheet = true
+                                                vibrator?.triggerLightVibration()
+                                            }
+                                        )
+                                        .padding(vertical = 5.dp)
                                 )
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0.00f to Color.Transparent,
-                                        0.10f to Color.Black,
-                                        0.90f to Color.Black,
-                                        1.00f to Color.Transparent
-                                    ),
-                                    blendMode = BlendMode.DstIn
-                                )
-                            }
-                            .verticalScroll(rememberScrollState()),
-                        contentAlignment = if (displayLines.size < 10) currentContentAlignment else Alignment.TopCenter
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 24.dp, bottom = 48.dp, start = 10.dp, end = 10.dp),
-                            horizontalAlignment = currentHorizontalAlignment
-                        ) {
-                            displayLines.forEachIndexed { lineIdx, line ->
-                                if (line.isBlank()) {
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                } else {
-                                    Text(
-                                        text = line,
-                                        style = MaterialTheme.typography.headlineSmall.copy(
-                                            fontSize = lyricFontSp,
-                                            lineHeight = lyricLineHeightSp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textAlign = currentTextAlign,
-                                            shadow = textShadow
-                                        ),
-                                        color = activeTextColor,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .combinedClickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                onClick = {},
-                                                onLongClick = {
-                                                    shareCardInitialIndices = setOf(lineIdx)
-                                                    showShareCardSheet = true
-                                                    vibrator?.triggerLightVibration()
-                                                }
-                                            )
-                                            .padding(vertical = 5.dp)
-                                    )
-                                }
                             }
                         }
                     }
@@ -1111,4 +1153,217 @@ fun CoverLyricsView(
             onDismiss = { showShareCardSheet = false }
         )
     }
+
+    if (showSourceMenu) {
+        val sheetBg = if (useDarkChrome) Color(0xFF141416) else MaterialTheme.colorScheme.surface
+        val sheetOnSurface = if (useDarkChrome) Color.White else MaterialTheme.colorScheme.onSurface
+        val sheetSubText = if (useDarkChrome) Color.White.copy(alpha = 0.62f) else MaterialTheme.colorScheme.onSurfaceVariant
+        val sheetCardBg = if (useDarkChrome) Color(0xFF1D1D21) else MaterialTheme.colorScheme.surfaceContainerLow
+        val sheetCardBorder = if (useDarkChrome) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+
+        ModalBottomSheet(
+            onDismissRequest = { showSourceMenu = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = sheetBg,
+            contentColor = sheetOnSurface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = { BottomSheetDefaults.DragHandle(color = sheetSubText.copy(alpha = 0.4f)) }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.lyrics_source_menu_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = sheetOnSurface
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = activeAccent.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.35f))
+                    ) {
+                        Text(
+                            text = displayedSourceLabel,
+                            color = activeAccent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                // 1. Offline vocal analysis in audio (primary requested action)
+                LyricsSourceMenuItem(
+                    icon = SolarIcons.Mic,
+                    title = stringResource(R.string.lyrics_offline_vocal_sync),
+                    subtitle = stringResource(R.string.lyrics_offline_vocal_sync_desc),
+                    accentColor = activeAccent,
+                    highlighted = true,
+                    cardBg = sheetCardBg,
+                    cardBorder = sheetCardBorder,
+                    titleColor = sheetOnSurface,
+                    subtitleColor = sheetSubText,
+                    enabled = !isAutoSyncing,
+                    onClick = {
+                        showSourceMenu = false
+                        vibrator?.triggerLightVibration()
+                        runAutoSync(false)
+                    }
+                )
+
+                // 2. Smart auto-sync (Online + Vocal fallback)
+                LyricsSourceMenuItem(
+                    icon = SolarIcons.Sparkles,
+                    title = stringResource(R.string.lyrics_smart_auto_sync),
+                    subtitle = stringResource(R.string.lyrics_smart_auto_sync_desc),
+                    accentColor = activeAccent,
+                    highlighted = false,
+                    cardBg = sheetCardBg,
+                    cardBorder = sheetCardBorder,
+                    titleColor = sheetOnSurface,
+                    subtitleColor = sheetSubText,
+                    enabled = !isAutoSyncing,
+                    onClick = {
+                        showSourceMenu = false
+                        vibrator?.triggerLightVibration()
+                        runAutoSync(true)
+                    }
+                )
+
+                // 3. Refresh from online databases (LRCLIB, Yandex Music, Genius)
+                LyricsSourceMenuItem(
+                    icon = SolarIcons.Refresh,
+                    title = stringResource(R.string.lyrics_refresh_online),
+                    subtitle = stringResource(R.string.lyrics_refresh_online_desc),
+                    accentColor = sheetOnSurface,
+                    highlighted = false,
+                    cardBg = sheetCardBg,
+                    cardBorder = sheetCardBorder,
+                    titleColor = sheetOnSurface,
+                    subtitleColor = sheetSubText,
+                    enabled = !isAutoSyncing,
+                    onClick = {
+                        showSourceMenu = false
+                        vibrator?.triggerLightVibration()
+                        playbackManager.fetchOnlineLyrics(song, forceRefresh = true)
+                    }
+                )
+
+                // 4. Strip timings back to plain text (only when currently synced)
+                if (hasSyncedTimestamps) {
+                    LyricsSourceMenuItem(
+                        icon = SolarIcons.Close,
+                        title = stringResource(R.string.lyrics_strip_to_plain),
+                        subtitle = stringResource(R.string.lyrics_strip_to_plain_desc),
+                        accentColor = Color(0xFFFF6B6B),
+                        highlighted = false,
+                        cardBg = sheetCardBg,
+                        cardBorder = sheetCardBorder,
+                        titleColor = sheetOnSurface,
+                        subtitleColor = sheetSubText,
+                        enabled = !isAutoSyncing,
+                        onClick = {
+                            showSourceMenu = false
+                            val stripped = LyricsStorageManager.stripTimestamps(rawLyrics.orEmpty())
+                            if (stripped.isNotBlank()) {
+                                lyricsStorage.saveLyrics(song, stripped)
+                                playbackManager.updateLyrics(
+                                    stripped,
+                                    source = context.getString(R.string.lyrics_source_local)
+                                )
+                                vibrator?.triggerLightVibration()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
 }
+
+@Composable
+private fun LyricsSourceMenuItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    accentColor: Color,
+    highlighted: Boolean,
+    cardBg: Color,
+    cardBorder: Color,
+    titleColor: Color,
+    subtitleColor: Color,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(18.dp),
+        color = if (highlighted) accentColor.copy(alpha = 0.14f) else cardBg,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (highlighted) accentColor.copy(alpha = 0.42f) else cardBorder
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bounceClick(0.97f)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(accentColor.copy(alpha = if (highlighted) 0.22f else 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    color = titleColor,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    color = subtitleColor,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+

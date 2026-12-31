@@ -2751,7 +2751,7 @@ fun MainScreen(
 
         // Mini Player
 
-        // Bottom Controls (Unified Floating Dock: Mini Player + Compact Nav Bar)
+        // Bottom Controls (Unified Floating Dock OR Separated Liquid Glass Capsules)
         val isMiniPlayerVisible = expansionProgress < 1f || isPlayerDragging
         if (isMiniPlayerVisible) {
             val miniAlpha = (1f - (expansionProgress * 2.2f)).coerceIn(0f, 1f)
@@ -2764,195 +2764,228 @@ fun MainScreen(
             val miniCoverPalette = if (isCapsuleMiniStyle && backdropSong != null) {
                 com.demonlab.lune.ui.player.rememberCoverPalette(song = backdropSong, isDarkTheme = isDarkThemeMini)
             } else null
-            val dockShape = if (isCapsuleMiniStyle) RoundedCornerShape(36.dp) else RoundedCornerShape(28.dp)
-            val dockBgColor = when {
-                isCapsuleMiniStyle -> if (isDarkThemeMini) Color(0xFF101014).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.84f)
-                hasBlurBackgroundMini -> if (isDarkThemeMini) Color(0xFF141416).copy(alpha = 0.72f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
-                isDarkThemeMini -> Color(0xFF141416)
-                else -> MaterialTheme.colorScheme.surfaceContainerHigh
-            }
-            val dockBorder = when {
-                isCapsuleMiniStyle -> {
-                    val glowTint = miniCoverPalette?.primary ?: MaterialTheme.colorScheme.primary
-                    BorderStroke(
-                        width = 1.2.dp,
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                glowTint.copy(alpha = if (isDarkThemeMini) 0.58f else 0.45f),
-                                Color.White.copy(alpha = if (isDarkThemeMini) 0.28f else 0.55f),
-                                (miniCoverPalette?.secondary ?: glowTint).copy(alpha = if (isDarkThemeMini) 0.52f else 0.40f)
-                            )
-                        )
-                    )
-                }
-                hasBlurBackgroundMini || isDarkThemeMini -> BorderStroke(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.22f),
-                            Color.White.copy(alpha = 0.06f)
-                        )
-                    )
-                )
-                else -> BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                )
-            }
-            val dockDividerColor = if (hasBlurBackgroundMini || isDarkThemeMini) {
-                Color.White.copy(alpha = 0.10f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-            }
             val visualizerDataState = playbackManager.visualizerData.collectAsState()
 
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(
-                        start = if (isCapsuleMiniStyle) 20.dp else 16.dp,
-                        end = if (isCapsuleMiniStyle) 20.dp else 16.dp,
-                        bottom = bottomInset + if (isCapsuleMiniStyle) 12.dp else 8.dp
+            if (isCapsuleMiniStyle) {
+                // Liquid Glass Mode: Two separated concentric frosted glass pills (Miniplayer pill + Nav pill)
+                val pillShape = CircleShape
+                val glassBgColor = if (isDarkThemeMini) {
+                    Color(0xFF141418).copy(alpha = 0.62f)
+                } else {
+                    Color.White.copy(alpha = 0.72f)
+                }
+                val glowTint = miniCoverPalette?.primary ?: MaterialTheme.colorScheme.primary
+                val glassRimBorder = BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = if (isDarkThemeMini) {
+                            listOf(
+                                Color.White.copy(alpha = 0.34f),
+                                glowTint.copy(alpha = 0.24f),
+                                Color.White.copy(alpha = 0.10f)
+                            )
+                        } else {
+                            listOf(
+                                Color.White.copy(alpha = 0.90f),
+                                glowTint.copy(alpha = 0.22f),
+                                Color.Black.copy(alpha = 0.10f)
+                            )
+                        }
                     )
-                    .graphicsLayer {
-                        alpha = miniAlpha
-                    }
-            ) {
-                Surface(
-                    shape = dockShape,
-                    color = dockBgColor,
-                    border = dockBorder,
-                    shadowElevation = if (isCapsuleMiniStyle) 12.dp else if (hasBlurBackgroundMini) 0.dp else 6.dp,
-                    tonalElevation = 0.dp,
-                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 10.dp)
+                        .graphicsLayer { alpha = miniAlpha },
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        // Shared backdrop across the entire unified dock
-                        if ((hasBlurBackgroundMini || isCapsuleMiniStyle) && backdropSong != null) {
-                            Crossfade(
-                                targetState = backdropSong.toArtwork(),
-                                animationSpec = tween(durationMillis = 350, easing = LinearOutSlowInEasing),
-                                label = "DockBlurCrossfade",
-                                modifier = Modifier.matchParentSize()
-                            ) { targetSong ->
-                                Box(modifier = Modifier.fillMaxSize()) {
+                    // Top Liquid Glass Pill: Miniplayer
+                    AnimatedVisibility(
+                        visible = currentSong != null,
+                        enter = expandVertically(
+                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                            expandFrom = Alignment.Bottom
+                        ) + fadeIn(tween(220)),
+                        exit = shrinkVertically(
+                            animationSpec = tween(160, easing = FastOutSlowInEasing),
+                            shrinkTowards = Alignment.Bottom
+                        ) + fadeOut(tween(160))
+                    ) {
+                        val miniSong = currentSong ?: lastDisplayedSong
+                        if (miniSong != null) {
+                            Surface(
+                                shape = pillShape,
+                                color = glassBgColor,
+                                border = glassRimBorder,
+                                shadowElevation = 10.dp,
+                                tonalElevation = 0.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    // Frosted artwork tint layer
+                                    Crossfade(
+                                        targetState = miniSong.toArtwork(),
+                                        animationSpec = tween(durationMillis = 350, easing = LinearOutSlowInEasing),
+                                        label = "GlassMiniBlurCrossfade",
+                                        modifier = Modifier.matchParentSize()
+                                    ) { targetSong ->
+                                        Box(modifier = Modifier.fillMaxSize()) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .blur(46.dp)
+                                                    .alpha(if (isDarkThemeMini) 0.42f else 0.26f)
+                                            ) {
+                                                val blurReq = remember(targetSong.id, targetSong.coverUrl) {
+                                                    ImageRequest.Builder(context)
+                                                        .data(targetSong.coverUrl ?: targetSong.uri)
+                                                        .size(140, 140)
+                                                        .crossfade(true)
+                                                        .build()
+                                                }
+                                                AsyncImage(
+                                                    model = blurReq,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            }
+                                            // Top glass specular sheen + legibility scrim
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            colors = if (isDarkThemeMini) {
+                                                                listOf(
+                                                                    Color.White.copy(alpha = 0.14f),
+                                                                    Color.Black.copy(alpha = 0.36f),
+                                                                    Color.Black.copy(alpha = 0.52f)
+                                                                )
+                                                            } else {
+                                                                listOf(
+                                                                    Color.White.copy(alpha = 0.65f),
+                                                                    Color.White.copy(alpha = 0.38f),
+                                                                    Color.White.copy(alpha = 0.52f)
+                                                                )
+                                                            }
+                                                        )
+                                                    )
+                                            )
+                                        }
+                                    }
+
+                                    DockedMiniPlayerContent(
+                                        song = miniSong,
+                                        isPlaying = isPlaying,
+                                        progress = playbackProgress,
+                                        showWaveform = playbackManager.isMiniPlayerVisualizerEnabled,
+                                        visualizerData = visualizerDataState.value,
+                                        currentOutputIcon = playbackManager.currentOutputIcon,
+                                        coverShape = coverShape,
+                                        coverScale = coverScale,
+                                        coverSpin = coverSpin,
+                                        coverVinylEffect = coverVinylEffect,
+                                        controlsIconStyle = controlsIconStyle,
+                                        isControlsFilled = isControlsFilled,
+                                        useCustomControlsColor = useCustomControlsColor,
+                                        controlsColorPalette = controlsColorPalette,
+                                        hasBlurBackground = true,
+                                        isDarkTheme = isDarkThemeMini,
+                                        onTogglePlay = {
+                                            if (settingsManager.isHapticVibrationEnabled) {
+                                                vibrator.triggerLightVibration()
+                                            }
+                                            if (isPlaying) playbackManager.pause() else playbackManager.resume()
+                                            onIsPlayingChange(!isPlaying)
+                                        },
+                                        onExpand = { onIsPlayerExpandedChange(true) },
+                                        onPrevious = playPrevious,
+                                        onNext = playNext,
+                                        onDismiss = {
+                                            playbackManager.dismissPlayback()
+                                            onCurrentSongChange(null)
+                                            onIsPlayingChange(false)
+                                            onPlaybackProgressChange(0f)
+                                        },
+                                        onExpandDragStart = startPlayerDrag,
+                                        onExpandDragDelta = updatePlayerDrag,
+                                        onExpandDragEnd = { velocityY ->
+                                            val shouldExpand = when {
+                                                velocityY < -flingVelocityPx -> true
+                                                velocityY > flingVelocityPx -> false
+                                                else -> dragFraction >= 0.22f
+                                            }
+                                            settlePlayer(shouldExpand, velocityY)
+                                        }
+                                    )
+
+                                    // Clean inset glowing track progress bar inside the miniplayer capsule
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxSize()
-                                            .blur(if (isCapsuleMiniStyle) 48.dp else 60.dp)
-                                            .alpha(if (isDarkThemeMini) 0.30f else 0.28f)
+                                            .align(Alignment.BottomCenter)
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 34.dp, vertical = 2.dp)
+                                            .height(2.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isDarkThemeMini) Color.White.copy(alpha = 0.14f)
+                                                else Color.Black.copy(alpha = 0.09f)
+                                            )
                                     ) {
-                                        val dockBlurRequest = remember(targetSong.id, targetSong.coverUrl) {
-                                            ImageRequest.Builder(context)
-                                                .data(targetSong.coverUrl ?: targetSong.uri)
-                                                .size(150, 150)
-                                                .crossfade(true)
-                                                .build()
-                                        }
-                                        AsyncImage(
-                                            model = dockBlurRequest,
-                                            contentDescription = null,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(playbackProgress.coerceIn(0f, 1f))
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        colors = listOf(
+                                                            glowTint,
+                                                            if (isDarkThemeMini) Color.White else glowTint.copy(alpha = 0.85f)
+                                                        )
+                                                    )
+                                                )
                                         )
                                     }
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                if (isDarkThemeMini) Color.Black.copy(alpha = if (isCapsuleMiniStyle) 0.50f else 0.45f)
-                                                else Color.White.copy(alpha = if (isCapsuleMiniStyle) 0.42f else 0.18f)
-                                            )
-                                    )
                                 }
                             }
-                        } else if (isDarkThemeMini) {
+                        }
+                    }
+
+                    // Bottom Liquid Glass Pill: Navigation Bar
+                    Surface(
+                        shape = pillShape,
+                        color = glassBgColor,
+                        border = glassRimBorder,
+                        shadowElevation = 8.dp,
+                        tonalElevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
                                     .background(
                                         Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color.White.copy(alpha = 0.08f),
-                                                Color.Transparent
-                                            )
+                                            colors = if (isDarkThemeMini) {
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.12f),
+                                                    Color.Black.copy(alpha = 0.22f)
+                                                )
+                                            } else {
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.55f),
+                                                    Color.White.copy(alpha = 0.25f)
+                                                )
+                                            }
                                         )
                                     )
                             )
-                        }
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            AnimatedVisibility(
-                                visible = currentSong != null,
-                                enter = expandVertically(
-                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                                    expandFrom = Alignment.Bottom
-                                ) + fadeIn(tween(220)),
-                                exit = shrinkVertically(
-                                    animationSpec = tween(160, easing = FastOutSlowInEasing),
-                                    shrinkTowards = Alignment.Bottom
-                                ) + fadeOut(tween(160))
-                            ) {
-                                val miniSong = currentSong ?: lastDisplayedSong
-                                if (miniSong != null) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        DockedMiniPlayerContent(
-                                            song = miniSong,
-                                            isPlaying = isPlaying,
-                                            progress = playbackProgress,
-                                            showWaveform = playbackManager.isMiniPlayerVisualizerEnabled,
-                                            visualizerData = visualizerDataState.value,
-                                            currentOutputIcon = playbackManager.currentOutputIcon,
-                                            coverShape = coverShape,
-                                            coverScale = coverScale,
-                                            coverSpin = coverSpin,
-                                            coverVinylEffect = coverVinylEffect,
-                                            controlsIconStyle = controlsIconStyle,
-                                            isControlsFilled = isControlsFilled,
-                                            useCustomControlsColor = useCustomControlsColor,
-                                            controlsColorPalette = controlsColorPalette,
-                                            hasBlurBackground = hasBlurBackgroundMini || isCapsuleMiniStyle,
-                                            isDarkTheme = isDarkThemeMini,
-                                            onTogglePlay = {
-                                                if (settingsManager.isHapticVibrationEnabled) {
-                                                    vibrator.triggerLightVibration()
-                                                }
-                                                if (isPlaying) playbackManager.pause() else playbackManager.resume()
-                                                onIsPlayingChange(!isPlaying)
-                                            },
-                                            onExpand = { onIsPlayerExpandedChange(true) },
-                                            onPrevious = playPrevious,
-                                            onNext = playNext,
-                                            onDismiss = {
-                                                playbackManager.dismissPlayback()
-                                                onCurrentSongChange(null)
-                                                onIsPlayingChange(false)
-                                                onPlaybackProgressChange(0f)
-                                            },
-                                            onExpandDragStart = startPlayerDrag,
-                                            onExpandDragDelta = updatePlayerDrag,
-                                            onExpandDragEnd = { velocityY ->
-                                                val shouldExpand = when {
-                                                    velocityY < -flingVelocityPx -> true
-                                                    velocityY > flingVelocityPx -> false
-                                                    else -> dragFraction >= 0.22f
-                                                }
-                                                settlePlayer(shouldExpand, velocityY)
-                                            }
-                                        )
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(horizontal = 16.dp),
-                                            thickness = 0.7.dp,
-                                            color = dockDividerColor
-                                        )
-                                    }
-                                }
-                            }
-
                             UnifiedHeaderPill(
                                 selectedFolder = currentActiveFolder,
                                 folders = folders,
@@ -2961,7 +2994,7 @@ fun MainScreen(
                                 showSearchScreen = { showSearchScreen = true },
                                 playbackManager = playbackManager,
                                 song = currentSong,
-                                hasBlurBackground = hasBlurBackgroundMini,
+                                hasBlurBackground = true,
                                 isDarkTheme = isDarkThemeMini,
                                 useCustomControlsColor = useCustomControlsColor,
                                 controlsColorPalette = controlsColorPalette,
@@ -2978,35 +3011,204 @@ fun MainScreen(
                                 sTabFolders = sTabFolders
                             )
                         }
+                    }
+                }
+            } else {
+                // Classic Unified Dock
+                val dockShape = RoundedCornerShape(28.dp)
+                val dockBgColor = when {
+                    hasBlurBackgroundMini -> if (isDarkThemeMini) Color(0xFF141416).copy(alpha = 0.72f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+                    isDarkThemeMini -> Color(0xFF141416)
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                }
+                val dockBorder = if (hasBlurBackgroundMini || isDarkThemeMini) {
+                    BorderStroke(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.22f),
+                                Color.White.copy(alpha = 0.06f)
+                            )
+                        )
+                    )
+                } else {
+                    BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    )
+                }
+                val dockDividerColor = if (hasBlurBackgroundMini || isDarkThemeMini) {
+                    Color.White.copy(alpha = 0.10f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                }
 
-                        // Sleek glowing progress hairline along bottom edge in Glass Capsule mode
-                        if (isCapsuleMiniStyle && currentSong != null) {
-                            val glowAccent = miniCoverPalette?.primary ?: MaterialTheme.colorScheme.primary
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 28.dp)
-                                    .height(2.5.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isDarkThemeMini) Color.White.copy(alpha = 0.12f)
-                                        else Color.Black.copy(alpha = 0.08f)
-                                    )
-                            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 8.dp)
+                        .graphicsLayer {
+                            alpha = miniAlpha
+                        }
+                ) {
+                    Surface(
+                        shape = dockShape,
+                        color = dockBgColor,
+                        border = dockBorder,
+                        shadowElevation = if (hasBlurBackgroundMini) 0.dp else 6.dp,
+                        tonalElevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            // Shared backdrop across the entire unified dock
+                            if (hasBlurBackgroundMini && backdropSong != null) {
+                                Crossfade(
+                                    targetState = backdropSong.toArtwork(),
+                                    animationSpec = tween(durationMillis = 350, easing = LinearOutSlowInEasing),
+                                    label = "DockBlurCrossfade",
+                                    modifier = Modifier.matchParentSize()
+                                ) { targetSong ->
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .blur(60.dp)
+                                                .alpha(if (isDarkThemeMini) 0.28f else 0.35f)
+                                        ) {
+                                            val dockBlurRequest = remember(targetSong.id, targetSong.coverUrl) {
+                                                ImageRequest.Builder(context)
+                                                    .data(targetSong.coverUrl ?: targetSong.uri)
+                                                    .size(150, 150)
+                                                    .crossfade(true)
+                                                    .build()
+                                            }
+                                            AsyncImage(
+                                                model = dockBlurRequest,
+                                                contentDescription = null,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(
+                                                    if (isDarkThemeMini) Color.Black.copy(alpha = 0.45f)
+                                                    else Color.Black.copy(alpha = 0.22f)
+                                                )
+                                        )
+                                    }
+                                }
+                            } else if (isDarkThemeMini) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(playbackProgress.coerceIn(0f, 1f))
-                                        .clip(CircleShape)
+                                        .matchParentSize()
                                         .background(
-                                            Brush.horizontalGradient(
+                                            Brush.verticalGradient(
                                                 colors = listOf(
-                                                    glowAccent,
-                                                    if (isDarkThemeMini) Color.White else glowAccent.copy(alpha = 0.85f)
+                                                    Color.White.copy(alpha = 0.08f),
+                                                    Color.Transparent
                                                 )
                                             )
                                         )
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                AnimatedVisibility(
+                                    visible = currentSong != null,
+                                    enter = expandVertically(
+                                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                        expandFrom = Alignment.Bottom
+                                    ) + fadeIn(tween(220)),
+                                    exit = shrinkVertically(
+                                        animationSpec = tween(160, easing = FastOutSlowInEasing),
+                                        shrinkTowards = Alignment.Bottom
+                                    ) + fadeOut(tween(160))
+                                ) {
+                                    val miniSong = currentSong ?: lastDisplayedSong
+                                    if (miniSong != null) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            DockedMiniPlayerContent(
+                                                song = miniSong,
+                                                isPlaying = isPlaying,
+                                                progress = playbackProgress,
+                                                showWaveform = playbackManager.isMiniPlayerVisualizerEnabled,
+                                                visualizerData = visualizerDataState.value,
+                                                currentOutputIcon = playbackManager.currentOutputIcon,
+                                                coverShape = coverShape,
+                                                coverScale = coverScale,
+                                                coverSpin = coverSpin,
+                                                coverVinylEffect = coverVinylEffect,
+                                                controlsIconStyle = controlsIconStyle,
+                                                isControlsFilled = isControlsFilled,
+                                                useCustomControlsColor = useCustomControlsColor,
+                                                controlsColorPalette = controlsColorPalette,
+                                                hasBlurBackground = hasBlurBackgroundMini,
+                                                isDarkTheme = isDarkThemeMini,
+                                                onTogglePlay = {
+                                                    if (settingsManager.isHapticVibrationEnabled) {
+                                                        vibrator.triggerLightVibration()
+                                                    }
+                                                    if (isPlaying) playbackManager.pause() else playbackManager.resume()
+                                                    onIsPlayingChange(!isPlaying)
+                                                },
+                                                onExpand = { onIsPlayerExpandedChange(true) },
+                                                onPrevious = playPrevious,
+                                                onNext = playNext,
+                                                onDismiss = {
+                                                    playbackManager.dismissPlayback()
+                                                    onCurrentSongChange(null)
+                                                    onIsPlayingChange(false)
+                                                    onPlaybackProgressChange(0f)
+                                                },
+                                                onExpandDragStart = startPlayerDrag,
+                                                onExpandDragDelta = updatePlayerDrag,
+                                                onExpandDragEnd = { velocityY ->
+                                                    val shouldExpand = when {
+                                                        velocityY < -flingVelocityPx -> true
+                                                        velocityY > flingVelocityPx -> false
+                                                        else -> dragFraction >= 0.22f
+                                                    }
+                                                    settlePlayer(shouldExpand, velocityY)
+                                                }
+                                            )
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                thickness = 0.7.dp,
+                                                color = dockDividerColor
+                                            )
+                                        }
+                                    }
+                                }
+
+                                UnifiedHeaderPill(
+                                    selectedFolder = currentActiveFolder,
+                                    folders = folders,
+                                    onSelectedFolderChange = onSelectedFolderChange,
+                                    showSectionMenuSheet = { showSectionMenuSheet = true },
+                                    showSearchScreen = { showSearchScreen = true },
+                                    playbackManager = playbackManager,
+                                    song = currentSong,
+                                    hasBlurBackground = hasBlurBackgroundMini,
+                                    isDarkTheme = isDarkThemeMini,
+                                    useCustomControlsColor = useCustomControlsColor,
+                                    controlsColorPalette = controlsColorPalette,
+                                    showSearchText = false,
+                                    sTabHome = sTabHome,
+                                    sTabResume = sTabHome,
+                                    sTabMixes = sTabMixes,
+                                    sTabAll = sTabAll,
+                                    sTabFavorites = sTabFavorites,
+                                    sTabAlbums = sTabAlbums,
+                                    sTabArtists = sTabArtists,
+                                    sTabGenres = sTabGenres,
+                                    sTabPlaylists = sTabPlaylists,
+                                    sTabFolders = sTabFolders
                                 )
                             }
                         }

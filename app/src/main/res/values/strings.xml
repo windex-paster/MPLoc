@@ -894,4 +894,15 @@
     <string name="auto_sync_plain_banner_hint">Plain text • Tap Auto-sync for automatic timings</string>
     <string name="landscape_show_lyrics">Lyrics</string>
     <string name="landscape_show_controls">Controls</string>
+    <string name="lyrics_source_menu_title">Lyrics &amp; Sync Source</string>
+    <string name="lyrics_source_local">Local</string>
+    <string name="lyrics_source_vocal">Vocal Sync</string>
+    <string name="lyrics_offline_vocal_sync">Offline vocal analysis</string>
+    <string name="lyrics_offline_vocal_sync_desc">Analyze vocals directly in the audio file without internet</string>
+    <string name="lyrics_smart_auto_sync">Smart auto-sync (Online + Vocal)</string>
+    <string name="lyrics_smart_auto_sync_desc">Try synced LRC online first, then fall back to vocal rhythm</string>
+    <string name="lyrics_refresh_online">Refresh from online databases</string>
+    <string name="lyrics_refresh_online_desc">Search LRCLIB, Yandex Music, and Genius again</string>
+    <string name="lyrics_strip_to_plain">Remove timings (plain text)</string>
+    <string name="lyrics_strip_to_plain_desc">Convert back to plain text to re-sync from scratch</string>
 </resources>
