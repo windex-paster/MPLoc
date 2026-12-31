@@ -168,6 +168,8 @@ private fun LyricsServicesHealthScreen(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    val vibrator = remember(context) { context.getSystemService(android.os.Vibrator::class.java) }
+    val playbackManager = remember { PlaybackManager.getInstance(context) }
 
     val themeMode = settingsManager.themeMode
     val isDarkTheme = when (themeMode) {
@@ -175,12 +177,17 @@ private fun LyricsServicesHealthScreen(
         2 -> true
         else -> isSystemInDarkTheme()
     }
-    val currentSong = PlaybackManager.currentSong
-    val hasBlurBackground = settingsManager.isBlurEnabled &&
-        currentSong != null &&
-        (currentSong.albumArtUri != null || currentSong.coverUrl != null)
+    val currentSong = playbackManager.currentSong
+    val hasBlurBackground = settingsManager.isBlurEnabled
+    val isBlurActive = hasBlurBackground && currentSong != null
 
-    val palette = rememberHealthPalette(isDarkTheme = isDarkTheme, isBlurActive = hasBlurBackground)
+    val palette = rememberHealthPalette(isDarkTheme = isDarkTheme, isBlurActive = isBlurActive)
+
+    fun hapticTick() {
+        if (settingsManager.isHapticVibrationEnabled) {
+            vibrator?.triggerLightVibration()
+        }
+    }
 
     val allSources = remember { OnlineLyricsFetcher.ALL_SOURCES }
     val syncedSources = remember(allSources) { allSources.filter { it.isSyncedSource } }
@@ -277,25 +284,15 @@ private fun LyricsServicesHealthScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(if (hasBlurBackground) Color.Black else palette.pageBg)
+    AppBlurBackdrop(
+        hasBlurBackground = hasBlurBackground,
+        isDarkTheme = isDarkTheme,
+        currentSong = currentSong
     ) {
-        if (hasBlurBackground && currentSong != null) {
-            AppBlurBackdrop(
-                artworkUri = currentSong.albumArtUri,
-                artworkUrl = currentSong.coverUrl,
-                isDarkTheme = isDarkTheme,
-                blurIntensity = settingsManager.blurIntensity,
-                darknessFactor = 0.56f,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(palette.pageBg)
                 .statusBarsPadding()
         ) {
             // ── Top Bar ──
@@ -306,15 +303,16 @@ private fun LyricsServicesHealthScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
+                    onClick = {
+                        hapticTick()
+                        onBack()
+                    },
                     shape = CircleShape,
                     color = palette.cardBg,
                     border = BorderStroke(1.dp, palette.border),
                     modifier = Modifier
                         .size(42.dp)
-                        .bounceClick {
-                            triggerLightVibration(context)
-                            onBack()
-                        }
+                        .bounceClick(0.92f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -349,12 +347,13 @@ private fun LyricsServicesHealthScreen(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Surface(
+                    onClick = {
+                        hapticTick()
+                        checkAll()
+                    },
                     shape = RoundedCornerShape(999.dp),
                     color = palette.activePillBg,
-                    modifier = Modifier.bounceClick {
-                        triggerLightVibration(context)
-                        checkAll()
-                    }
+                    modifier = Modifier.bounceClick(0.94f)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -552,7 +551,7 @@ private fun LyricsServicesHealthScreen(
                                             if (isSelected) palette.activePillBg else palette.border
                                         ),
                                         modifier = Modifier.clickable {
-                                            triggerLightVibration(context)
+                                            hapticTick()
                                             artistInput = preset.artist
                                             titleInput = preset.title
                                             durationMsInput = preset.durationMs
@@ -591,7 +590,7 @@ private fun LyricsServicesHealthScreen(
                         isPreferred = preferredSourceId == source.id,
                         palette = palette,
                         onRecheck = {
-                            triggerLightVibration(context)
+                            hapticTick()
                             checkSingle(source.id, artistInput, titleInput, durationMsInput)
                         }
                     )
@@ -615,7 +614,7 @@ private fun LyricsServicesHealthScreen(
                         isPreferred = preferredSourceId == source.id,
                         palette = palette,
                         onRecheck = {
-                            triggerLightVibration(context)
+                            hapticTick()
                             checkSingle(source.id, artistInput, titleInput, durationMsInput)
                         }
                     )
@@ -841,12 +840,13 @@ private fun LyricsServiceHealthRow(
             Spacer(modifier = Modifier.width(8.dp))
 
             Surface(
+                onClick = onRecheck,
                 shape = CircleShape,
                 color = palette.innerBg,
                 border = BorderStroke(1.dp, palette.border),
                 modifier = Modifier
                     .size(36.dp)
-                    .bounceClick(onClick = onRecheck)
+                    .bounceClick(0.9f)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
