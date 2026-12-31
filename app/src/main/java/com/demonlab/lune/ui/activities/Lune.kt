@@ -2661,7 +2661,7 @@ fun MainScreen(
                         activeSortOption = "CUSTOM"
                         activeIsSortAscending = true
                         settingsManager.setSortOption(currentSortKey, "CUSTOM")
-                        settingsManager.setSortAscending(currentSortKey, true)
+                        settingsManager.setIsSortAscending(currentSortKey, true)
                     }
                 )
             }
