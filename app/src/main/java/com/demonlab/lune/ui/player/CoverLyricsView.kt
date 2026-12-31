@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,6 +61,7 @@ import com.demonlab.lune.R
 import com.demonlab.lune.tools.AutoLyricsSyncEngine
 import com.demonlab.lune.tools.AutoSyncMethod
 import com.demonlab.lune.tools.LyricsStorageManager
+import com.demonlab.lune.tools.OnlineLyricsFetcher
 import com.demonlab.lune.tools.PlaybackManager
 import com.demonlab.lune.tools.SettingsManager
 import com.demonlab.lune.tools.Song
@@ -284,11 +286,18 @@ fun CoverLyricsView(
         }
     }
 
+    val preferredSourceId = settingsManager.preferredLyricsSource
     val displayedSourceLabel = lyricsSource?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.lyrics_source_local)
+        ?: if (preferredSourceId != OnlineLyricsFetcher.SOURCE_AUTO) {
+            OnlineLyricsFetcher.displayNameForSourceId(preferredSourceId)
+        } else if (!rawLyrics.isNullOrBlank()) {
+            stringResource(R.string.lyrics_source_local)
+        } else {
+            stringResource(R.string.lyrics_source_auto_short)
+        }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Unified top controls row: Clickable source pill on left; Align|Tune, compact Auto-Sync, circular Share & Edit on right
+        // Unified top controls row: Always-accessible clickable source pill on left; Align|Tune, compact Auto-Sync, circular Share & Edit on right
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -296,45 +305,41 @@ fun CoverLyricsView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!rawLyrics.isNullOrBlank()) {
-                Surface(
-                    shape = CircleShape,
-                    color = controlBg,
-                    border = BorderStroke(1.dp, controlBorder),
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .height(38.dp)
-                        .bounceClick(0.94f)
-                        .clip(CircleShape)
-                        .clickable {
-                            showSourceMenu = true
-                            vibrator?.triggerLightVibration()
-                        }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 12.dp, end = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = displayedSourceLabel,
-                            color = if (useDarkChrome) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Icon(
-                            imageVector = SolarIcons.ChevronDown,
-                            contentDescription = stringResource(R.string.lyrics_source_menu_title),
-                            tint = inactiveTextColor,
-                            modifier = Modifier.size(14.dp)
-                        )
+            Surface(
+                shape = CircleShape,
+                color = controlBg,
+                border = BorderStroke(1.dp, controlBorder),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .height(38.dp)
+                    .bounceClick(0.94f)
+                    .clip(CircleShape)
+                    .clickable {
+                        showSourceMenu = true
+                        vibrator?.triggerLightVibration()
                     }
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 12.dp, end = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = displayedSourceLabel,
+                        color = if (useDarkChrome) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Icon(
+                        imageVector = SolarIcons.ChevronDown,
+                        contentDescription = stringResource(R.string.lyrics_source_menu_title),
+                        tint = inactiveTextColor,
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
-            } else {
-                Spacer(modifier = Modifier.width(1.dp))
             }
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -1169,9 +1174,13 @@ fun CoverLyricsView(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             dragHandle = { BottomSheetDefaults.DragHandle(color = sheetSubText.copy(alpha = 0.4f)) }
         ) {
+            val syncedSources = remember { OnlineLyricsFetcher.ALL_SOURCES.filter { it.isSyncedSource } }
+            val plainSources = remember { OnlineLyricsFetcher.ALL_SOURCES.filter { !it.isSyncedSource } }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp),
@@ -1180,7 +1189,7 @@ fun CoverLyricsView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 4.dp),
+                        .padding(bottom = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1205,7 +1214,165 @@ fun CoverLyricsView(
                     }
                 }
 
-                // 1. Offline vocal analysis in audio (primary requested action)
+                // ── User-selectable Lyrics Databases (Synced LRC + Plain) ──
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = sheetCardBg,
+                    border = BorderStroke(1.dp, sheetCardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.lyrics_pick_database_title),
+                                color = sheetOnSurface,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = stringResource(R.string.lyrics_synced_tag_hint),
+                                color = activeAccent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        // Row 1: Auto (all 17 equal) + 12 Synced-capable databases
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val isAutoSelected = preferredSourceId == OnlineLyricsFetcher.SOURCE_AUTO
+                            Surface(
+                                onClick = {
+                                    settingsManager.preferredLyricsSource = OnlineLyricsFetcher.SOURCE_AUTO
+                                    showSourceMenu = false
+                                    vibrator?.triggerLightVibration()
+                                    playbackManager.fetchOnlineLyrics(
+                                        song = song,
+                                        forceRefresh = true,
+                                        sourceOverride = OnlineLyricsFetcher.SOURCE_AUTO
+                                    )
+                                },
+                                shape = CircleShape,
+                                color = if (isAutoSelected) activeAccent.copy(alpha = 0.22f) else sheetBg,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isAutoSelected) activeAccent else sheetCardBorder
+                                ),
+                                modifier = Modifier.bounceClick(0.95f)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.lyrics_source_auto_all),
+                                    color = if (isAutoSelected) activeAccent else sheetOnSurface,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isAutoSelected) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+
+                            syncedSources.forEach { src ->
+                                val isSelected = preferredSourceId == src.id
+                                Surface(
+                                    onClick = {
+                                        settingsManager.preferredLyricsSource = src.id
+                                        showSourceMenu = false
+                                        vibrator?.triggerLightVibration()
+                                        playbackManager.fetchOnlineLyrics(
+                                            song = song,
+                                            forceRefresh = true,
+                                            sourceOverride = src.id
+                                        )
+                                    },
+                                    shape = CircleShape,
+                                    color = if (isSelected) activeAccent.copy(alpha = 0.22f) else sheetBg,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSelected) activeAccent else sheetCardBorder
+                                    ),
+                                    modifier = Modifier.bounceClick(0.95f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isSelected) activeAccent else activeAccent.copy(alpha = 0.65f))
+                                        )
+                                        Text(
+                                            text = src.displayName,
+                                            color = if (isSelected) activeAccent else sheetOnSurface,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Row 2: 5 Plain-text databases
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            plainSources.forEach { src ->
+                                val isSelected = preferredSourceId == src.id
+                                Surface(
+                                    onClick = {
+                                        settingsManager.preferredLyricsSource = src.id
+                                        showSourceMenu = false
+                                        vibrator?.triggerLightVibration()
+                                        playbackManager.fetchOnlineLyrics(
+                                            song = song,
+                                            forceRefresh = true,
+                                            sourceOverride = src.id
+                                        )
+                                    },
+                                    shape = CircleShape,
+                                    color = if (isSelected) activeAccent.copy(alpha = 0.22f) else sheetBg,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSelected) activeAccent else sheetCardBorder
+                                    ),
+                                    modifier = Modifier.bounceClick(0.95f)
+                                ) {
+                                    Text(
+                                        text = src.displayName,
+                                        color = if (isSelected) activeAccent else sheetSubText,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 1. Offline vocal analysis in audio
                 LyricsSourceMenuItem(
                     icon = SolarIcons.Mic,
                     title = stringResource(R.string.lyrics_offline_vocal_sync),
@@ -1224,7 +1391,7 @@ fun CoverLyricsView(
                     }
                 )
 
-                // 2. Smart auto-sync (Online + Vocal fallback)
+                // 2. Smart auto-sync (All synced databases + improved vocal alignment)
                 LyricsSourceMenuItem(
                     icon = SolarIcons.Sparkles,
                     title = stringResource(R.string.lyrics_smart_auto_sync),
@@ -1243,7 +1410,7 @@ fun CoverLyricsView(
                     }
                 )
 
-                // 3. Refresh from online databases (LRCLIB, Yandex Music, Genius)
+                // 3. Refresh from selected online databases
                 LyricsSourceMenuItem(
                     icon = SolarIcons.Refresh,
                     title = stringResource(R.string.lyrics_refresh_online),

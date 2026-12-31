@@ -657,20 +657,18 @@ class SettingsManager(context: Context) {
             }
         }
 
-    private val _isBlurDarkMode = mutableStateOf(prefs.getBoolean("is_blur_dark_mode", true))
+    /** Always active in both dark and light themes when blur is enabled */
     var isBlurDarkMode: Boolean
-        get() = _isBlurDarkMode.value
-        set(value) {
-            _isBlurDarkMode.value = value
-            prefs.edit().putBoolean("is_blur_dark_mode", value).apply()
+        get() = true
+        set(_) {
+            prefs.edit().putBoolean("is_blur_dark_mode", true).apply()
         }
 
-    private val _isBlurLightMode = mutableStateOf(prefs.getBoolean("is_blur_light_mode", false))
+    /** Always active in both dark and light themes when blur is enabled */
     var isBlurLightMode: Boolean
-        get() = _isBlurLightMode.value
-        set(value) {
-            _isBlurLightMode.value = value
-            prefs.edit().putBoolean("is_blur_light_mode", value).apply()
+        get() = true
+        set(_) {
+            prefs.edit().putBoolean("is_blur_light_mode", true).apply()
         }
 
     private val _isBlurCinematicMode = mutableStateOf(prefs.getBoolean("is_blur_cinematic_mode", true))
@@ -977,6 +975,16 @@ class SettingsManager(context: Context) {
             prefs.edit().putBoolean("lyrics_karaoke_fill", value).apply()
         }
 
+    private val _preferredLyricsSource = mutableStateOf(
+        prefs.getString("preferred_lyrics_source", OnlineLyricsFetcher.SOURCE_AUTO) ?: OnlineLyricsFetcher.SOURCE_AUTO
+    )
+    var preferredLyricsSource: String
+        get() = _preferredLyricsSource.value
+        set(value) {
+            _preferredLyricsSource.value = value
+            prefs.edit().putString("preferred_lyrics_source", value).apply()
+        }
+
     private val _miniPlayerStyle = mutableIntStateOf(prefs.getInt("mini_player_style", 0))
     /** 0 = Classic Dock, 1 = Floating Glass Capsule */
     var miniPlayerStyle: Int
@@ -1186,6 +1194,20 @@ class SettingsManager(context: Context) {
 
     fun resolveFontFamily(): FontFamily {
         return when (fontType) {
+            "montserrat" -> com.demonlab.lune.ui.theme.fontMontserrat
+            "inter" -> com.demonlab.lune.ui.theme.fontInter
+            "manrope" -> com.demonlab.lune.ui.theme.fontManrope
+            "comfortaa" -> com.demonlab.lune.ui.theme.fontComfortaa
+            "rubik" -> com.demonlab.lune.ui.theme.fontRubik
+            "nunito" -> com.demonlab.lune.ui.theme.fontNunito
+            "oswald" -> com.demonlab.lune.ui.theme.fontOswald
+            "playfair" -> com.demonlab.lune.ui.theme.fontPlayfair
+            "lora" -> com.demonlab.lune.ui.theme.fontLora
+            "jetbrains_mono" -> com.demonlab.lune.ui.theme.fontJetBrainsMono
+            "caveat" -> com.demonlab.lune.ui.theme.fontCaveat
+            "pacifico" -> com.demonlab.lune.ui.theme.fontPacifico
+            "russo_one" -> com.demonlab.lune.ui.theme.fontRussoOne
+            "ubuntu" -> com.demonlab.lune.ui.theme.fontUbuntu
             "system" -> FontFamily.Default
             "sans_serif" -> FontFamily.SansSerif
             "serif" -> FontFamily.Serif

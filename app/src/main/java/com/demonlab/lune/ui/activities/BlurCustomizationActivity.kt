@@ -146,13 +146,11 @@ fun BlurCustomizationScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
             SettingsSection(title = stringResource(R.string.general)) {
-                val masterPosition = if (isBlurEnabled) SectionPosition.FIRST else SectionPosition.SINGLE
-
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.enable_blur),
                     supportingText = stringResource(R.string.enable_blur_desc),
                     icon = SolarIcons.Blur,
-                    position = masterPosition,
+                    position = SectionPosition.SINGLE,
                     trailingContent = {
                         BouncySwitch(
                             checked = isBlurEnabled,
@@ -169,64 +167,6 @@ fun BlurCustomizationScreen(
                         )
                     }
                 )
-
-                AnimatedVisibility(
-                    visible = isBlurEnabled,
-                    enter = expandVertically(),
-                    exit = shrinkVertically()
-                ) {
-                    Column {
-                        SettingsPreferenceItem(
-                            headlineText = stringResource(R.string.blur_dark_mode),
-                            supportingText = stringResource(R.string.blur_dark_mode_desc),
-                            icon = SolarIcons.DarkMode,
-                            position = SectionPosition.MIDDLE,
-                            trailingContent = {
-                                BouncySwitch(
-                                    checked = isBlurDarkMode,
-                                    onCheckedChange = {
-                                        settingsManager.isBlurDarkMode = it
-                                        if (!it && !isBlurLightMode) {
-                                            settingsManager.isBlurEnabled = false
-                                        }
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (isBlurDarkMode) SolarIcons.Check else SolarIcons.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
-                                    }
-                                )
-                            }
-                        )
-
-                        SettingsPreferenceItem(
-                            headlineText = stringResource(R.string.blur_light_mode),
-                            supportingText = stringResource(R.string.blur_light_mode_desc),
-                            icon = SolarIcons.LightMode,
-                            position = SectionPosition.LAST,
-                            trailingContent = {
-                                BouncySwitch(
-                                    checked = isBlurLightMode,
-                                    onCheckedChange = {
-                                        settingsManager.isBlurLightMode = it
-                                        if (!it && !isBlurDarkMode) {
-                                            settingsManager.isBlurEnabled = false
-                                        }
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (isBlurLightMode) SolarIcons.Check else SolarIcons.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
-                                    }
-                                )
-                            }
-                        )
-                    }
-                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))

@@ -12,9 +12,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,13 +33,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demonlab.lune.R
@@ -41,12 +54,28 @@ import com.demonlab.lune.tools.PlaybackManager
 import com.demonlab.lune.tools.SettingsManager
 import com.demonlab.lune.ui.components.AppBlurBackdrop
 import com.demonlab.lune.ui.theme.LuneTheme
+import com.demonlab.lune.ui.theme.fontCaveat
+import com.demonlab.lune.ui.theme.fontComfortaa
+import com.demonlab.lune.ui.theme.fontInter
+import com.demonlab.lune.ui.theme.fontJetBrainsMono
+import com.demonlab.lune.ui.theme.fontLora
+import com.demonlab.lune.ui.theme.fontManrope
+import com.demonlab.lune.ui.theme.fontMontserrat
+import com.demonlab.lune.ui.theme.fontNunito
+import com.demonlab.lune.ui.theme.fontOswald
+import com.demonlab.lune.ui.theme.fontPacifico
+import com.demonlab.lune.ui.theme.fontPlayfair
+import com.demonlab.lune.ui.theme.fontRubik
+import com.demonlab.lune.ui.theme.fontRussoOne
+import com.demonlab.lune.ui.theme.fontUbuntu
 import com.demonlab.lune.ui.theme.quicksand
 import com.demonlab.lune.ui.utils.bounceClick
+import com.demonlab.lune.ui.utils.triggerLightVibration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class FontCustomizationActivity : ComponentActivity() {
@@ -79,10 +108,12 @@ class FontCustomizationActivity : ComponentActivity() {
     }
 }
 
-private data class SystemFontChoice(
+private data class FontWheelChoice(
     val id: String,
-    val nameRes: Int,
-    val fontFamily: FontFamily
+    val label: String,
+    val category: String,
+    val fontFamily: FontFamily,
+    val customFileName: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,6 +124,7 @@ fun FontCustomizationScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val vibrator = remember(context) { context.getSystemService(android.os.Vibrator::class.java) }
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val currentSong = playbackManager.currentSong
 
@@ -102,22 +134,72 @@ fun FontCustomizationScreen(
         else -> isSystemInDarkTheme()
     }
     val isBlurEnabled = settingsManager.isBlurEnabled
-    val isBlurDarkMode = settingsManager.isBlurDarkMode
-    val isBlurLightMode = settingsManager.isBlurLightMode
-    val hasBlurBackground = isBlurEnabled && ((isDarkTheme && isBlurDarkMode) || (!isDarkTheme && isBlurLightMode))
+    val hasBlurBackground = isBlurEnabled
 
     var importedFonts by remember { mutableStateOf(settingsManager.getImportedFonts()) }
     var fontToDelete by remember { mutableStateOf<File?>(null) }
 
-    val systemFonts = remember {
-        listOf(
-            SystemFontChoice("quicksand", R.string.font_default_lune, quicksand),
-            SystemFontChoice("system", R.string.font_system_default, FontFamily.Default),
-            SystemFontChoice("sans_serif", R.string.font_sans_serif, FontFamily.SansSerif),
-            SystemFontChoice("serif", R.string.font_serif, FontFamily.Serif),
-            SystemFontChoice("monospace", R.string.font_monospace, FontFamily.Monospace),
-            SystemFontChoice("cursive", R.string.font_cursive, FontFamily.Cursive)
-        )
+    val luneDefaultName = stringResource(R.string.font_default_lune)
+    val systemDefaultName = stringResource(R.string.font_system_default)
+    val sansSerifName = stringResource(R.string.font_sans_serif)
+    val serifName = stringResource(R.string.font_serif)
+    val monoName = stringResource(R.string.font_monospace)
+    val cursiveName = stringResource(R.string.font_cursive)
+    val customCategory = stringResource(R.string.font_imported_section)
+
+    val allWheelFonts = remember(
+        importedFonts,
+        luneDefaultName,
+        systemDefaultName,
+        sansSerifName,
+        serifName,
+        monoName,
+        cursiveName,
+        customCategory
+    ) {
+        buildList {
+            add(FontWheelChoice("quicksand", luneDefaultName, "Rounded", quicksand))
+            add(FontWheelChoice("montserrat", "Montserrat", "Geometric", fontMontserrat))
+            add(FontWheelChoice("inter", "Inter", "Clean UI", fontInter))
+            add(FontWheelChoice("manrope", "Manrope", "Modern", fontManrope))
+            add(FontWheelChoice("comfortaa", "Comfortaa", "Soft Rounded", fontComfortaa))
+            add(FontWheelChoice("rubik", "Rubik", "Expressive", fontRubik))
+            add(FontWheelChoice("nunito", "Nunito", "Friendly", fontNunito))
+            add(FontWheelChoice("ubuntu", "Ubuntu", "Humanist", fontUbuntu))
+            add(FontWheelChoice("oswald", "Oswald", "Condensed", fontOswald))
+            add(FontWheelChoice("russo_one", "Russo One", "Futuristic", fontRussoOne))
+            add(FontWheelChoice("playfair", "Playfair Display", "Editorial Serif", fontPlayfair))
+            add(FontWheelChoice("lora", "Lora", "Elegant Serif", fontLora))
+            add(FontWheelChoice("jetbrains_mono", "JetBrains Mono", "Monospace", fontJetBrainsMono))
+            add(FontWheelChoice("caveat", "Caveat", "Handwritten", fontCaveat))
+            add(FontWheelChoice("pacifico", "Pacifico", "Brush Script", fontPacifico))
+            add(FontWheelChoice("system", systemDefaultName, "Android", FontFamily.Default))
+            add(FontWheelChoice("sans_serif", sansSerifName, "Android", FontFamily.SansSerif))
+            add(FontWheelChoice("serif", serifName, "Android", FontFamily.Serif))
+            add(FontWheelChoice("monospace", monoName, "Android", FontFamily.Monospace))
+            add(FontWheelChoice("cursive", cursiveName, "Android", FontFamily.Cursive))
+            importedFonts.forEach { file ->
+                add(
+                    FontWheelChoice(
+                        id = "custom",
+                        label = file.nameWithoutExtension,
+                        category = customCategory,
+                        fontFamily = settingsManager.getFontFamilyForFile(file),
+                        customFileName = file.name
+                    )
+                )
+            }
+        }
+    }
+
+    val currentFontLabel = remember(settingsManager.fontType, settingsManager.customFontFileName, allWheelFonts) {
+        allWheelFonts.firstOrNull { choice ->
+            if (choice.id == "custom") {
+                settingsManager.fontType == "custom" && settingsManager.customFontFileName == choice.customFileName
+            } else {
+                settingsManager.fontType == choice.id
+            }
+        }?.label ?: luneDefaultName
     }
 
     val importFontLauncher = rememberLauncherForActivityResult(
@@ -221,26 +303,42 @@ fun FontCustomizationScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                // Section 1: Font Size & Live Preview
+                // Section 1: Live Preview
                 SettingsSection(title = stringResource(R.string.font_preview)) {
                     FontPreviewCard(
                         hasBlurBackground = hasBlurBackground,
                         isDarkTheme = isDarkTheme,
-                        currentFontName = when (settingsManager.fontType) {
-                            "quicksand" -> stringResource(R.string.font_default_lune)
-                            "system" -> stringResource(R.string.font_system_default)
-                            "sans_serif" -> stringResource(R.string.font_sans_serif)
-                            "serif" -> stringResource(R.string.font_serif)
-                            "monospace" -> stringResource(R.string.font_monospace)
-                            "cursive" -> stringResource(R.string.font_cursive)
-                            "custom" -> settingsManager.customFontFileName.substringBeforeLast('.')
-                            else -> stringResource(R.string.font_default_lune)
+                        currentFontName = currentFontLabel
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Section 2: 3D Vertical Carousel Font Wheel (auto-selects centered font)
+                SettingsSection(title = stringResource(R.string.font_carousel_section)) {
+                    FontWheelCarousel(
+                        fonts = allWheelFonts,
+                        selectedFontType = settingsManager.fontType,
+                        selectedCustomFileName = settingsManager.customFontFileName,
+                        hasBlurBackground = hasBlurBackground,
+                        isDarkTheme = isDarkTheme,
+                        onFontCentered = { choice ->
+                            if (settingsManager.fontType != choice.id ||
+                                settingsManager.customFontFileName != choice.customFileName
+                            ) {
+                                settingsManager.fontType = choice.id
+                                settingsManager.customFontFileName = choice.customFileName
+                                if (settingsManager.isHapticVibrationEnabled) {
+                                    vibrator?.triggerLightVibration()
+                                }
+                            }
                         }
                     )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                // Section 3: Font Size Slider
                 SettingsSection(title = stringResource(R.string.font_size)) {
                     FontSizeSliderCard(
                         fontScale = settingsManager.fontScale,
@@ -257,38 +355,7 @@ fun FontCustomizationScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Section 2: System Fonts
-                SettingsSection(title = stringResource(R.string.font_system_section)) {
-                    Column {
-                        systemFonts.forEachIndexed { index, fontChoice ->
-                            val position = when {
-                                systemFonts.size == 1 -> SectionPosition.SINGLE
-                                index == 0 -> SectionPosition.FIRST
-                                index == systemFonts.size - 1 -> SectionPosition.LAST
-                                else -> SectionPosition.MIDDLE
-                            }
-                            val isSelected = (settingsManager.fontType == fontChoice.id)
-                            FontPreferenceRow(
-                                headlineText = stringResource(fontChoice.nameRes),
-                                supportingText = "Aa Bb Gg 123 • ${stringResource(fontChoice.nameRes)}",
-                                icon = SolarIcons.TextFormat,
-                                fontPreviewFamily = fontChoice.fontFamily,
-                                position = position,
-                                isSelected = isSelected,
-                                hasBlurBackground = hasBlurBackground,
-                                isDarkTheme = isDarkTheme,
-                                onSelect = {
-                                    settingsManager.fontType = fontChoice.id
-                                    settingsManager.customFontFileName = ""
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Section 3: Imported Fonts
+                // Section 4: Imported Fonts
                 SettingsSection(title = stringResource(R.string.font_imported_section)) {
                     if (importedFonts.isEmpty()) {
                         Surface(
@@ -528,6 +595,249 @@ private fun FontPreviewCard(
                 text = stringResource(R.string.font_preview_sample_text),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (hasBlurBackground) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun FontWheelCarousel(
+    fonts: List<FontWheelChoice>,
+    selectedFontType: String,
+    selectedCustomFileName: String,
+    hasBlurBackground: Boolean,
+    isDarkTheme: Boolean,
+    onFontCentered: (FontWheelChoice) -> Unit
+) {
+    if (fonts.isEmpty()) return
+
+    val wheelHeight = 290.dp
+    val itemHeight = 56.dp
+    val verticalPad = (wheelHeight - itemHeight) / 2
+
+    val currentSelectedIndex = remember(fonts, selectedFontType, selectedCustomFileName) {
+        fonts.indexOfFirst { choice ->
+            if (choice.id == "custom") {
+                selectedFontType == "custom" && selectedCustomFileName == choice.customFileName
+            } else {
+                selectedFontType == choice.id
+            }
+        }.coerceAtLeast(0)
+    }
+
+    val wheelState = rememberLazyListState(initialFirstVisibleItemIndex = currentSelectedIndex)
+    val snapFling = rememberSnapFlingBehavior(lazyListState = wheelState)
+    val scope = rememberCoroutineScope()
+
+    // Track whichever item is closest to the exact center of the wheel viewport
+    val centeredIndex by remember(fonts.size) {
+        derivedStateOf {
+            val layoutInfo = wheelState.layoutInfo
+            val items = layoutInfo.visibleItemsInfo
+            if (items.isEmpty()) {
+                currentSelectedIndex
+            } else {
+                val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+                items.minByOrNull { item ->
+                    abs((item.offset + item.size / 2) - viewportCenter)
+                }?.index?.coerceIn(0, fonts.lastIndex) ?: currentSelectedIndex
+            }
+        }
+    }
+
+    // Automatically select the centered font as the user spins the wheel
+    var hasInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(centeredIndex, fonts) {
+        if (!hasInitialized) {
+            hasInitialized = true
+            return@LaunchedEffect
+        }
+        val centeredChoice = fonts.getOrNull(centeredIndex) ?: return@LaunchedEffect
+        onFontCentered(centeredChoice)
+    }
+
+    // Keep wheel synced if user picks or imports a custom font from below
+    LaunchedEffect(currentSelectedIndex) {
+        if (!wheelState.isScrollInProgress && centeredIndex != currentSelectedIndex) {
+            wheelState.animateScrollToItem(currentSelectedIndex)
+        }
+    }
+
+    // Prevent the outer verticalScroll page from stealing vertical gestures while spinning the wheel
+    val wheelNestedScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset = available
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
+        }
+    }
+
+    val cardBg = if (hasBlurBackground) {
+        if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    }
+    val accentColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+    val centerPillBg = if (hasBlurBackground) {
+        Color.White.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+    }
+    val centerPillBorder = if (hasBlurBackground) {
+        Color.White.copy(alpha = 0.35f)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+    }
+    val fadeEdgeColor = if (hasBlurBackground) {
+        Color.Transparent
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val textColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+    val subTextColor = if (hasBlurBackground) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 1.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = cardBg,
+        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(wheelHeight)
+                    .nestedScroll(wheelNestedScroll),
+                contentAlignment = Alignment.Center
+            ) {
+                // Fixed center selection frame
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(itemHeight),
+                    shape = RoundedCornerShape(18.dp),
+                    color = centerPillBg,
+                    border = BorderStroke(1.2.dp, centerPillBorder)
+                ) {}
+
+                LazyColumn(
+                    state = wheelState,
+                    flingBehavior = snapFling,
+                    contentPadding = PaddingValues(vertical = verticalPad),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    itemsIndexed(
+                        items = fonts,
+                        key = { idx, item -> "${item.id}_${item.customFileName}_$idx" }
+                    ) { index, choice ->
+                        val isCenter = index == centeredIndex
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(itemHeight)
+                                .graphicsLayer {
+                                    val layoutInfo = wheelState.layoutInfo
+                                    val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                                    val viewportHeight = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset)
+                                        .coerceAtLeast(1)
+                                    val halfViewport = viewportHeight / 2f
+                                    val normDist = if (itemInfo != null) {
+                                        val itemCenter = itemInfo.offset + itemInfo.size / 2f
+                                        val viewportCenter = layoutInfo.viewportStartOffset + halfViewport
+                                        ((itemCenter - viewportCenter) / halfViewport).coerceIn(-1.4f, 1.4f)
+                                    } else {
+                                        if (index < centeredIndex) -1.2f else 1.2f
+                                    }
+                                    val absDist = abs(normDist)
+                                    val s = (1.05f - absDist * 0.23f).coerceIn(0.74f, 1.05f)
+                                    scaleX = s
+                                    scaleY = s
+                                    alpha = (1f - absDist * 0.70f).coerceIn(0.18f, 1f)
+                                    cameraDistance = 12f * this.density
+                                    rotationX = (-normDist * 40f).coerceIn(-52f, 52f)
+                                }
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable {
+                                    scope.launch {
+                                        wheelState.animateScrollToItem(index)
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = choice.label,
+                                    fontFamily = choice.fontFamily,
+                                    fontSize = if (isCenter) 20.sp else 17.sp,
+                                    fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isCenter) textColor else subTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Aa Бб",
+                                    fontFamily = choice.fontFamily,
+                                    fontSize = if (isCenter) 15.sp else 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isCenter) accentColor else subTextColor.copy(alpha = 0.7f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Soft top/bottom fade edge masks for non-blur mode
+                if (!hasBlurBackground) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(fadeEdgeColor.copy(alpha = 0.72f), Color.Transparent)
+                                )
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, fadeEdgeColor.copy(alpha = 0.72f))
+                                )
+                            )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.font_carousel_hint, fonts.size),
+                style = MaterialTheme.typography.labelSmall,
+                color = subTextColor
             )
         }
     }

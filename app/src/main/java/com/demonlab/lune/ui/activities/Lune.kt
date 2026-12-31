@@ -2656,7 +2656,13 @@ fun MainScreen(
                     hasBlurBackground = hasBlurBackgroundMini,
                     isDarkTheme = isDarkThemeMini,
                     useCustomControlsColor = useCustomControlsColor,
-                    controlsColorPalette = controlsColorPalette
+                    controlsColorPalette = controlsColorPalette,
+                    onEnsureCustomSort = {
+                        activeSortOption = "CUSTOM"
+                        activeIsSortAscending = true
+                        settingsManager.setSortOption(currentSortKey, "CUSTOM")
+                        settingsManager.setSortAscending(currentSortKey, true)
+                    }
                 )
             }
         }
@@ -3883,8 +3889,10 @@ fun MainScreen(
         val selectedIconTint = if (sheetAccent.luminance() > 0.45f) Color(0xFF0E0E10) else Color.White
         val unselectedBookmarkTint = if (useDarkSheet) Color(0xFF7D7D84) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
 
+        val sectionsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showSectionMenuSheet = false },
+            sheetState = sectionsSheetState,
             containerColor = sheetBgColor,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             dragHandle = null,
@@ -3955,7 +3963,7 @@ fun MainScreen(
                         state = sectionListState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 520.dp)
+                            .heightIn(max = 720.dp)
                             .reorderableHandleHost(reorderState),
                         contentPadding = PaddingValues(bottom = 12.dp)
                     ) {

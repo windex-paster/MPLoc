@@ -1228,7 +1228,11 @@ class PlaybackManager private constructor(private val context: Context) {
         isLyricsLoading = false
     }
 
-    fun fetchOnlineLyrics(song: Song, forceRefresh: Boolean = false) {
+    fun fetchOnlineLyrics(
+        song: Song,
+        forceRefresh: Boolean = false,
+        sourceOverride: String? = null
+    ) {
         lyricsFetchJob?.cancel()
         lyricsFetchJob = managerScope.launch(Dispatchers.IO) {
             val myJob = coroutineContext[Job]
@@ -1239,7 +1243,11 @@ class PlaybackManager private constructor(private val context: Context) {
             }
             try {
                 val storage = LyricsStorageManager.getInstance(context)
-                if (forceRefresh) {
+                val settings = SettingsManager.getInstance(context)
+                val targetSource = sourceOverride ?: settings.preferredLyricsSource
+                val isExplicitSourcePick = sourceOverride != null
+
+                if (forceRefresh || isExplicitSourcePick) {
                     storage.clearCachedOnlineLyrics(song)
                 } else {
                     val cached = storage.getCachedOnlineLyrics(song)
@@ -1253,13 +1261,26 @@ class PlaybackManager private constructor(private val context: Context) {
                     }
                 }
 
-                val result = OnlineLyricsFetcher.fetchLyrics(song)
+                val result = OnlineLyricsFetcher.fetchLyrics(
+                    song = song,
+                    preferredSource = targetSource,
+                    allowFallbackOnSpecific = !isExplicitSourcePick
+                )
                 if (result != null) {
                     storage.saveCachedOnlineLyrics(song, result.lyrics, result.source)
                     withContext(Dispatchers.Main) {
                         if (currentSong?.id == song.id) {
                             updateLyrics(result.lyrics, result.source)
                         }
+                    }
+                } else if (isExplicitSourcePick && targetSource != OnlineLyricsFetcher.SOURCE_AUTO) {
+                    val sourceLabel = OnlineLyricsFetcher.displayNameForSourceId(targetSource)
+                    withContext(Dispatchers.Main) {
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(com.demonlab.lune.R.string.lyrics_source_not_found, sourceLabel),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
                     }
                 } else if (forceRefresh) {
                     withContext(Dispatchers.Main) {

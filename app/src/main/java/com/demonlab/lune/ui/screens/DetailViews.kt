@@ -97,7 +97,8 @@ fun PlaylistDetailView(
     hasBlurBackground: Boolean = false,
     isDarkTheme: Boolean = false,
     useCustomControlsColor: Boolean = false,
-    controlsColorPalette: Int = 0
+    controlsColorPalette: Int = 0,
+    onEnsureCustomSort: (() -> Unit)? = null
 ) {
     val playbackManager = PlaybackManager.getInstance(LocalContext.current)
     val settingsManager = SettingsManager.getInstance(LocalContext.current)
@@ -115,11 +116,8 @@ fun PlaylistDetailView(
         playbackManager.getSortedList(songs, sortOption, isSortAscending)
     }
 
-    val isCustomOrder = sortOption == "CUSTOM"
-    var currentPlaylistSongs by remember(sortedSongs) { mutableStateOf(sortedSongs) }
-    LaunchedEffect(sortedSongs) {
-        currentPlaylistSongs = sortedSongs
-    }
+    var currentPlaylistSongs by remember(playlist.id) { mutableStateOf(sortedSongs) }
+    var hasPendingReorderSave by remember(playlist.id) { mutableStateOf(false) }
 
     var highlightedSongId by remember(playlist.id, targetSongTrigger) { mutableStateOf<Long?>(null) }
 
@@ -163,22 +161,41 @@ fun PlaylistDetailView(
 
     val reorderState = rememberReorderableState(
         listState = listState,
-        canDragOver = { it >= 1 },
+        canDragOver = { it >= 1 && (it - 1) in currentPlaylistSongs.indices },
+        onDragStart = {
+            if (settingsManager.isHapticVibrationEnabled) {
+                vibrator.triggerLightVibration()
+            }
+        },
+        onItemSwap = {
+            if (settingsManager.isHapticVibrationEnabled) {
+                vibrator.triggerLightVibration()
+            }
+        },
         onDragEnd = {
-            if (isCustomOrder) {
+            if (hasPendingReorderSave) {
+                hasPendingReorderSave = false
+                if (sortOption != "CUSTOM") {
+                    onEnsureCustomSort?.invoke()
+                }
                 viewModel.savePlaylistOrder(playlist.id, currentPlaylistSongs.map { it.id })
             }
         }
     ) { from, to ->
-        if (isCustomOrder) {
-            val fromIdx = from - 1
-            val toIdx = to - 1
-            if (fromIdx in currentPlaylistSongs.indices && toIdx in currentPlaylistSongs.indices) {
-                val mutable = currentPlaylistSongs.toMutableList()
-                val moved = mutable.removeAt(fromIdx)
-                mutable.add(toIdx, moved)
-                currentPlaylistSongs = mutable
-            }
+        val fromIdx = from - 1
+        val toIdx = to - 1
+        if (fromIdx in currentPlaylistSongs.indices && toIdx in currentPlaylistSongs.indices && fromIdx != toIdx) {
+            val mutable = currentPlaylistSongs.toMutableList()
+            val moved = mutable.removeAt(fromIdx)
+            mutable.add(toIdx, moved)
+            currentPlaylistSongs = mutable
+            hasPendingReorderSave = true
+        }
+    }
+
+    LaunchedEffect(sortedSongs) {
+        if (reorderState.draggedKey == null && !hasPendingReorderSave) {
+            currentPlaylistSongs = sortedSongs
         }
     }
     
@@ -262,7 +279,7 @@ fun PlaylistDetailView(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (isCustomOrder) Modifier.reorderable(reorderState) else Modifier),
+                    .reorderable(reorderState),
                 contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
             ) {
                 item {
@@ -582,28 +599,53 @@ fun PlaylistDetailView(
                         }
                     }
                 } else {
+                    val keyedPlaylistSongs = currentPlaylistSongs.let { list ->
+                        val seen = HashMap<Long, Int>(list.size)
+                        list.map { s ->
+                            val occ = seen.getOrDefault(s.id, 0)
+                            seen[s.id] = occ + 1
+                            "playlist_${playlist.id}_${s.id}_$occ" to s
+                        }
+                    }
                     itemsIndexed(
-                        currentPlaylistSongs,
-                        key = { index, it -> "playlist_${it.id}_$index" },
+                        items = keyedPlaylistSongs,
+                        key = { _, pair -> pair.first },
                         contentType = { _, _ -> "song_item" }
-                    ) { index, song ->
+                    ) { index, (itemKey, song) ->
+                        val lazyIndex = index + 1
                         val isFirst = index == 0
-                        val isLast = index == currentPlaylistSongs.lastIndex
-                        SongItem(
-                            isFirst = isFirst,
-                            isLast = isLast,
-                            song = song,
-                            currentlyPlaying = song.id == currentlyPlayingId,
-                            isPlaying = isPlaying,
-                            hasBlurBackground = hasBlurBackground,
-                            useCustomControlsColor = useCustomControlsColor,
-                            controlsColorPalette = controlsColorPalette,
-                            isHighlighted = song.id == highlightedSongId,
-                            onClick = { onSongClick(song, currentPlaylistSongs) },
-                            onOptionsClick = { onOptionsClick(song) },
-                            onFavoriteClick = onFavoriteClick,
-                            modifier = if (isCustomOrder) Modifier.reorderableItem(reorderState, index + 1) else Modifier
-                        )
+                        val isLast = index == keyedPlaylistSongs.lastIndex
+                        val isDraggedOrSettling = reorderState.isItemDraggedOrSettling(itemKey, lazyIndex)
+                        Box(
+                            modifier = Modifier
+                                .then(
+                                    if (isDraggedOrSettling) Modifier
+                                    else Modifier.animateItem(
+                                        fadeInSpec = null,
+                                        fadeOutSpec = null,
+                                        placementSpec = spring(
+                                            dampingRatio = 0.88f,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        )
+                                    )
+                                )
+                                .reorderableItem(reorderState, itemKey, lazyIndex)
+                        ) {
+                            SongItem(
+                                isFirst = isFirst,
+                                isLast = isLast,
+                                song = song,
+                                currentlyPlaying = song.id == currentlyPlayingId,
+                                isPlaying = isPlaying,
+                                hasBlurBackground = hasBlurBackground,
+                                useCustomControlsColor = useCustomControlsColor,
+                                controlsColorPalette = controlsColorPalette,
+                                isHighlighted = song.id == highlightedSongId,
+                                onClick = { onSongClick(song, currentPlaylistSongs) },
+                                onOptionsClick = { onOptionsClick(song) },
+                                onFavoriteClick = onFavoriteClick
+                            )
+                        }
                     }
                 }
             }

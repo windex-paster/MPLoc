@@ -13,6 +13,21 @@ val quicksand = FontFamily(
     Font(R.font.quicksand_bold, FontWeight.Bold)
 )
 
+val fontMontserrat = FontFamily(Font(R.font.font_montserrat, FontWeight.Normal))
+val fontInter = FontFamily(Font(R.font.font_inter, FontWeight.Normal))
+val fontManrope = FontFamily(Font(R.font.font_manrope, FontWeight.Normal))
+val fontComfortaa = FontFamily(Font(R.font.font_comfortaa, FontWeight.Normal))
+val fontRubik = FontFamily(Font(R.font.font_rubik, FontWeight.Normal))
+val fontNunito = FontFamily(Font(R.font.font_nunito, FontWeight.Normal))
+val fontOswald = FontFamily(Font(R.font.font_oswald, FontWeight.Normal))
+val fontPlayfair = FontFamily(Font(R.font.font_playfair, FontWeight.Normal))
+val fontLora = FontFamily(Font(R.font.font_lora, FontWeight.Normal))
+val fontJetBrainsMono = FontFamily(Font(R.font.font_jetbrains_mono, FontWeight.Normal))
+val fontCaveat = FontFamily(Font(R.font.font_caveat, FontWeight.Normal))
+val fontPacifico = FontFamily(Font(R.font.font_pacifico, FontWeight.Normal))
+val fontRussoOne = FontFamily(Font(R.font.font_russo_one, FontWeight.Normal))
+val fontUbuntu = FontFamily(Font(R.font.font_ubuntu, FontWeight.Normal))
+
 fun createAppTypography(
     fontFamily: FontFamily = quicksand,
     fontScale: Float = 1.0f
