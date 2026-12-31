@@ -1244,14 +1244,27 @@ class PlaybackManager private constructor(private val context: Context) {
             try {
                 val storage = LyricsStorageManager.getInstance(context)
                 val settings = SettingsManager.getInstance(context)
-                val targetSource = sourceOverride ?: settings.preferredLyricsSource
+                val rawSource = sourceOverride ?: settings.preferredLyricsSource
+                val validIds = OnlineLyricsFetcher.ALL_SOURCES.map { it.id }.toSet()
+                val targetSource = if (rawSource == OnlineLyricsFetcher.SOURCE_AUTO || rawSource in validIds) {
+                    rawSource
+                } else {
+                    settings.preferredLyricsSource = OnlineLyricsFetcher.SOURCE_AUTO
+                    OnlineLyricsFetcher.SOURCE_AUTO
+                }
                 val isExplicitSourcePick = sourceOverride != null
 
                 if (forceRefresh || isExplicitSourcePick) {
                     storage.clearCachedOnlineLyrics(song)
                 } else {
                     val cached = storage.getCachedOnlineLyrics(song)
-                    if (cached != null) {
+                    val preferredDisplay = if (targetSource != OnlineLyricsFetcher.SOURCE_AUTO) {
+                        OnlineLyricsFetcher.displayNameForSourceId(targetSource)
+                    } else null
+                    val cacheMatchesSource = cached != null && (
+                        preferredDisplay == null || cached.second.equals(preferredDisplay, ignoreCase = true)
+                    )
+                    if (cacheMatchesSource && cached != null) {
                         withContext(Dispatchers.Main) {
                             if (currentSong?.id == song.id) {
                                 updateLyrics(cached.first, cached.second)
