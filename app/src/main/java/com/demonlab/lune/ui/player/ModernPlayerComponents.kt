@@ -2872,6 +2872,7 @@ fun SwipeableAlbumCoverCarousel(
     nextSong: Song?,
     enabled: Boolean,
     coverScale: Float = 1f,
+    swipeStyle: Int = 0,
     onSwipeNext: () -> Unit,
     onSwipePrevious: () -> Unit,
     onDoubleTap: (() -> Unit)? = null,
@@ -3374,7 +3375,7 @@ fun SwipeableAlbumCoverCarousel(
 @Composable
 private fun PlayerAudioVisualizer(
     style: Int,
-    visualizerData: List<Float>,
+    visualizerData: FloatArray,
     isPlaying: Boolean,
     accentColor: Color,
     secondaryColor: Color,
@@ -3525,7 +3526,7 @@ private fun ModernLandscapeStandByLayout(
     playbackManager: PlaybackManager,
     settingsManager: SettingsManager,
     coverPalette: CoverPalette,
-    visualizerData: List<Float>,
+    visualizerData: FloatArray,
     visualizerStyle: Int,
     activeAccent: Color,
     playIconTint: Color,

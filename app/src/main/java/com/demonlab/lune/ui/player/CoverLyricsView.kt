@@ -559,7 +559,7 @@ fun CoverLyricsView(
                                                         }
                                                     )
                                                     if (res != null && res.lrc.isNotBlank()) {
-                                                        lyricsStorage.saveCustomLyrics(song, res.lrc)
+                                                        lyricsStorage.saveLyrics(song, res.lrc)
                                                         playbackManager.updateLyrics(res.lrc, source = res.sourceName)
                                                         vibrator?.triggerLightVibration()
                                                         val msg = when (res.method) {
