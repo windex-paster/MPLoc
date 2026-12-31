@@ -1323,44 +1323,44 @@ fun MainScreen(
         }
 
         val bgDepthShape = remember { RoundedCornerShape(24.dp) }
-        Scaffold(
-            modifier = Modifier.graphicsLayer {
-                val pc = expansionProgress.coerceIn(0f, 1f)
-                if (pc > 0.001f && playerOpenAnim != 0) {
-                    when (playerOpenAnim) {
-                        1 -> { // Depth (iOS card stack)
-                            val s = 1f - 0.075f * pc
-                            scaleX = s
-                            scaleY = s
-                            translationY = -10.dp.toPx() * pc
-                            shape = bgDepthShape
-                            clip = true
-                        }
-                        2 -> { // Morph bloom
-                            val s = 1f - 0.045f * pc
-                            scaleX = s
-                            scaleY = s
-                            alpha = 1f - 0.16f * pc
-                        }
-                        3 -> { // Spring zoom
-                            val s = 1f - 0.06f * pc
-                            scaleX = s
-                            scaleY = s
-                            alpha = 1f - 0.22f * pc
-                        }
-                        4 -> { // 3D lift
-                            val s = 1f - 0.065f * pc
-                            scaleX = s
-                            scaleY = s
-                            cameraDistance = 16f * density
-                            rotationX = -4f * pc
-                            translationY = -8.dp.toPx() * pc
-                            shape = bgDepthShape
-                            clip = true
-                        }
+        val scaffoldDepthModifier = Modifier.graphicsLayer {
+            val pc = expansionProgress.coerceIn(0f, 1f)
+            if (pc > 0.001f && playerOpenAnim != 0) {
+                when (playerOpenAnim) {
+                    1 -> { // Depth (iOS card stack)
+                        val s = 1f - 0.075f * pc
+                        scaleX = s
+                        scaleY = s
+                        translationY = -10.dp.toPx() * pc
+                        shape = bgDepthShape
+                        clip = true
+                    }
+                    2 -> { // Morph bloom
+                        val s = 1f - 0.045f * pc
+                        scaleX = s
+                        scaleY = s
+                        alpha = 1f - 0.16f * pc
+                    }
+                    3 -> { // Spring zoom
+                        val s = 1f - 0.06f * pc
+                        scaleX = s
+                        scaleY = s
+                        alpha = 1f - 0.22f * pc
+                    }
+                    4 -> { // 3D lift
+                        val s = 1f - 0.065f * pc
+                        scaleX = s
+                        scaleY = s
+                        cameraDistance = 16f * this.density
+                        rotationX = -4f * pc
+                        translationY = -8.dp.toPx() * pc
+                        shape = bgDepthShape
+                        clip = true
                     }
                 }
-            },
+            }
+        }
+        Scaffold(
             snackbarHost = { 
                 SnackbarHost(
                     hostState = snackbarHostState,
@@ -1434,7 +1434,8 @@ fun MainScreen(
             },
             modifier = Modifier
                 .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .then(scaffoldDepthModifier),
             containerColor = if (hasBlurBackgroundMini && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
             topBar = {
                 val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
@@ -3390,7 +3391,7 @@ fun MainScreen(
                                 }
                                 4 -> { // 3D Lift (perspective card tilt)
                                     transformOrigin = TransformOrigin(0.5f, 0.88f)
-                                    cameraDistance = 16f * density
+                                    cameraDistance = 16f * this.density
                                     rotationX = ((1f - p) * 18f).coerceIn(-6f, 24f)
                                     scaleX = (0.90f + 0.10f * p).coerceAtLeast(0.5f)
                                     scaleY = (0.90f + 0.10f * p).coerceAtLeast(0.5f)
