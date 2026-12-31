@@ -746,7 +746,7 @@
     <string name="crossfade_duration_label">Длительность</string>
     <string name="crossfade_hint">Плеер переключится в конце текущего трека. Следующий продолжится с позиции, проигранной за время перехода.</string>
     <string name="no_lyrics_found_title">Текст для этого трека не найден</string>
-    <string name="lyrics_sources_subtitle">LRCLIB • Genius • Yandex Music</string>
+    <string name="lyrics_sources_subtitle">LRCLIB • Musixmatch • Яндекс • NetEase • Kugou • Genius +6</string>
     <string name="lyrics_searching">Поиск текста…</string>
     <string name="lyrics_retry_search">Повторить поиск</string>
     <string name="lyrics_search_web">Найти в интернете</string>
@@ -774,7 +774,7 @@
     <string name="player_double_tap_favorite">Избранное</string>
     <string name="player_double_tap_off">Выкл</string>
     <string name="lyrics_auto_online">Автопоиск текстов онлайн</string>
-    <string name="lyrics_auto_online_desc">Искать тексты в LRCLIB, Yandex Music и Genius</string>
+    <string name="lyrics_auto_online_desc">Поиск по 12 базам: LRCLIB, Musixmatch, Яндекс, NetEase, Kugou, QQ, Genius и др.</string>
     <string name="lyrics_font_size_title">Размер шрифта текста</string>
     <string name="lyrics_keep_screen_on">Не гасить экран на тексте</string>
     <string name="lyrics_keep_screen_on_desc">Экран не погаснет, пока открыт текст песни</string>
@@ -900,7 +900,13 @@
     <string name="lyrics_smart_auto_sync">Умная автосинхронизация (Сеть + Вокал)</string>
     <string name="lyrics_smart_auto_sync_desc">Сначала ищет точный LRC онлайн, затем анализирует вокал</string>
     <string name="lyrics_refresh_online">Обновить из онлайн-баз</string>
-    <string name="lyrics_refresh_online_desc">Повторный поиск в LRCLIB, Яндекс Музыке и Genius</string>
+    <string name="lyrics_refresh_online_desc">Поиск по 12 базам: LRCLIB, Musixmatch, Яндекс, NetEase, Kugou, QQ, Genius и др.</string>
     <string name="lyrics_strip_to_plain">Сбросить тайминги</string>
     <string name="lyrics_strip_to_plain_desc">Вернуть обычный текст, чтобы синхронизировать заново</string>
+    <string name="player_open_anim_title">Анимация открытия плеера</string>
+    <string name="player_open_anim_slide">Сдвиг</string>
+    <string name="player_open_anim_depth">Глубина</string>
+    <string name="player_open_anim_morph">Морф</string>
+    <string name="player_open_anim_zoom">Зум</string>
+    <string name="player_open_anim_tilt">3D-подъём</string>
 </resources>

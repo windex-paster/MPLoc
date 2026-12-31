@@ -748,7 +748,7 @@
     <string name="crossfade_duration_label">Duration</string>
     <string name="crossfade_hint">The player will switch at the end of the current track. The next track will continue from the position played during the transition.</string>
     <string name="no_lyrics_found_title">No lyrics found for this track</string>
-    <string name="lyrics_sources_subtitle">LRCLIB • Genius • Yandex Music</string>
+    <string name="lyrics_sources_subtitle">LRCLIB • Musixmatch • Yandex • NetEase • Kugou • Genius +6</string>
     <string name="lyrics_searching">Searching for lyrics…</string>
     <string name="lyrics_retry_search">Retry search</string>
     <string name="lyrics_search_web">Search on the web</string>
@@ -776,7 +776,7 @@
     <string name="player_double_tap_favorite">Favorite</string>
     <string name="player_double_tap_off">Off</string>
     <string name="lyrics_auto_online">Online lyrics search</string>
-    <string name="lyrics_auto_online_desc">Automatically fetch from LRCLIB, Yandex Music, and Genius</string>
+    <string name="lyrics_auto_online_desc">Search 12 databases: LRCLIB, Musixmatch, Yandex, NetEase, Kugou, QQ, Genius &amp; more</string>
     <string name="lyrics_font_size_title">Lyrics font size</string>
     <string name="lyrics_keep_screen_on">Keep screen on for lyrics</string>
     <string name="lyrics_keep_screen_on_desc">Prevent screen sleep while viewing lyrics</string>
@@ -902,7 +902,13 @@
     <string name="lyrics_smart_auto_sync">Smart auto-sync (Online + Vocal)</string>
     <string name="lyrics_smart_auto_sync_desc">Try synced LRC online first, then fall back to vocal rhythm</string>
     <string name="lyrics_refresh_online">Refresh from online databases</string>
-    <string name="lyrics_refresh_online_desc">Search LRCLIB, Yandex Music, and Genius again</string>
+    <string name="lyrics_refresh_online_desc">Search 12 databases: LRCLIB, Musixmatch, Yandex, NetEase, Kugou, QQ, Genius &amp; more</string>
     <string name="lyrics_strip_to_plain">Remove timings (plain text)</string>
     <string name="lyrics_strip_to_plain_desc">Convert back to plain text to re-sync from scratch</string>
+    <string name="player_open_anim_title">Player open animation</string>
+    <string name="player_open_anim_slide">Slide</string>
+    <string name="player_open_anim_depth">Depth</string>
+    <string name="player_open_anim_morph">Morph</string>
+    <string name="player_open_anim_zoom">Zoom</string>
+    <string name="player_open_anim_tilt">3D Lift</string>
 </resources>

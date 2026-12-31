@@ -986,6 +986,16 @@ class SettingsManager(context: Context) {
             prefs.edit().putInt("mini_player_style", value).apply()
         }
 
+    private val _playerOpenAnimation = mutableIntStateOf(prefs.getInt("player_open_animation", 1))
+    /** 0 = Slide, 1 = Depth, 2 = Morph, 3 = Zoom, 4 = 3D Lift */
+    var playerOpenAnimation: Int
+        get() = _playerOpenAnimation.intValue.coerceIn(0, 4)
+        set(value) {
+            val clamped = value.coerceIn(0, 4)
+            _playerOpenAnimation.intValue = clamped
+            prefs.edit().putInt("player_open_animation", clamped).apply()
+        }
+
     private val _useDynamicCoverAccent = mutableStateOf(prefs.getBoolean("use_dynamic_cover_accent", false))
     var useDynamicCoverAccent: Boolean
         get() = _useDynamicCoverAccent.value

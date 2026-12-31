@@ -170,6 +170,7 @@ fun PlayerCustomizationScreen(
     var coverSwipeStyle by remember { mutableIntStateOf(settingsManager.coverSwipeStyle) }
     var playerVisualizerStyle by remember { mutableIntStateOf(settingsManager.playerVisualizerStyle) }
     var miniPlayerStyle by remember { mutableIntStateOf(settingsManager.miniPlayerStyle) }
+    var playerOpenAnimation by remember { mutableIntStateOf(settingsManager.playerOpenAnimation) }
     var playlistCoverStyle by remember { mutableIntStateOf(settingsManager.playlistCoverStyle) }
     var gridColumns by remember { mutableIntStateOf(settingsManager.gridColumns) }
     var listDensity by remember { mutableIntStateOf(settingsManager.listDensity) }
@@ -1632,6 +1633,67 @@ fun PlayerCustomizationScreen(
                                     settingsManager.miniPlayerStyle = it
                                 }
                             )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp),
+                        shape = RoundedCornerShape(4.dp),
+                        color = cardBg,
+                        tonalElevation = 0.dp
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                            Text(
+                                text = stringResource(R.string.player_open_anim_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = titleColor
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            val openAnimOptions = listOf(
+                                0 to stringResource(R.string.player_open_anim_slide),
+                                1 to stringResource(R.string.player_open_anim_depth),
+                                2 to stringResource(R.string.player_open_anim_morph),
+                                3 to stringResource(R.string.player_open_anim_zoom),
+                                4 to stringResource(R.string.player_open_anim_tilt)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(trackBg)
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                openAnimOptions.forEach { (value, label) ->
+                                    val isSelected = playerOpenAnimation == value
+                                    Box(
+                                        modifier = Modifier
+                                            .height(36.dp)
+                                            .clip(RoundedCornerShape(11.dp))
+                                            .background(if (isSelected) tileActiveBg else Color.Transparent)
+                                            .bounceClick(0.96f)
+                                            .clickable {
+                                                playerOpenAnimation = value
+                                                settingsManager.playerOpenAnimation = value
+                                            }
+                                            .padding(horizontal = 14.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) tileActiveFg else tileInactiveFg,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 

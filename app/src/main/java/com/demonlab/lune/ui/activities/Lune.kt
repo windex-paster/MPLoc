@@ -771,11 +771,15 @@ fun MainScreen(
     var dragFraction by remember { mutableFloatStateOf(if (isPlayerExpanded) 1f else 0f) }
     var settlingJob by remember { mutableStateOf<Job?>(null) }
     var settlingTarget by remember { mutableStateOf<Float?>(null) }
-    val playerSpringSpec = remember {
-        spring<Float>(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 380f
-        )
+    val playerOpenAnim = settingsManager.playerOpenAnimation
+    val playerSpringSpec = remember(playerOpenAnim) {
+        when (playerOpenAnim) {
+            2 -> spring<Float>(dampingRatio = 0.86f, stiffness = 330f) // Morph bloom
+            3 -> spring<Float>(dampingRatio = 0.80f, stiffness = 310f) // Elastic spring zoom
+            4 -> spring<Float>(dampingRatio = 0.88f, stiffness = 340f) // 3D perspective lift
+            1 -> spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 360f) // Depth stack
+            else -> spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f) // Classic slide
+        }
     }
 
     val startPlayerDrag: () -> Unit = {
@@ -1318,7 +1322,45 @@ fun MainScreen(
             }
         }
 
+        val bgDepthShape = remember { RoundedCornerShape(24.dp) }
         Scaffold(
+            modifier = Modifier.graphicsLayer {
+                val pc = expansionProgress.coerceIn(0f, 1f)
+                if (pc > 0.001f && playerOpenAnim != 0) {
+                    when (playerOpenAnim) {
+                        1 -> { // Depth (iOS card stack)
+                            val s = 1f - 0.075f * pc
+                            scaleX = s
+                            scaleY = s
+                            translationY = -10.dp.toPx() * pc
+                            shape = bgDepthShape
+                            clip = true
+                        }
+                        2 -> { // Morph bloom
+                            val s = 1f - 0.045f * pc
+                            scaleX = s
+                            scaleY = s
+                            alpha = 1f - 0.16f * pc
+                        }
+                        3 -> { // Spring zoom
+                            val s = 1f - 0.06f * pc
+                            scaleX = s
+                            scaleY = s
+                            alpha = 1f - 0.22f * pc
+                        }
+                        4 -> { // 3D lift
+                            val s = 1f - 0.065f * pc
+                            scaleX = s
+                            scaleY = s
+                            cameraDistance = 16f * density
+                            rotationX = -4f * pc
+                            translationY = -8.dp.toPx() * pc
+                            shape = bgDepthShape
+                            clip = true
+                        }
+                    }
+                }
+            },
             snackbarHost = { 
                 SnackbarHost(
                     hostState = snackbarHostState,
@@ -2754,7 +2796,31 @@ fun MainScreen(
         // Bottom Controls (Unified Floating Dock OR Separated Liquid Glass Capsules)
         val isMiniPlayerVisible = expansionProgress < 1f || isPlayerDragging
         if (isMiniPlayerVisible) {
-            val miniAlpha = (1f - (expansionProgress * 2.2f)).coerceIn(0f, 1f)
+            val pcMini = expansionProgress.coerceIn(0f, 1f)
+            val miniDockMotionModifier = Modifier.graphicsLayer {
+                when (playerOpenAnim) {
+                    2 -> { // Morph: rises & swells directly into the blooming player
+                        alpha = (1f - pcMini * 3.0f).coerceIn(0f, 1f)
+                        scaleX = 1f + 0.05f * pcMini
+                        scaleY = 1f + 0.10f * pcMini
+                        translationY = -36.dp.toPx() * pcMini
+                    }
+                    3 -> { // Zoom: softly recedes downward as player pops in
+                        alpha = (1f - pcMini * 2.6f).coerceIn(0f, 1f)
+                        scaleX = 1f - 0.08f * pcMini
+                        scaleY = 1f - 0.08f * pcMini
+                        translationY = 18.dp.toPx() * pcMini
+                    }
+                    4 -> { // 3D Lift: slides downward cleanly out of the way
+                        alpha = (1f - pcMini * 2.4f).coerceIn(0f, 1f)
+                        translationY = 24.dp.toPx() * pcMini
+                    }
+                    else -> { // Slide & Depth
+                        alpha = (1f - pcMini * 2.2f).coerceIn(0f, 1f)
+                        translationY = -14.dp.toPx() * pcMini
+                    }
+                }
+            }
             val isCapsuleMiniStyle = settingsManager.miniPlayerStyle == 1
             var lastDisplayedSong by remember { mutableStateOf(currentSong) }
             if (currentSong != null) {
@@ -2775,6 +2841,13 @@ fun MainScreen(
                     Color.White.copy(alpha = 0.72f)
                 }
                 val glowTint = miniCoverPalette?.primary ?: MaterialTheme.colorScheme.primary
+                val glassRingColor = if (useCustomControlsColor) {
+                    null
+                } else if (isDarkThemeMini && glowTint.luminance() < 0.22f) {
+                    Color.White
+                } else {
+                    glowTint
+                }
                 val glassRimBorder = BorderStroke(
                     width = 1.dp,
                     brush = Brush.verticalGradient(
@@ -2799,7 +2872,7 @@ fun MainScreen(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 10.dp)
-                        .graphicsLayer { alpha = miniAlpha },
+                        .then(miniDockMotionModifier),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -2896,6 +2969,7 @@ fun MainScreen(
                                         controlsColorPalette = controlsColorPalette,
                                         hasBlurBackground = true,
                                         isDarkTheme = isDarkThemeMini,
+                                        progressRingColor = glassRingColor,
                                         onTogglePlay = {
                                             if (settingsManager.isHapticVibrationEnabled) {
                                                 vibrator.triggerLightVibration()
@@ -2923,35 +2997,6 @@ fun MainScreen(
                                             settlePlayer(shouldExpand, velocityY)
                                         }
                                     )
-
-                                    // Clean inset glowing track progress bar inside the miniplayer capsule
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 34.dp, vertical = 2.dp)
-                                            .height(2.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isDarkThemeMini) Color.White.copy(alpha = 0.14f)
-                                                else Color.Black.copy(alpha = 0.09f)
-                                            )
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxHeight()
-                                                .fillMaxWidth(playbackProgress.coerceIn(0f, 1f))
-                                                .clip(CircleShape)
-                                                .background(
-                                                    Brush.horizontalGradient(
-                                                        colors = listOf(
-                                                            glowTint,
-                                                            if (isDarkThemeMini) Color.White else glowTint.copy(alpha = 0.85f)
-                                                        )
-                                                    )
-                                                )
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -3048,9 +3093,7 @@ fun MainScreen(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 8.dp)
-                        .graphicsLayer {
-                            alpha = miniAlpha
-                        }
+                        .then(miniDockMotionModifier)
                 ) {
                     Surface(
                         shape = dockShape,
@@ -3220,7 +3263,25 @@ fun MainScreen(
         // Full Player
         val isFullPlayerVisible = isPlayerExpanded || expansionProgress > 0.001f || isPlayerDragging
         if (isFullPlayerVisible && currentSong != null) {
-            val slidingPlayerShape = remember { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) }
+            val pcFull = expansionProgress.coerceIn(0f, 1f)
+            val maxCornerDp = when (playerOpenAnim) {
+                1 -> 34f
+                2 -> 42f
+                3 -> 36f
+                4 -> 34f
+                else -> 28f
+            }
+            val dynamicCornerDp = ((1f - pcFull) * maxCornerDp).coerceAtLeast(0f)
+            val dynamicPlayerShape = if (pcFull < 0.995f) {
+                if (playerOpenAnim == 2 || playerOpenAnim == 3) {
+                    RoundedCornerShape(dynamicCornerDp.dp)
+                } else {
+                    RoundedCornerShape(topStart = dynamicCornerDp.dp, topEnd = dynamicCornerDp.dp)
+                }
+            } else {
+                RectangleShape
+            }
+            val scrimMaxAlpha = if (playerOpenAnim == 1 || playerOpenAnim == 4) 0.62f else 0.55f
             val grabMarginPx = with(density) { 24.dp.toPx() }
             val currentExpansion by rememberUpdatedState(expansionProgress)
             val currentDragFraction by rememberUpdatedState(dragFraction)
@@ -3229,11 +3290,12 @@ fun MainScreen(
             val currentStartPlayerDrag by rememberUpdatedState(startPlayerDrag)
             val currentUpdatePlayerDrag by rememberUpdatedState(updatePlayerDrag)
             val currentSettlePlayer by rememberUpdatedState(settlePlayer)
+            val currentPlayerOpenAnim by rememberUpdatedState(playerOpenAnim)
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = (expansionProgress * 0.55f).coerceIn(0f, 0.55f)))
+                    .background(Color.Black.copy(alpha = (pcFull * scrimMaxAlpha).coerceIn(0f, scrimMaxAlpha)))
             )
 
             Box(
@@ -3247,7 +3309,13 @@ fun MainScreen(
 
                         detectVerticalDragGestures(
                             onDragStart = { startOffset ->
-                                val sheetTopY = (1f - currentExpansion) * currentScreenHeightPx
+                                val visualTopFactor = when (currentPlayerOpenAnim) {
+                                    2 -> 0.26f
+                                    3 -> 0.34f
+                                    4 -> 0.72f
+                                    else -> 1f
+                                }
+                                val sheetTopY = (1f - currentExpansion.coerceIn(0f, 1f)) * currentScreenHeightPx * visualTopFactor
                                 allowGesture = startOffset.y >= sheetTopY - grabMarginPx
                                 isCollapsing = false
                                 totalDragY = 0f
@@ -3299,10 +3367,42 @@ fun MainScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            val isSliding = expansionProgress < 0.995f
-                            translationY = (1f - expansionProgress) * screenHeightPx
-                            shape = if (isSliding) slidingPlayerShape else RectangleShape
-                            clip = isSliding
+                            val p = expansionProgress
+                            val pc = p.coerceIn(0f, 1f)
+                            val isAnimating = pc < 0.995f
+                            when (playerOpenAnim) {
+                                1 -> { // Depth (iOS stack)
+                                    translationY = (1f - p) * screenHeightPx
+                                }
+                                2 -> { // Morph (bloom from miniplayer)
+                                    transformOrigin = TransformOrigin(0.5f, 0.92f)
+                                    scaleX = (0.86f + 0.14f * p).coerceAtLeast(0.5f)
+                                    scaleY = (0.76f + 0.24f * p).coerceAtLeast(0.5f)
+                                    translationY = (1f - p) * screenHeightPx * 0.26f
+                                    alpha = (pc * 2.8f).coerceIn(0f, 1f)
+                                }
+                                3 -> { // Zoom (elastic spring pop)
+                                    transformOrigin = TransformOrigin(0.5f, 0.68f)
+                                    scaleX = (0.84f + 0.16f * p).coerceAtLeast(0.5f)
+                                    scaleY = (0.84f + 0.16f * p).coerceAtLeast(0.5f)
+                                    translationY = (1f - p) * screenHeightPx * 0.34f
+                                    alpha = (pc * 2.2f).coerceIn(0f, 1f)
+                                }
+                                4 -> { // 3D Lift (perspective card tilt)
+                                    transformOrigin = TransformOrigin(0.5f, 0.88f)
+                                    cameraDistance = 16f * density
+                                    rotationX = ((1f - p) * 18f).coerceIn(-6f, 24f)
+                                    scaleX = (0.90f + 0.10f * p).coerceAtLeast(0.5f)
+                                    scaleY = (0.90f + 0.10f * p).coerceAtLeast(0.5f)
+                                    translationY = (1f - p) * screenHeightPx * 0.72f
+                                    alpha = (pc * 2.4f).coerceIn(0f, 1f)
+                                }
+                                else -> { // 0: Classic Slide
+                                    translationY = (1f - p) * screenHeightPx
+                                }
+                            }
+                            shape = dynamicPlayerShape
+                            clip = isAnimating
                         }
                 ) {
                     FullPlayer(

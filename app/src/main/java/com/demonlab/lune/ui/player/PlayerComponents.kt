@@ -2947,6 +2947,7 @@ fun DockedMiniPlayerContent(
     controlsColorPalette: Int,
     hasBlurBackground: Boolean = false,
     isDarkTheme: Boolean = false,
+    progressRingColor: Color? = null,
     onTogglePlay: () -> Unit,
     onExpand: () -> Unit,
     onPrevious: () -> Unit,
@@ -2966,7 +2967,7 @@ fun DockedMiniPlayerContent(
 
     val isDark = if (hasBlurBackground) isDarkTheme else MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
-    val accentColor = if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary
+    val accentColor = progressRingColor ?: if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary
     val primaryContentColor = if (hasBlurBackground || isDark) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryContentColor = primaryContentColor.copy(alpha = 0.72f)
     val trackColor = primaryContentColor.copy(alpha = 0.16f)
