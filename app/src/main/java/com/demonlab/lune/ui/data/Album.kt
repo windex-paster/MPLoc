@@ -82,11 +82,11 @@ fun AlbumGrid(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = gridState,
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(settingsManager.gridColumns),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding + 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (settingsManager.gridColumns >= 3) 10.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (settingsManager.gridColumns >= 3) 12.dp else 16.dp)
         ) {
             itemsIndexed(
                 albums,

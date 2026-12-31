@@ -291,19 +291,49 @@ private fun PlayingSongDiamondsIndicator(
     isPlaying: Boolean,
     tint: Color = MaterialTheme.colorScheme.primary
 ) {
+    val infiniteTransition = rememberInfiniteTransition(label = "PlayingBarsEq")
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * kotlin.math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1050, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "PlayingBarsPhase"
+    )
+    val playFactor by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0f,
+        animationSpec = tween(220),
+        label = "PlayingBarsActive"
+    )
+
     Box(
         modifier = Modifier
-            .size(48.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(Color.Black.copy(alpha = 0.55f)),
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.54f)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(24.dp)
-        )
+        Canvas(modifier = Modifier.size(22.dp)) {
+            val barCount = 4
+            val gap = size.width * 0.11f
+            val barWidth = (size.width - gap * (barCount - 1)) / barCount
+            val offsets = floatArrayOf(0f, 1.55f, 3.05f, 4.45f)
+            val speeds = floatArrayOf(1.0f, 1.35f, 0.9f, 1.2f)
+            val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
+
+            for (i in 0 until barCount) {
+                val wave = ((kotlin.math.sin(phase * speeds[i] + offsets[i]) + 1f) * 0.5f)
+                val heightFrac = 0.24f + playFactor * (0.20f + 0.56f * wave)
+                val barH = size.height * heightFrac.coerceIn(0.20f, 0.96f)
+                val x = i * (barWidth + gap)
+                drawRoundRect(
+                    color = Color.White,
+                    topLeft = Offset(x, size.height - barH),
+                    size = Size(barWidth, barH),
+                    cornerRadius = corner
+                )
+            }
+        }
     }
 }
 
@@ -327,6 +357,17 @@ fun SongItem(
     val context = LocalContext.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val themeMode = settingsManager.themeMode
+    val listDensity = settingsManager.listDensity
+    val coverSizeDp = when (listDensity) {
+        0 -> 40.dp
+        2 -> 56.dp
+        else -> 48.dp
+    }
+    val itemVerticalPad = when (listDensity) {
+        0 -> 0.5.dp
+        2 -> 3.dp
+        else -> 1.dp
+    }
     val isSystemDark = isSystemInDarkTheme()
     val isDarkTheme = when (themeMode) {
         1 -> false
@@ -387,7 +428,7 @@ fun SongItem(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 1.dp)
+            .padding(horizontal = 16.dp, vertical = itemVerticalPad)
             .bounceClick(scaleDown = 0.96f),
         onClick = onClick ?: {},
         shape = shape,
@@ -425,11 +466,16 @@ fun SongItem(
                 }
             },
             leadingContent = {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(coverSizeDp)
+                        .clip(MaterialTheme.shapes.medium),
+                    contentAlignment = Alignment.Center
+                ) {
                     SongCoverImage(
                         coverUrl = song.coverUrl ?: song.uri,
                         contentDescription = null,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.fillMaxSize(),
                         shape = MaterialTheme.shapes.medium
                     )
                     if (currentlyPlaying) {
@@ -1507,42 +1553,167 @@ fun ScrollToCurrentButton(
 fun VinylRecordAsyncCover(
     model: Any?,
     rotation: Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isPlaying: Boolean = true,
+    showTonearm: Boolean = true
 ) {
+    val tonearmAngle by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isPlaying) 22f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 220f),
+        label = "VinylTonearmAngle"
+    )
+
     Box(
-        modifier = modifier
-            .aspectRatio(1f)
-            .rotate(rotation)
-            .clip(CircleShape)
-            .background(Color(0xFF101010)),
+        modifier = modifier.aspectRatio(1f),
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.fillMaxSize(0.9f).border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape))
-        Box(modifier = Modifier.fillMaxSize(0.8f).border(1.dp, Color.White.copy(alpha = 0.05f), CircleShape))
-        Box(modifier = Modifier.fillMaxSize(0.7f).border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape))
-        Box(modifier = Modifier.fillMaxSize(0.6f).border(1.dp, Color.White.copy(alpha = 0.05f), CircleShape))
-
-        Surface(
-            shape = CircleShape,
-            modifier = Modifier.fillMaxSize(0.55f),
-            border = BorderStroke(2.dp, Color(0xFF202020))
+        // Rotating vinyl record platter
+        Box(
+            modifier = Modifier
+                .fillMaxSize(0.95f)
+                .rotate(rotation)
+                .clip(CircleShape)
+                .background(Color(0xFF0E0E10)),
+            contentAlignment = Alignment.Center
         ) {
-            SongCoverImage(
-                coverUrl = model,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
+            // Micro-grooves
+            Box(modifier = Modifier.fillMaxSize(0.94f).border(1.dp, Color.White.copy(alpha = 0.09f), CircleShape))
+            Box(modifier = Modifier.fillMaxSize(0.86f).border(0.8.dp, Color.White.copy(alpha = 0.05f), CircleShape))
+            Box(modifier = Modifier.fillMaxSize(0.78f).border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape))
+            Box(modifier = Modifier.fillMaxSize(0.70f).border(0.8.dp, Color.White.copy(alpha = 0.05f), CircleShape))
+            Box(modifier = Modifier.fillMaxSize(0.62f).border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape))
+
+            Surface(
                 shape = CircleShape,
-                iconScale = 0.65f
+                modifier = Modifier.fillMaxSize(0.54f),
+                border = BorderStroke(2.dp, Color(0xFF202024))
+            ) {
+                SongCoverImage(
+                    coverUrl = model,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = CircleShape,
+                    iconScale = 0.65f
+                )
+            }
+
+            // Center spindle hole
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF101012))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.28f), CircleShape)
             )
         }
 
-        Box(
+        // Fixed diagonal specular vinyl light sheen (doesn't rotate with platter for realistic reflection)
+        Canvas(
             modifier = Modifier
-                .size(14.dp)
+                .fillMaxSize(0.95f)
                 .clip(CircleShape)
-                .background(Color(0xFF101010))
-                .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
-        )
+        ) {
+            drawRect(
+                brush = Brush.linearGradient(
+                    0.00f to Color.Transparent,
+                    0.38f to Color.Transparent,
+                    0.48f to Color.White.copy(alpha = 0.10f),
+                    0.52f to Color.White.copy(alpha = 0.04f),
+                    0.62f to Color.Transparent,
+                    1.00f to Color.Transparent,
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, size.height)
+                )
+            )
+        }
+
+        // Animated metallic tonearm anchored top-right
+        if (showTonearm) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val pivot = Offset(size.width * 0.90f, size.height * 0.11f)
+                val armLen = size.height * 0.44f
+                val rad = Math.toRadians(tonearmAngle.toDouble())
+                val sinA = kotlin.math.sin(rad).toFloat()
+                val cosA = kotlin.math.cos(rad).toFloat()
+
+                // Compute rotated elbow & needle tip (angle 0 = resting vertically along right edge, 22deg = swung onto record)
+                val elbowLocal = Offset(-armLen * 0.12f, armLen * 0.72f)
+                val tipLocal = Offset(-armLen * 0.34f, armLen * 0.98f)
+                fun rot(v: Offset): Offset = Offset(
+                    pivot.x + v.x * cosA - v.y * sinA,
+                    pivot.y + v.x * sinA + v.y * cosA
+                )
+                val elbow = rot(elbowLocal)
+                val tip = rot(tipLocal)
+
+                // Soft arm drop shadow
+                drawLine(
+                    color = Color.Black.copy(alpha = 0.45f),
+                    start = pivot + Offset(3f, 5f),
+                    end = elbow + Offset(3f, 5f),
+                    strokeWidth = size.minDimension * 0.022f,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                )
+                drawLine(
+                    color = Color.Black.copy(alpha = 0.45f),
+                    start = elbow + Offset(3f, 5f),
+                    end = tip + Offset(3f, 5f),
+                    strokeWidth = size.minDimension * 0.020f,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                )
+
+                // Brushed aluminum tonearm tube
+                val armColor = Color(0xFFD8D8E0)
+                drawLine(
+                    color = armColor,
+                    start = pivot,
+                    end = elbow,
+                    strokeWidth = size.minDimension * 0.018f,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                )
+                drawLine(
+                    color = armColor,
+                    start = elbow,
+                    end = tip,
+                    strokeWidth = size.minDimension * 0.016f,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                )
+
+                // Cartridge head at tip
+                val headCenter = Offset(
+                    elbow.x + (tip.x - elbow.x) * 0.92f,
+                    elbow.y + (tip.y - elbow.y) * 0.92f
+                )
+                drawCircle(
+                    color = Color(0xFF28282E),
+                    radius = size.minDimension * 0.030f,
+                    center = headCenter
+                )
+                drawCircle(
+                    color = Color(0xFFEAEAF2),
+                    radius = size.minDimension * 0.011f,
+                    center = tip
+                )
+
+                // Pivot gimbal base
+                drawCircle(
+                    color = Color(0xFF202026),
+                    radius = size.minDimension * 0.068f,
+                    center = pivot
+                )
+                drawCircle(
+                    color = Color(0xFFB8B8C2),
+                    radius = size.minDimension * 0.044f,
+                    center = pivot,
+                    style = Stroke(width = size.minDimension * 0.008f)
+                )
+                drawCircle(
+                    color = Color(0xFFE5E5ED),
+                    radius = size.minDimension * 0.018f,
+                    center = pivot
+                )
+            }
+        }
     }
 }
 

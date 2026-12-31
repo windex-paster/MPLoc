@@ -3,10 +3,12 @@ package com.demonlab.lune.ui.player
 import android.content.Intent
 import android.net.Uri
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -15,8 +17,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
@@ -31,6 +35,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -51,20 +56,25 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demonlab.lune.R
+import com.demonlab.lune.tools.AutoLyricsSyncEngine
+import com.demonlab.lune.tools.AutoSyncMethod
 import com.demonlab.lune.tools.LyricsStorageManager
 import com.demonlab.lune.tools.PlaybackManager
 import com.demonlab.lune.tools.SettingsManager
 import com.demonlab.lune.tools.Song
 import com.demonlab.lune.ui.icons.SolarIcons
 import com.demonlab.lune.ui.lyrics.LyricsEditorSheet
+import com.demonlab.lune.ui.lyrics.LyricsShareCardSheet
 import com.demonlab.lune.ui.lyrics.TIME_TAG_PATTERN
 import com.demonlab.lune.ui.lyrics.parseLyrics
 import com.demonlab.lune.ui.utils.bounceClick
 import com.demonlab.lune.ui.utils.smoothCenterItem
 import com.demonlab.lune.ui.utils.triggerLightVibration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CoverLyricsView(
     song: Song,
@@ -79,11 +89,14 @@ fun CoverLyricsView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val vibrator = remember(context) {
         context.getSystemService(android.os.Vibrator::class.java)
     }
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val lyricsStorage = remember(context) { LyricsStorageManager.getInstance(context) }
+    val blurInactiveLines = settingsManager.lyricsBlurInactive
+    val karaokeFillEnabled = settingsManager.lyricsKaraokeFill
 
     var textAlignIndex by remember { mutableIntStateOf(settingsManager.lyricsTextAlignment) }
     LaunchedEffect(settingsManager.lyricsTextAlignment) {
@@ -96,6 +109,11 @@ fun CoverLyricsView(
     }
     var showOffsetControl by remember { mutableStateOf(false) }
     var showLyricsEditor by remember { mutableStateOf(false) }
+    var showShareCardSheet by remember { mutableStateOf(false) }
+    var shareCardInitialIndices by remember(song.id) { mutableStateOf<Set<Int>>(emptySet()) }
+    var isAutoSyncing by remember(song.id) { mutableStateOf(false) }
+    var autoSyncStageRes by remember(song.id) { mutableIntStateOf(R.string.auto_sync_analyzing_audio) }
+    var autoSyncProgress by remember(song.id) { mutableFloatStateOf(0f) }
 
     // Keep screen awake while lyrics view is active if enabled
     val lyricsKeepScreenOn = settingsManager.lyricsKeepScreenOn
@@ -312,6 +330,37 @@ fun CoverLyricsView(
                     }
                 }
 
+                // Share quote card button
+                if (!rawLyrics.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = controlBg,
+                        border = BorderStroke(1.dp, controlBorder),
+                        modifier = Modifier
+                            .size(38.dp)
+                            .bounceClick(0.92f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                shareCardInitialIndices = if (hasSyncedTimestamps && activeIndex >= 0) {
+                                    setOf(activeIndex)
+                                } else {
+                                    emptySet()
+                                }
+                                showShareCardSheet = true
+                                vibrator?.triggerLightVibration()
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = SolarIcons.Reply,
+                                contentDescription = stringResource(R.string.share_quote_card),
+                                tint = controlIconTint,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
                 // Adjacent squircle button: Edit lyrics
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -458,56 +507,182 @@ fun CoverLyricsView(
                     )
                 }
             } else if (!rawLyrics.isNullOrBlank() && !hasSyncedTimestamps) {
-                // Case 2: Plain (unsynced) lyrics
+                // Case 2: Plain (unsynced) lyrics + One-Tap Auto-Sync
                 val displayLines = remember(rawLyrics) {
                     rawLyrics.lines()
                         .map { TIME_TAG_PATTERN.matcher(it).replaceAll("").trim() }
                         .filterNot { it.startsWith("[ti:") || it.startsWith("[ar:") || it.startsWith("[al:") || it.startsWith("[by:") || it.startsWith("[offset:") || it.startsWith("[source:") }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    0.00f to Color.Transparent,
-                                    0.10f to Color.Black,
-                                    0.90f to Color.Black,
-                                    1.00f to Color.Transparent
-                                ),
-                                blendMode = BlendMode.DstIn
-                            )
-                        }
-                        .verticalScroll(rememberScrollState()),
-                    contentAlignment = if (displayLines.size < 10) currentContentAlignment else Alignment.TopCenter
-                ) {
-                    Column(
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = controlBg,
+                        border = BorderStroke(1.dp, controlBorder),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 28.dp, bottom = 48.dp, start = 10.dp, end = 10.dp),
-                        horizontalAlignment = currentHorizontalAlignment
+                            .padding(bottom = 8.dp)
                     ) {
-                        displayLines.forEach { line ->
-                            if (line.isBlank()) {
-                                Spacer(modifier = Modifier.height(14.dp))
-                            } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(
-                                    text = line,
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontSize = lyricFontSp,
-                                        lineHeight = lyricLineHeightSp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        textAlign = currentTextAlign,
-                                        shadow = textShadow
-                                    ),
-                                    color = activeTextColor,
+                                    text = if (isAutoSyncing) stringResource(autoSyncStageRes)
+                                    else stringResource(R.string.auto_sync_plain_banner_hint),
+                                    color = inactiveTextColor,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    onClick = {
+                                        if (!isAutoSyncing) {
+                                            isAutoSyncing = true
+                                            autoSyncProgress = 0.05f
+                                            autoSyncStageRes = R.string.auto_sync_searching_online
+                                            scope.launch {
+                                                try {
+                                                    val res = AutoLyricsSyncEngine.autoSync(
+                                                        context = context,
+                                                        song = song,
+                                                        rawInputLyrics = rawLyrics,
+                                                        allowOnlineLookup = true,
+                                                        onProgress = { st, pr ->
+                                                            autoSyncStageRes = st
+                                                            autoSyncProgress = pr
+                                                        }
+                                                    )
+                                                    if (res != null && res.lrc.isNotBlank()) {
+                                                        lyricsStorage.saveCustomLyrics(song, res.lrc)
+                                                        playbackManager.updateLyrics(res.lrc, source = res.sourceName)
+                                                        vibrator?.triggerLightVibration()
+                                                        val msg = when (res.method) {
+                                                            AutoSyncMethod.ONLINE_MATCH ->
+                                                                context.getString(R.string.auto_sync_done_online, res.sourceName ?: "LRCLIB")
+                                                            AutoSyncMethod.AUDIO_VOCAL_ANALYSIS ->
+                                                                context.getString(R.string.auto_sync_done_audio)
+                                                            AutoSyncMethod.SYLLABLE_ESTIMATE ->
+                                                                context.getString(R.string.auto_sync_done_estimate)
+                                                        }
+                                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                                    }
+                                                } finally {
+                                                    isAutoSyncing = false
+                                                    autoSyncProgress = 0f
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabled = !isAutoSyncing,
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = activeAccent.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.45f)),
+                                    modifier = Modifier.bounceClick(0.95f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        if (isAutoSyncing) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(13.dp),
+                                                strokeWidth = 2.dp,
+                                                color = activeAccent
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = SolarIcons.Sparkles,
+                                                contentDescription = null,
+                                                tint = activeAccent,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = stringResource(R.string.auto_sync_lyrics),
+                                            color = activeTextColor,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                            AnimatedVisibility(visible = isAutoSyncing) {
+                                LinearProgressIndicator(
+                                    progress = { autoSyncProgress.coerceIn(0f, 1f) },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 5.dp)
+                                        .padding(top = 8.dp)
+                                        .height(3.dp)
+                                        .clip(CircleShape),
+                                    color = activeAccent,
+                                    trackColor = controlBorder
                                 )
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0.00f to Color.Transparent,
+                                        0.10f to Color.Black,
+                                        0.90f to Color.Black,
+                                        1.00f to Color.Transparent
+                                    ),
+                                    blendMode = BlendMode.DstIn
+                                )
+                            }
+                            .verticalScroll(rememberScrollState()),
+                        contentAlignment = if (displayLines.size < 10) currentContentAlignment else Alignment.TopCenter
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 24.dp, bottom = 48.dp, start = 10.dp, end = 10.dp),
+                            horizontalAlignment = currentHorizontalAlignment
+                        ) {
+                            displayLines.forEachIndexed { lineIdx, line ->
+                                if (line.isBlank()) {
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                } else {
+                                    Text(
+                                        text = line,
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontSize = lyricFontSp,
+                                            lineHeight = lyricLineHeightSp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            textAlign = currentTextAlign,
+                                            shadow = textShadow
+                                        ),
+                                        color = activeTextColor,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .combinedClickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = {},
+                                                onLongClick = {
+                                                    shareCardInitialIndices = setOf(lineIdx)
+                                                    showShareCardSheet = true
+                                                    vibrator?.triggerLightVibration()
+                                                }
+                                            )
+                                            .padding(vertical = 5.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -657,22 +832,33 @@ fun CoverLyricsView(
                             val distance = abs(index - activeIndex)
                             val targetAlpha = when {
                                 isActive -> 1f
-                                distance == 1 -> 0.48f
-                                distance == 2 -> 0.32f
-                                else -> 0.20f
+                                distance == 1 -> 0.50f
+                                distance == 2 -> 0.34f
+                                else -> 0.22f
                             }
                             val lineAlpha by animateFloatAsState(
-                                targetValue = targetAlpha,
+                                targetValue = if (isUserInteracting) targetAlpha.coerceAtLeast(0.55f) else targetAlpha,
                                 animationSpec = tween(420, easing = FastOutSlowInEasing),
                                 label = "CoverLyricAlpha"
                             )
                             val lineScale by animateFloatAsState(
-                                targetValue = if (isActive) 1.04f else 0.95f,
+                                targetValue = if (isActive) 1.05f else 0.95f,
                                 animationSpec = spring(
-                                    dampingRatio = 0.80f,
+                                    dampingRatio = 0.78f,
                                     stiffness = Spring.StiffnessLow
                                 ),
                                 label = "CoverLyricScale"
+                            )
+                            val targetBlur = when {
+                                !blurInactiveLines || isUserInteracting || isActive -> 0.dp
+                                distance == 1 -> 1.1.dp
+                                distance == 2 -> 2.3.dp
+                                else -> 3.6.dp
+                            }
+                            val lineBlurDp by animateDpAsState(
+                                targetValue = targetBlur,
+                                animationSpec = tween(380, easing = FastOutSlowInEasing),
+                                label = "CoverLyricBlur"
                             )
                             val glowAlpha by animateFloatAsState(
                                 targetValue = if (isActive) 0.55f else 0f,
@@ -700,13 +886,23 @@ fun CoverLyricsView(
                                 vibrator?.triggerLightVibration()
                                 Unit
                             }
-
-                            val lineTransformModifier = Modifier.graphicsLayer {
-                                scaleX = lineScale
-                                scaleY = lineScale
-                                alpha = lineAlpha
-                                transformOrigin = currentTransformOrigin
+                            val onLineShare = {
+                                shareCardInitialIndices = setOf(index)
+                                showShareCardSheet = true
+                                vibrator?.triggerLightVibration()
+                                Unit
                             }
+
+                            val lineTransformModifier = Modifier
+                                .graphicsLayer {
+                                    scaleX = lineScale
+                                    scaleY = lineScale
+                                    alpha = lineAlpha
+                                    transformOrigin = currentTransformOrigin
+                                }
+                                .then(
+                                    if (lineBlurDp > 0.1.dp) Modifier.blur(lineBlurDp) else Modifier
+                                )
 
                             if (line.text.isBlank()) {
                                 Box(
@@ -733,8 +929,8 @@ fun CoverLyricsView(
                                         val isPassed = word.timeMs <= currentPositionMs
                                         withStyle(
                                             SpanStyle(
-                                                color = if (isPassed) activeTextColor else activeTextColor.copy(alpha = 0.55f),
-                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isPassed) activeTextColor else activeTextColor.copy(alpha = 0.45f),
+                                                fontWeight = FontWeight.Bold,
                                                 shadow = if (isPassed) lineShadow else textShadow
                                             )
                                         ) {
@@ -752,20 +948,105 @@ fun CoverLyricsView(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .then(lineTransformModifier)
-                                        .clickable(
+                                        .combinedClickable(
                                             interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) { onLineSeek() }
+                                            indication = null,
+                                            onClick = { onLineSeek() },
+                                            onLongClick = { onLineShare() }
+                                        )
                                 )
+                            } else if (isActive && karaokeFillEnabled && line.text.isNotEmpty()) {
+                                val nextLineTime = lyricsLines.getOrNull(index + 1)?.timeMs
+                                    ?: (line.timeMs + 4200L).coerceAtMost(song.duration.coerceAtLeast(line.timeMs + 2000L))
+                                val lineDurMs = (nextLineTime - line.timeMs).coerceIn(900L, 12_000L)
+                                val lineProgress = ((currentPositionMs - line.timeMs).toFloat() / lineDurMs.toFloat())
+                                    .coerceIn(0f, 1f)
+                                val textLen = line.text.length
+                                val sweepPos = lineProgress * (textLen + 3f)
+                                val karaokeAnnotated = buildAnnotatedString {
+                                    val fullEnd = (sweepPos - 3f).toInt().coerceIn(0, textLen)
+                                    val fadeEnd = sweepPos.toInt().coerceIn(fullEnd, textLen)
+                                    if (fullEnd > 0) {
+                                        withStyle(
+                                            SpanStyle(
+                                                color = activeTextColor,
+                                                fontWeight = FontWeight.Bold,
+                                                shadow = lineShadow
+                                            )
+                                        ) {
+                                            append(line.text.substring(0, fullEnd))
+                                        }
+                                    }
+                                    for (chIdx in fullEnd until fadeEnd) {
+                                        val frac = ((sweepPos - chIdx) / 3f).coerceIn(0f, 1f)
+                                        val chAlpha = 0.42f + frac * 0.58f
+                                        withStyle(
+                                            SpanStyle(
+                                                color = activeTextColor.copy(alpha = chAlpha),
+                                                fontWeight = FontWeight.Bold,
+                                                shadow = if (frac > 0.5f) lineShadow else textShadow
+                                            )
+                                        ) {
+                                            append(line.text[chIdx])
+                                        }
+                                    }
+                                    if (fadeEnd < textLen) {
+                                        withStyle(
+                                            SpanStyle(
+                                                color = activeTextColor.copy(alpha = 0.42f),
+                                                fontWeight = FontWeight.SemiBold,
+                                                shadow = textShadow
+                                            )
+                                        ) {
+                                            append(line.text.substring(fadeEnd))
+                                        }
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .then(lineTransformModifier)
+                                        .combinedClickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { onLineSeek() },
+                                            onLongClick = { onLineShare() }
+                                        ),
+                                    horizontalAlignment = currentHorizontalAlignment
+                                ) {
+                                    Text(
+                                        text = karaokeAnnotated,
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontSize = lyricFontSp,
+                                            lineHeight = lyricLineHeightSp,
+                                            textAlign = currentTextAlign
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    if (!line.translation.isNullOrBlank()) {
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(
+                                            text = line.translation,
+                                            style = MaterialTheme.typography.bodyLarge.copy(
+                                                fontSize = (lyricFontSp.value * 0.74f).sp,
+                                                textAlign = currentTextAlign
+                                            ),
+                                            color = activeTextColor.copy(alpha = 0.85f),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
                             } else {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .then(lineTransformModifier)
-                                        .clickable(
+                                        .combinedClickable(
                                             interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) { onLineSeek() },
+                                            indication = null,
+                                            onClick = { onLineSeek() },
+                                            onLongClick = { onLineShare() }
+                                        ),
                                     horizontalAlignment = currentHorizontalAlignment
                                 ) {
                                     Text(
@@ -773,7 +1054,7 @@ fun CoverLyricsView(
                                         style = MaterialTheme.typography.headlineSmall.copy(
                                             fontSize = lyricFontSp,
                                             lineHeight = lyricLineHeightSp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
                                             textAlign = currentTextAlign,
                                             shadow = lineShadow
                                         ),
@@ -810,6 +1091,24 @@ fun CoverLyricsView(
                 playbackManager.updateLyrics(saved, source = null)
                 showLyricsEditor = false
             }
+        )
+    }
+
+    if (showShareCardSheet) {
+        val shareLines = remember(rawLyrics, hasSyncedTimestamps, lyricsLines) {
+            if (hasSyncedTimestamps) {
+                lyricsLines.map { it.text }
+            } else {
+                rawLyrics.orEmpty().lines()
+                    .map { TIME_TAG_PATTERN.matcher(it).replaceAll("").trim() }
+                    .filterNot { it.startsWith("[ti:") || it.startsWith("[ar:") || it.startsWith("[al:") || it.startsWith("[by:") || it.startsWith("[offset:") || it.startsWith("[source:") }
+            }
+        }
+        LyricsShareCardSheet(
+            song = song,
+            allLines = shareLines,
+            initialSelectedIndices = shareCardInitialIndices,
+            onDismiss = { showShareCardSheet = false }
         )
     }
 }

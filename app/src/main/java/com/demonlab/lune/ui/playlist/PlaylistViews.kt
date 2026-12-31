@@ -322,13 +322,13 @@ fun PlaylistListScreen(
         }
 
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(settingsManager.gridColumns),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding + 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (settingsManager.gridColumns >= 3) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (settingsManager.gridColumns >= 3) 10.dp else 12.dp)
         ) {
             items(sortedPlaylists, key = { it.id }) { playlist ->
                 PlaylistCard(
@@ -339,6 +339,7 @@ fun PlaylistListScreen(
                     isDarkTheme = isDarkTheme,
                     useCustomControlsColor = useCustomControlsColor,
                     controlsColorPalette = controlsColorPalette,
+                    useMosaicCover = settingsManager.playlistCoverStyle == 1,
                     onPlaylistClick = onPlaylistClick,
                     onPlayPlaylist = onPlayPlaylist,
                     onShufflePlaylist = onShufflePlaylist,
@@ -375,6 +376,7 @@ private fun PlaylistCard(
     isDarkTheme: Boolean = false,
     useCustomControlsColor: Boolean = false,
     controlsColorPalette: Int = 0,
+    useMosaicCover: Boolean = false,
     onPlaylistClick: (Playlist, Long?) -> Unit,
     onPlayPlaylist: (Playlist) -> Unit,
     onShufflePlaylist: (Playlist) -> Unit,
@@ -421,12 +423,25 @@ private fun PlaylistCard(
         }
     }
 
+    val mosaicEntries = remember(availableCovers) {
+        val unique = mutableListOf<PlaylistCoverEntry>()
+        val seenKeys = mutableSetOf<String>()
+        for (entry in availableCovers) {
+            val k = entry.model.toString()
+            if (seenKeys.add(k)) {
+                unique.add(entry)
+                if (unique.size == 4) break
+            }
+        }
+        if (unique.size >= 4) unique else availableCovers.take(4)
+    }
+
     var currentCoverIndex by remember(playlist.id, availableCovers.size) {
         mutableIntStateOf(if (availableCovers.isNotEmpty()) kotlin.random.Random.nextInt(availableCovers.size) else 0)
     }
 
-    LaunchedEffect(playlist.id, availableCovers) {
-        if (availableCovers.size > 1) {
+    LaunchedEffect(playlist.id, availableCovers, useMosaicCover) {
+        if (!useMosaicCover && availableCovers.size > 1) {
             while (true) {
                 delay(6000)
                 currentCoverIndex = (currentCoverIndex + 1) % availableCovers.size
@@ -466,19 +481,76 @@ private fun PlaylistCard(
             .clip(RoundedCornerShape(20.dp))
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Card Top Banner with Full Cover & Random Change
+            // Card Top Banner with Full Cover, 2x2 Mosaic, or Random Change
+            val showMosaic = useMosaicCover && mosaicEntries.size >= 4
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .background(Brush.horizontalGradient(gradientColors))
-                    .combinedClickable(
-                        onClick = { onPlaylistClick(playlist, activeCoverEntry?.songId) },
-                        onLongClick = { onLongClick(playlist) }
+                    .then(
+                        if (!showMosaic) {
+                            Modifier.combinedClickable(
+                                onClick = { onPlaylistClick(playlist, activeCoverEntry?.songId) },
+                                onLongClick = { onLongClick(playlist) }
+                            )
+                        } else {
+                            Modifier
+                        }
                     )
             ) {
                 val coverObj = activeCoverObj
-                if (coverObj != null) {
+                if (showMosaic) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        for (row in 0..1) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(1.dp)
+                            ) {
+                                for (col in 0..1) {
+                                    val tile = mosaicEntries[row * 2 + col]
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .combinedClickable(
+                                                onClick = { onPlaylistClick(playlist, tile.songId) },
+                                                onLongClick = { onLongClick(playlist) }
+                                            )
+                                    ) {
+                                        SongCoverImage(
+                                            coverUrl = tile.model,
+                                            contentDescription = playlist.name,
+                                            modifier = Modifier.fillMaxSize(),
+                                            shape = RoundedCornerShape(0.dp),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Subtle gradient overlay on top of mosaic
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.12f),
+                                        Color.Black.copy(alpha = 0.45f)
+                                    )
+                                )
+                            )
+                    )
+                } else if (coverObj != null) {
                     Crossfade(
                         targetState = coverObj,
                         animationSpec = tween(600),

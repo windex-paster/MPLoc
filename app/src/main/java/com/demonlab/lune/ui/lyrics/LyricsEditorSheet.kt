@@ -176,6 +176,54 @@ fun LyricsEditorSheet(
         return sb.toString().trim()
     }
 
+    // Auto-sync state
+    var isAutoSyncing by remember(song.id) { mutableStateOf(false) }
+    var autoSyncStageRes by remember(song.id) { mutableIntStateOf(R.string.auto_sync_searching_online) }
+    var autoSyncProgress by remember(song.id) { mutableFloatStateOf(0f) }
+
+    fun triggerAutoSync() {
+        if (isAutoSyncing) return
+        val sourceText = if (selectedTab == 1) buildLrcFromSyncLines() else textContent
+        isAutoSyncing = true
+        autoSyncProgress = 0.05f
+        autoSyncStageRes = R.string.auto_sync_searching_online
+        scope.launch {
+            try {
+                val res = com.demonlab.lune.tools.AutoLyricsSyncEngine.autoSync(
+                    context = context,
+                    song = song,
+                    rawInputLyrics = sourceText,
+                    allowOnlineLookup = true,
+                    onProgress = { stageRes, prog ->
+                        autoSyncStageRes = stageRes
+                        autoSyncProgress = prog
+                    }
+                )
+                if (res != null && res.lrc.isNotBlank()) {
+                    textContent = res.lrc
+                    parseTextToSyncLines(res.lrc)
+                    vibrator?.triggerLightVibration()
+                    val msg = when (res.method) {
+                        com.demonlab.lune.tools.AutoSyncMethod.ONLINE_MATCH ->
+                            context.getString(R.string.auto_sync_done_online, res.sourceName ?: "LRCLIB")
+                        com.demonlab.lune.tools.AutoSyncMethod.AUDIO_VOCAL_ANALYSIS ->
+                            context.getString(R.string.auto_sync_done_audio)
+                        com.demonlab.lune.tools.AutoSyncMethod.SYLLABLE_ESTIMATE ->
+                            context.getString(R.string.auto_sync_done_estimate)
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(context, context.getString(R.string.auto_sync_failed), Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: Throwable) {
+                Toast.makeText(context, context.getString(R.string.auto_sync_failed), Toast.LENGTH_SHORT).show()
+            } finally {
+                isAutoSyncing = false
+                autoSyncProgress = 0f
+            }
+        }
+    }
+
     // Playback progress ticker for live sync
     var currentProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
     var isScrubbing by remember(song.id) { mutableStateOf(false) }
@@ -632,22 +680,77 @@ fun LyricsEditorSheet(
                             shape = RoundedCornerShape(12.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, sheetBorderColor)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
                             ) {
-                                Icon(
-                                    SolarIcons.Info,
-                                    contentDescription = null,
-                                    tint = sheetTextColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.sync_instruction),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = sheetTextColor
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        SolarIcons.Info,
+                                        contentDescription = null,
+                                        tint = sheetTextColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = if (isAutoSyncing) stringResource(autoSyncStageRes) else stringResource(R.string.sync_instruction),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = sheetTextColor,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Surface(
+                                        onClick = { triggerAutoSync() },
+                                        enabled = !isAutoSyncing,
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = sheetCardActiveBg,
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, sheetBorderColor),
+                                        modifier = Modifier.bounceClick(0.95f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            if (isAutoSyncing) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(13.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = tabIndicatorColor
+                                                )
+                                            } else {
+                                                Icon(
+                                                    SolarIcons.Sparkles,
+                                                    contentDescription = null,
+                                                    tint = tabIndicatorColor,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = stringResource(R.string.auto_sync_lyrics),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = sheetTextColor
+                                            )
+                                        }
+                                    }
+                                }
+                                AnimatedVisibility(visible = isAutoSyncing) {
+                                    LinearProgressIndicator(
+                                        progress = { autoSyncProgress.coerceIn(0f, 1f) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 8.dp)
+                                            .height(4.dp)
+                                            .clip(CircleShape),
+                                        color = tabIndicatorColor,
+                                        trackColor = sheetBorderColor
+                                    )
+                                }
                             }
                         }
 

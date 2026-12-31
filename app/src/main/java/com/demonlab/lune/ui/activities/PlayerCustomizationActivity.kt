@@ -165,6 +165,14 @@ fun PlayerCustomizationScreen(
     var lyricsFontSize by remember { mutableIntStateOf(settingsManager.lyricsFontSize) }
     var lyricsKeepScreenOn by remember { mutableStateOf(settingsManager.lyricsKeepScreenOn) }
     var isLyricsOnCoverEnabled by remember { mutableStateOf(settingsManager.isLyricsOnCoverEnabled) }
+    var lyricsBlurInactive by remember { mutableStateOf(settingsManager.lyricsBlurInactive) }
+    var lyricsKaraokeFill by remember { mutableStateOf(settingsManager.lyricsKaraokeFill) }
+    var coverSwipeStyle by remember { mutableIntStateOf(settingsManager.coverSwipeStyle) }
+    var playerVisualizerStyle by remember { mutableIntStateOf(settingsManager.playerVisualizerStyle) }
+    var miniPlayerStyle by remember { mutableIntStateOf(settingsManager.miniPlayerStyle) }
+    var playlistCoverStyle by remember { mutableIntStateOf(settingsManager.playlistCoverStyle) }
+    var gridColumns by remember { mutableIntStateOf(settingsManager.gridColumns) }
+    var listDensity by remember { mutableIntStateOf(settingsManager.listDensity) }
 
     var useQuickPlayer by remember { mutableStateOf(settingsManager.useQuickPlayer) }
     var isGesturesEnabled by remember { mutableStateOf(settingsManager.isGesturesEnabled) }
@@ -314,6 +322,13 @@ fun PlayerCustomizationScreen(
                                     modifier = Modifier
                                         .matchParentSize()
                                         .background(Color.Black.copy(alpha = 0.56f))
+                                )
+                            }
+                            3 -> {
+                                com.demonlab.lune.ui.player.BreathingMeshBackground(
+                                    colors = previewPalette,
+                                    isDarkTheme = isDarkTheme,
+                                    modifier = Modifier.matchParentSize()
                                 )
                             }
                         }
@@ -665,24 +680,114 @@ fun PlayerCustomizationScreen(
                             val bgModes = listOf(
                                 Triple(0, stringResource(R.string.player_bg_pure_black), SolarIcons.DarkMode),
                                 Triple(1, stringResource(R.string.player_bg_gradient), SolarIcons.Gradient),
-                                Triple(2, stringResource(R.string.player_bg_blur), SolarIcons.Blur)
+                                Triple(2, stringResource(R.string.player_bg_blur), SolarIcons.Blur),
+                                Triple(3, stringResource(R.string.player_bg_mesh), SolarIcons.Sparkles)
                             )
-                            bgModes.forEach { (mode, label, icon) ->
-                                MonochromeOptionTile(
-                                    label = label,
-                                    icon = icon,
-                                    selected = playerBackgroundMode == mode,
-                                    activeBg = tileActiveBg,
-                                    activeFg = tileActiveFg,
-                                    inactiveBg = tileInactiveBg,
-                                    inactiveFg = tileInactiveFg,
-                                    onClick = {
-                                        playerBackgroundMode = mode
-                                        settingsManager.playerBackgroundMode = mode
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                bgModes.chunked(2).forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        rowItems.forEach { (mode, label, icon) ->
+                                            MonochromeOptionTile(
+                                                label = label,
+                                                icon = icon,
+                                                selected = playerBackgroundMode == mode,
+                                                activeBg = tileActiveBg,
+                                                activeFg = tileActiveFg,
+                                                inactiveBg = tileInactiveBg,
+                                                inactiveFg = tileInactiveFg,
+                                                onClick = {
+                                                    playerBackgroundMode = mode
+                                                    settingsManager.playerBackgroundMode = mode
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
                             }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 2b. Cover Swipe Animation & Audio Visualizer
+                SettingsSection(title = stringResource(R.string.cover_swipe_style_title)) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp),
+                        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+                        color = cardBg,
+                        tonalElevation = 0.dp
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                            Text(
+                                text = stringResource(R.string.cover_swipe_style_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = titleColor
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MonochromeSegmentedRow(
+                                options = listOf(
+                                    0 to stringResource(R.string.cover_swipe_slide),
+                                    1 to stringResource(R.string.cover_swipe_coverflow),
+                                    2 to stringResource(R.string.cover_swipe_stack),
+                                    3 to stringResource(R.string.cover_swipe_zoom)
+                                ),
+                                selected = coverSwipeStyle,
+                                trackBg = trackBg,
+                                activeBg = tileActiveBg,
+                                activeFg = tileActiveFg,
+                                inactiveFg = tileInactiveFg,
+                                onSelect = {
+                                    coverSwipeStyle = it
+                                    settingsManager.coverSwipeStyle = it
+                                }
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp),
+                        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+                        color = cardBg,
+                        tonalElevation = 0.dp
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                            Text(
+                                text = stringResource(R.string.player_visualizer_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = titleColor
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MonochromeSegmentedRow(
+                                options = listOf(
+                                    0 to stringResource(R.string.player_visualizer_off),
+                                    1 to stringResource(R.string.player_visualizer_halo),
+                                    2 to stringResource(R.string.player_visualizer_bars),
+                                    3 to stringResource(R.string.player_visualizer_wave)
+                                ),
+                                selected = playerVisualizerStyle,
+                                trackBg = trackBg,
+                                activeBg = tileActiveBg,
+                                activeFg = tileActiveFg,
+                                inactiveFg = tileInactiveFg,
+                                onSelect = {
+                                    playerVisualizerStyle = it
+                                    settingsManager.playerVisualizerStyle = it
+                                }
+                            )
                         }
                     }
                 }
@@ -1388,6 +1493,52 @@ fun PlayerCustomizationScreen(
                     )
 
                     SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.lyrics_blur_inactive_title),
+                        supportingText = stringResource(R.string.lyrics_blur_inactive_desc),
+                        icon = SolarIcons.Blur,
+                        position = SectionPosition.MIDDLE,
+                        trailingContent = {
+                            BouncySwitch(
+                                checked = lyricsBlurInactive,
+                                onCheckedChange = {
+                                    lyricsBlurInactive = it
+                                    settingsManager.lyricsBlurInactive = it
+                                },
+                                thumbContent = {
+                                    Icon(
+                                        imageVector = if (lyricsBlurInactive) SolarIcons.Check else SolarIcons.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        }
+                    )
+
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.lyrics_karaoke_fill_title),
+                        supportingText = stringResource(R.string.lyrics_karaoke_fill_desc),
+                        icon = SolarIcons.Sparkles,
+                        position = SectionPosition.MIDDLE,
+                        trailingContent = {
+                            BouncySwitch(
+                                checked = lyricsKaraokeFill,
+                                onCheckedChange = {
+                                    lyricsKaraokeFill = it
+                                    settingsManager.lyricsKaraokeFill = it
+                                },
+                                thumbContent = {
+                                    Icon(
+                                        imageVector = if (lyricsKaraokeFill) SolarIcons.Check else SolarIcons.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        }
+                    )
+
+                    SettingsPreferenceItem(
                         headlineText = stringResource(R.string.lyrics_on_cover_title),
                         supportingText = stringResource(R.string.lyrics_on_cover_desc),
                         icon = SolarIcons.Lyrics,
@@ -1440,6 +1591,148 @@ fun PlayerCustomizationScreen(
                                 onSelect = {
                                     lyricsFontSize = it
                                     settingsManager.lyricsFontSize = it
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 7b. Miniplayer, Playlist Mosaic, Grid Columns & List Density
+                SettingsSection(title = stringResource(R.string.library_visuals_section)) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp),
+                        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 4.dp, bottomEnd = 4.dp),
+                        color = cardBg,
+                        tonalElevation = 0.dp
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                            Text(
+                                text = stringResource(R.string.mini_player_style_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = titleColor
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MonochromeSegmentedRow(
+                                options = listOf(
+                                    0 to stringResource(R.string.mini_player_style_classic),
+                                    1 to stringResource(R.string.mini_player_style_capsule)
+                                ),
+                                selected = miniPlayerStyle,
+                                trackBg = trackBg,
+                                activeBg = tileActiveBg,
+                                activeFg = tileActiveFg,
+                                inactiveFg = tileInactiveFg,
+                                onSelect = {
+                                    miniPlayerStyle = it
+                                    settingsManager.miniPlayerStyle = it
+                                }
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp),
+                        shape = RoundedCornerShape(4.dp),
+                        color = cardBg,
+                        tonalElevation = 0.dp
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                            Text(
+                                text = stringResource(R.string.playlist_cover_style_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = titleColor
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MonochromeSegmentedRow(
+                                options = listOf(
+                                    0 to stringResource(R.string.playlist_cover_rotating),
+                                    1 to stringResource(R.string.playlist_cover_mosaic)
+                                ),
+                                selected = playlistCoverStyle,
+                                trackBg = trackBg,
+                                activeBg = tileActiveBg,
+                                activeFg = tileActiveFg,
+                                inactiveFg = tileInactiveFg,
+                                onSelect = {
+                                    playlistCoverStyle = it
+                                    settingsManager.playlistCoverStyle = it
+                                }
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp),
+                        shape = RoundedCornerShape(4.dp),
+                        color = cardBg,
+                        tonalElevation = 0.dp
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                            Text(
+                                text = stringResource(R.string.grid_columns_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = titleColor
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MonochromeSegmentedRow(
+                                options = listOf(
+                                    2 to stringResource(R.string.grid_columns_2),
+                                    3 to stringResource(R.string.grid_columns_3)
+                                ),
+                                selected = gridColumns,
+                                trackBg = trackBg,
+                                activeBg = tileActiveBg,
+                                activeFg = tileActiveFg,
+                                inactiveFg = tileInactiveFg,
+                                onSelect = {
+                                    gridColumns = it
+                                    settingsManager.gridColumns = it
+                                }
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp),
+                        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+                        color = cardBg,
+                        tonalElevation = 0.dp
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                            Text(
+                                text = stringResource(R.string.list_density_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = titleColor
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            MonochromeSegmentedRow(
+                                options = listOf(
+                                    0 to stringResource(R.string.list_density_compact),
+                                    1 to stringResource(R.string.list_density_standard),
+                                    2 to stringResource(R.string.list_density_large)
+                                ),
+                                selected = listDensity,
+                                trackBg = trackBg,
+                                activeBg = tileActiveBg,
+                                activeFg = tileActiveFg,
+                                inactiveFg = tileInactiveFg,
+                                onSelect = {
+                                    listDensity = it
+                                    settingsManager.listDensity = it
                                 }
                             )
                         }

@@ -224,7 +224,7 @@ fun LuneTheme(
         else -> LightColorScheme
     }
 
-    val colorScheme = if (darkTheme && useAmoledPitchBlack) {
+    val colorSchemeBase = if (darkTheme && useAmoledPitchBlack) {
         baseColorScheme.copy(
             background = Color.Black,
             surface = Color.Black,
@@ -233,6 +233,61 @@ fun LuneTheme(
         )
     } else {
         baseColorScheme
+    }
+
+    val useDynamicCoverAccent = settingsManager.useDynamicCoverAccent
+    val currentSong = if (useDynamicCoverAccent) {
+        com.demonlab.lune.tools.PlaybackManager.getInstance(context).currentSong
+    } else {
+        null
+    }
+    val coverPalette = if (useDynamicCoverAccent && currentSong != null) {
+        com.demonlab.lune.ui.player.rememberCoverPalette(song = currentSong, isDarkTheme = darkTheme)
+    } else {
+        null
+    }
+
+    val targetPrimary = if (coverPalette != null) {
+        if (darkTheme) {
+            androidx.compose.ui.graphics.lerp(coverPalette.primary, Color.White, 0.32f)
+        } else {
+            androidx.compose.ui.graphics.lerp(coverPalette.primary, Color.Black, 0.38f)
+        }
+    } else {
+        colorSchemeBase.primary
+    }
+    val targetPrimaryContainer = if (coverPalette != null) {
+        if (darkTheme) {
+            coverPalette.primary.copy(alpha = 0.34f)
+        } else {
+            coverPalette.primary.copy(alpha = 0.20f)
+        }
+    } else {
+        colorSchemeBase.primaryContainer
+    }
+    val animatedPrimary by androidx.compose.animation.animateColorAsState(
+        targetValue = targetPrimary,
+        animationSpec = androidx.compose.animation.core.tween(650),
+        label = "DynamicCoverPrimary"
+    )
+    val animatedPrimaryContainer by androidx.compose.animation.animateColorAsState(
+        targetValue = targetPrimaryContainer,
+        animationSpec = androidx.compose.animation.core.tween(650),
+        label = "DynamicCoverPrimaryContainer"
+    )
+
+    val colorScheme = if (useDynamicCoverAccent && currentSong != null) {
+        val onPrim = if (
+            (0.2126f * animatedPrimary.red + 0.7152f * animatedPrimary.green + 0.0722f * animatedPrimary.blue) > 0.48f
+        ) Color(0xFF111113) else Color.White
+        colorSchemeBase.copy(
+            primary = animatedPrimary,
+            onPrimary = onPrim,
+            primaryContainer = animatedPrimaryContainer,
+            onPrimaryContainer = if (darkTheme) Color.White else Color(0xFF111113)
+        )
+    } else {
+        colorSchemeBase
     }
 
     MaterialTheme(

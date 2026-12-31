@@ -257,13 +257,14 @@ fun ThemeSettingsScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 2. Modo AMOLED (Negro Puro)
+                // 2. Modo AMOLED (Negro Puro) + Dynamic Cover Accent
+                var useDynamicCoverAccent by remember { mutableStateOf(settingsManager.useDynamicCoverAccent) }
                 SettingsSection(title = stringResource(R.string.amoled_pitch_black)) {
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.amoled_pitch_black),
                         supportingText = stringResource(R.string.amoled_pitch_black_desc),
                         icon = SolarIcons.DarkMode,
-                        position = SectionPosition.SINGLE,
+                        position = SectionPosition.FIRST,
                         trailingContent = {
                             BouncySwitch(
                                 checked = useAmoledPitchBlack,
@@ -274,6 +275,29 @@ fun ThemeSettingsScreen(
                                 thumbContent = {
                                     Icon(
                                         imageVector = if (useAmoledPitchBlack) SolarIcons.Check else SolarIcons.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        }
+                    )
+
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.dynamic_cover_accent_title),
+                        supportingText = stringResource(R.string.dynamic_cover_accent_desc),
+                        icon = SolarIcons.Sparkles,
+                        position = SectionPosition.LAST,
+                        trailingContent = {
+                            BouncySwitch(
+                                checked = useDynamicCoverAccent,
+                                onCheckedChange = {
+                                    useDynamicCoverAccent = it
+                                    settingsManager.useDynamicCoverAccent = it
+                                },
+                                thumbContent = {
+                                    Icon(
+                                        imageVector = if (useDynamicCoverAccent) SolarIcons.Check else SolarIcons.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize)
                                     )

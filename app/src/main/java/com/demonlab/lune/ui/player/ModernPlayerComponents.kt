@@ -52,6 +52,11 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import android.content.res.Configuration
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -73,6 +78,9 @@ import com.demonlab.lune.ui.activities.EqualizerActivity
 import com.demonlab.lune.ui.components.SongCoverImage
 import com.demonlab.lune.ui.components.TrackProgressBar
 import com.demonlab.lune.ui.components.VinylRecordAsyncCover
+import com.demonlab.lune.ui.lyrics.LyricsShareCardSheet
+import com.demonlab.lune.ui.lyrics.TIME_TAG_PATTERN
+import com.demonlab.lune.ui.lyrics.parseLyrics
 import com.demonlab.lune.ui.sheets.AddToPlaylistDialog
 import com.demonlab.lune.ui.sheets.CustomRepeatDialog
 import com.demonlab.lune.ui.sheets.FilterDurationDialog
@@ -86,11 +94,17 @@ import com.demonlab.lune.ui.utils.reorderableHandleHost
 import com.demonlab.lune.ui.utils.reorderableItem
 import com.demonlab.lune.ui.utils.triggerLightVibration
 import com.demonlab.lune.ui.viewmodels.MusicViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.round
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private fun formatRemainingTime(remainingMs: Long): String {
     val totalSec = (remainingMs / 1000L).coerceAtLeast(0L)
@@ -169,15 +183,18 @@ fun ModernFullPlayer(
         2 -> true
         else -> isSystemDark
     }
-    val playerBgMode = settingsManager.playerBackgroundMode // 0 = Pure Black, 1 = Gradient, 2 = Blur
+    val playerBgMode = settingsManager.playerBackgroundMode // 0 = Pure Black, 1 = Gradient, 2 = Blur, 3 = Breathing Mesh
     val showBlurBg = playerBgMode == 2
     val showGradientBg = playerBgMode == 1
+    val showMeshBg = playerBgMode == 3
     val liveCoverShape = settingsManager.coverShape
     val liveCoverScale = settingsManager.coverScale.coerceIn(0.68f, 1.0f)
     val liveCoverSpin = settingsManager.coverSpin
     val liveCoverVinyl = settingsManager.coverVinylEffect
     val liveCoverRadius = settingsManager.playerCoverCornerRadius.dp
     val liveCoverGlow = settingsManager.playerCoverAmbientGlow
+    val liveCoverSwipeStyle = settingsManager.coverSwipeStyle
+    val liveVisualizerStyle = settingsManager.playerVisualizerStyle
     val liveControlsIconStyle = settingsManager.controlsIconStyle
     val liveIsControlsFilled = settingsManager.isControlsFilled
     val liveUseCustomControlsColor = settingsManager.useCustomControlsColor
@@ -189,21 +206,25 @@ fun ModernFullPlayer(
     val liveShowRemainingTime = settingsManager.playerShowRemainingTime
 
     val coverPalette = rememberCoverPalette(song = song, isDarkTheme = isDarkTheme)
+    val visualizerData by playbackManager.visualizerData.collectAsState()
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+        configuration.screenWidthDp >= 560
 
-    val useDarkVisuals = isDarkTheme || showBlurBg
+    val useDarkVisuals = isDarkTheme || showBlurBg || showMeshBg
     val baseBg = if (isDarkTheme) Color.Black else MaterialTheme.colorScheme.surface
     val cardBg = if (useDarkVisuals) {
-        if (showBlurBg) Color(0xFF161618).copy(alpha = 0.72f) else Color(0xFF141416)
+        if (showBlurBg || showMeshBg) Color(0xFF161618).copy(alpha = 0.72f) else Color(0xFF141416)
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val cardActiveBg = if (useDarkVisuals) {
-        if (showBlurBg) Color(0xFF202024).copy(alpha = 0.85f) else Color(0xFF1F1F24)
+        if (showBlurBg || showMeshBg) Color(0xFF202024).copy(alpha = 0.85f) else Color(0xFF1F1F24)
     } else {
         MaterialTheme.colorScheme.surfaceContainerHighest
     }
     val tabTrackBg = if (useDarkVisuals) {
-        if (showBlurBg) Color(0xFF141416).copy(alpha = 0.80f) else Color(0xFF121214)
+        if (showBlurBg || showMeshBg) Color(0xFF141416).copy(alpha = 0.80f) else Color(0xFF121214)
     } else {
         MaterialTheme.colorScheme.surfaceContainerHighest
     }
@@ -231,6 +252,7 @@ fun ModernFullPlayer(
     var showCrossfadeSheet by remember { mutableStateOf(false) }
     var showCustomRepeatDialog by remember { mutableStateOf(false) }
     var showArtistOrAlbumSheet by remember { mutableStateOf(false) }
+    var showShareCardSheet by remember { mutableStateOf(false) }
     var doubleTapHeartTrigger by remember { mutableIntStateOf(0) }
     var isDownloadingMurglarTrack by remember(song.id) { mutableStateOf(false) }
 
@@ -263,7 +285,13 @@ fun ModernFullPlayer(
             .fillMaxSize()
             .background(baseBg)
     ) {
-        if (showBlurBg) {
+        if (showMeshBg) {
+            BreathingMeshBackground(
+                colors = coverPalette,
+                isDarkTheme = isDarkTheme,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (showBlurBg) {
             Crossfade(
                 targetState = song.toArtwork(),
                 animationSpec = tween(durationMillis = 350, easing = LinearOutSlowInEasing),
@@ -304,6 +332,39 @@ fun ModernFullPlayer(
             )
         }
 
+        if (isLandscape) {
+            ModernLandscapeStandByLayout(
+                song = song,
+                isPlaying = isPlaying,
+                progress = progress,
+                onProgressChange = onProgressChange,
+                onTogglePlay = onTogglePlay,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                onMinimize = onMinimize,
+                playbackManager = playbackManager,
+                settingsManager = settingsManager,
+                coverPalette = coverPalette,
+                visualizerData = visualizerData,
+                visualizerStyle = liveVisualizerStyle,
+                activeAccent = activeAccent,
+                playIconTint = playIconTint,
+                textPrimary = textPrimary,
+                textSecondary = textSecondary,
+                skipIconTint = skipIconTint,
+                cardBg = cardBg,
+                isDarkTheme = isDarkTheme,
+                useDarkVisuals = useDarkVisuals,
+                liveCoverShape = liveCoverShape,
+                liveCoverRadius = liveCoverRadius,
+                liveCoverVinyl = liveCoverVinyl,
+                liveCoverSpin = liveCoverSpin,
+                spinRotation = spinRotation,
+                liveControlsIconStyle = liveControlsIconStyle,
+                liveIsControlsFilled = liveIsControlsFilled,
+                onShareCard = { showShareCardSheet = true }
+            )
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -533,12 +594,24 @@ fun ModernFullPlayer(
                                 )
                             }
 
+                            if (liveVisualizerStyle == 1) {
+                                PlayerAudioVisualizer(
+                                    style = 1,
+                                    visualizerData = visualizerData,
+                                    isPlaying = isPlaying,
+                                    accentColor = activeAccent,
+                                    secondaryColor = coverPalette.primary,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
                             SwipeableAlbumCoverCarousel(
                                 currentSong = song,
                                 previousSong = prevSwipeSong,
                                 nextSong = nextSwipeSong,
                                 enabled = true,
                                 coverScale = liveCoverScale,
+                                swipeStyle = liveCoverSwipeStyle,
                                 onSwipeNext = onNext,
                                 onSwipePrevious = handleCoverSwipePrevious,
                                 onDoubleTap = if (liveDoubleTapAction != 2) handleCoverDoubleTap else null,
@@ -573,6 +646,7 @@ fun ModernFullPlayer(
                                         VinylRecordAsyncCover(
                                             model = fixedCoverRequest,
                                             rotation = if (isCurrent && isSpinActive) spinRotation else 0f,
+                                            isPlaying = isCurrent && isPlaying,
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
@@ -594,6 +668,21 @@ fun ModernFullPlayer(
                                         }
                                     }
                                 }
+                            }
+
+                            if (liveVisualizerStyle == 2 || liveVisualizerStyle == 3) {
+                                PlayerAudioVisualizer(
+                                    style = liveVisualizerStyle,
+                                    visualizerData = visualizerData,
+                                    isPlaying = isPlaying,
+                                    accentColor = activeAccent,
+                                    secondaryColor = coverPalette.primary,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .height(34.dp)
+                                        .padding(horizontal = 8.dp)
+                                )
                             }
 
                             androidx.compose.animation.AnimatedVisibility(
@@ -674,7 +763,7 @@ fun ModernFullPlayer(
                                     )
                                 }
 
-                                // 2) Download to folder (for Murglar Pass tracks) or Share (for local files)
+                                // 2) Download to folder (for Murglar Pass tracks) or Share (tap = poster card / long-press = audio file, or tap = audio / long-press = card)
                                 if (com.demonlab.lune.tools.MurglarBridge.isMurglarSong(song)) {
                                     IconButton(
                                         onClick = {
@@ -720,31 +809,41 @@ fun ModernFullPlayer(
                                         }
                                     }
                                 } else {
-                                    IconButton(
-                                        onClick = {
-                                            try {
-                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                                    type = "audio/*"
-                                                    putExtra(Intent.EXTRA_STREAM, song.uri)
-                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                }
-                                                context.startActivity(
-                                                    Intent.createChooser(
-                                                        shareIntent,
-                                                        context.getString(R.string.option_share)
-                                                    )
-                                                )
-                                            } catch (e: Exception) {
-                                                e.printStackTrace()
-                                            }
-                                        },
+                                    Box(
                                         modifier = Modifier
                                             .size(36.dp)
+                                            .clip(CircleShape)
                                             .bounceClick()
+                                            .combinedClickable(
+                                                onClick = {
+                                                    showShareCardSheet = true
+                                                    if (settingsManager.isHapticVibrationEnabled) {
+                                                        vibrator?.triggerLightVibration()
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    try {
+                                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                            type = "audio/*"
+                                                            putExtra(Intent.EXTRA_STREAM, song.uri)
+                                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                        }
+                                                        context.startActivity(
+                                                            Intent.createChooser(
+                                                                shareIntent,
+                                                                context.getString(R.string.option_share)
+                                                            )
+                                                        )
+                                                    } catch (e: Exception) {
+                                                        e.printStackTrace()
+                                                    }
+                                                }
+                                            ),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = SolarIcons.Reply,
-                                            contentDescription = stringResource(R.string.option_share),
+                                            contentDescription = stringResource(R.string.share_quote_card),
                                             tint = mutedIconTint,
                                             modifier = Modifier.size(23.dp)
                                         )
@@ -1190,6 +1289,7 @@ fun ModernFullPlayer(
                 }
             }
         }
+        }
 
         // Dialogs & Sheets
         if (showFilterDurationDialog) {
@@ -1264,6 +1364,25 @@ fun ModernFullPlayer(
                     showArtistOrAlbumSheet = false
                     onAlbumClick?.invoke(albumName)
                 }
+            )
+        }
+
+        if (showShareCardSheet) {
+            val rawLyrics = playbackManager.currentLyrics
+            val shareLines = remember(rawLyrics, song.id) {
+                if (rawLyrics.isNullOrBlank()) emptyList()
+                else if (TIME_TAG_PATTERN.matcher(rawLyrics).find()) {
+                    parseLyrics(rawLyrics).map { it.text }.filter { it.isNotBlank() }
+                } else {
+                    rawLyrics.lines()
+                        .map { TIME_TAG_PATTERN.matcher(it).replaceAll("").trim() }
+                        .filterNot { it.isBlank() || it.startsWith("[ti:") || it.startsWith("[ar:") || it.startsWith("[al:") || it.startsWith("[by:") || it.startsWith("[offset:") || it.startsWith("[source:") }
+                }
+            }
+            LyricsShareCardSheet(
+                song = song,
+                allLines = shareLines,
+                onDismiss = { showShareCardSheet = false }
             )
         }
     }
@@ -3032,74 +3151,704 @@ fun SwipeableAlbumCoverCarousel(
             val isSplittingNext = liveProgress < -0.002f && nextSong != null
             val isSplittingPrev = liveProgress > 0.002f && previousSong != null
             val isSplitting = isSplittingNext || isSplittingPrev
+            val incomingSong = when {
+                isSplittingNext -> nextSong
+                isSplittingPrev -> previousSong
+                else -> null
+            }
 
-            val gapFactor = if (isSplitting) minOf(absP * 7f, (1f - absP) * 7f).coerceIn(0f, 1f) else 0f
-            val gapDp = maxGapDp * gapFactor
-            val availableDp = (coverDimDp - gapDp).coerceAtLeast(0.dp)
+            when (swipeStyle) {
+                1 -> {
+                    // Style 1: 3D Coverflow Carousel
+                    val camDist = 14f * density.density
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(coverDimDp)
+                            .graphicsLayer { translationX = liveRubberX },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (incomingSong != null) {
+                            val dir = if (isSplittingNext) 1f else -1f
+                            key(incomingSong.id) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(coverDimDp)
+                                        .graphicsLayer {
+                                            cameraDistance = camDist
+                                            translationX = dir * coverDimPx * (1f - absP) * 0.88f
+                                            rotationY = -dir * 34f * (1f - absP)
+                                            val sc = 0.78f + 0.22f * absP
+                                            scaleX = sc
+                                            scaleY = sc
+                                            alpha = (0.35f + 0.65f * absP).coerceIn(0f, 1f)
+                                        }
+                                ) {
+                                    coverContent(incomingSong, false, Modifier.fillMaxSize())
+                                }
+                            }
+                        }
+                        key(currentSong.id) {
+                            Box(
+                                modifier = Modifier
+                                    .size(coverDimDp)
+                                    .graphicsLayer {
+                                        cameraDistance = camDist
+                                        translationX = liveProgress * coverDimPx * 0.88f
+                                        rotationY = -liveProgress * 34f
+                                        val sc = 1f - 0.22f * absP
+                                        scaleX = sc
+                                        scaleY = sc
+                                        alpha = (1f - 0.45f * absP).coerceIn(0.35f, 1f)
+                                    }
+                            ) {
+                                coverContent(currentSong, true, Modifier.fillMaxSize())
+                            }
+                        }
+                    }
+                }
+                2 -> {
+                    // Style 2: Card Stack (Tinder-style top card fling + rising deck card underneath)
+                    Box(
+                        modifier = Modifier
+                            .size(coverDimDp)
+                            .graphicsLayer { translationX = liveRubberX },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (incomingSong != null) {
+                            key(incomingSong.id) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val sc = 0.86f + 0.14f * absP
+                                            scaleX = sc
+                                            scaleY = sc
+                                            translationY = (1f - absP) * with(density) { 18.dp.toPx() }
+                                            alpha = (0.55f + 0.45f * absP).coerceIn(0f, 1f)
+                                        }
+                                ) {
+                                    coverContent(incomingSong, false, Modifier.fillMaxSize())
+                                }
+                            }
+                        }
+                        key(currentSong.id) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        translationX = liveProgress * coverDimPx * 1.05f
+                                        translationY = absP * with(density) { 16.dp.toPx() }
+                                        rotationZ = liveProgress * 12f
+                                        alpha = (1f - 0.65f * absP).coerceIn(0f, 1f)
+                                    }
+                            ) {
+                                coverContent(currentSong, true, Modifier.fillMaxSize())
+                            }
+                        }
+                    }
+                }
+                3 -> {
+                    // Style 3: Depth Zoom Crossfade
+                    Box(
+                        modifier = Modifier
+                            .size(coverDimDp)
+                            .graphicsLayer { translationX = liveRubberX },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (incomingSong != null) {
+                            val dir = if (isSplittingNext) 1f else -1f
+                            key(incomingSong.id) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val sc = 0.80f + 0.20f * absP
+                                            scaleX = sc
+                                            scaleY = sc
+                                            translationX = dir * (1f - absP) * coverDimPx * 0.30f
+                                            alpha = absP.coerceIn(0f, 1f)
+                                        }
+                                ) {
+                                    coverContent(incomingSong, false, Modifier.fillMaxSize())
+                                }
+                            }
+                        }
+                        key(currentSong.id) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        val sc = 1f + 0.14f * absP
+                                        scaleX = sc
+                                        scaleY = sc
+                                        translationX = liveProgress * coverDimPx * 0.30f
+                                        alpha = (1f - absP).coerceIn(0f, 1f)
+                                    }
+                            ) {
+                                coverContent(currentSong, true, Modifier.fillMaxSize())
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    // Style 0: Classic Slide / Split Morph
+                    val gapFactor = if (isSplitting) minOf(absP * 7f, (1f - absP) * 7f).coerceIn(0f, 1f) else 0f
+                    val gapDp = maxGapDp * gapFactor
+                    val availableDp = (coverDimDp - gapDp).coerceAtLeast(0.dp)
 
-            val currentWidth = if (isSplitting) availableDp * (1f - absP) else coverDimDp
-            val currentAlignment = if (isSplittingPrev) Alignment.CenterEnd else Alignment.CenterStart
-            val currentAlpha = if (isSplitting) (1f - 0.28f * absP).coerceIn(0.65f, 1f) else 1f
+                    val currentWidth = if (isSplitting) availableDp * (1f - absP) else coverDimDp
+                    val currentAlignment = if (isSplittingPrev) Alignment.CenterEnd else Alignment.CenterStart
+                    val currentAlpha = if (isSplitting) (1f - 0.28f * absP).coerceIn(0.65f, 1f) else 1f
 
-            // Fixed single cover frame: current cover shrinks horizontally while neighbor expands horizontally
+                    Box(
+                        modifier = Modifier
+                            .size(coverDimDp)
+                            .graphicsLayer { translationX = liveRubberX }
+                    ) {
+                        if (currentWidth > 1.dp) {
+                            key(currentSong.id) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(currentAlignment)
+                                        .width(currentWidth)
+                                        .fillMaxHeight()
+                                        .clipToBounds()
+                                        .graphicsLayer { alpha = currentAlpha }
+                                ) {
+                                    coverContent(currentSong, true, Modifier.fillMaxSize())
+                                }
+                            }
+                        }
+
+                        if (isSplittingNext && nextSong != null) {
+                            val nextWidth = availableDp * absP
+                            val inAlpha = (0.78f + 0.22f * absP).coerceIn(0.75f, 1f)
+                            if (nextWidth > 1.dp) {
+                                key(nextSong.id) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .width(nextWidth)
+                                            .fillMaxHeight()
+                                            .clipToBounds()
+                                            .graphicsLayer { alpha = inAlpha }
+                                    ) {
+                                        coverContent(nextSong, false, Modifier.fillMaxSize())
+                                    }
+                                }
+                            }
+                        }
+
+                        if (isSplittingPrev && previousSong != null) {
+                            val prevWidth = availableDp * absP
+                            val inAlpha = (0.78f + 0.22f * absP).coerceIn(0.75f, 1f)
+                            if (prevWidth > 1.dp) {
+                                key(previousSong.id) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.CenterStart)
+                                            .width(prevWidth)
+                                            .fillMaxHeight()
+                                            .clipToBounds()
+                                            .graphicsLayer { alpha = inAlpha }
+                                    ) {
+                                        coverContent(previousSong, false, Modifier.fillMaxSize())
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Live audio-reactive visualizer for ModernFullPlayer:
+ * style 1 = Pulsing Halo Ring around cover
+ * style 2 = Minimalist Spectrum Bars
+ * style 3 = Smooth Ambient Wave
+ */
+@Composable
+private fun PlayerAudioVisualizer(
+    style: Int,
+    visualizerData: List<Float>,
+    isPlaying: Boolean,
+    accentColor: Color,
+    secondaryColor: Color,
+    modifier: Modifier = Modifier
+) {
+    if (style !in 1..3) return
+
+    val hasRealSignal = isPlaying && visualizerData.isNotEmpty() && visualizerData.any { it > 0.14f }
+    val infinite = rememberInfiniteTransition(label = "PlayerVisFallback")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "PlayerVisPhase"
+    )
+    val activeFactor by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0f,
+        animationSpec = tween(260),
+        label = "PlayerVisActive"
+    )
+
+    val bassEnergy = remember(visualizerData, hasRealSignal, phase, activeFactor) {
+        if (hasRealSignal) {
+            val takeN = minOf(8, visualizerData.size)
+            var sum = 0f
+            for (i in 0 until takeN) sum += visualizerData[i]
+            ((sum / takeN.coerceAtLeast(1) - 0.1f) / 0.75f).coerceIn(0f, 1f)
+        } else {
+            activeFactor * (0.30f + 0.35f * ((sin(phase * 1.4f) + 1f) * 0.5f))
+        }
+    }
+    val smoothBass by animateFloatAsState(
+        targetValue = bassEnergy,
+        animationSpec = tween(if (hasRealSignal) 75 else 180),
+        label = "PlayerVisBass"
+    )
+
+    Canvas(modifier = modifier) {
+        when (style) {
+            1 -> {
+                // Pulsing radial halo ring around album cover
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val baseRadius = size.minDimension * 0.44f
+                val pulseRadius = baseRadius * (1.0f + 0.14f * smoothBass)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0.55f to secondaryColor.copy(alpha = 0.0f),
+                        0.78f to accentColor.copy(alpha = (0.14f + 0.26f * smoothBass) * activeFactor.coerceAtLeast(0.25f)),
+                        1.00f to Color.Transparent,
+                        center = center,
+                        radius = pulseRadius * 1.18f
+                    ),
+                    center = center,
+                    radius = pulseRadius * 1.18f
+                )
+                drawCircle(
+                    color = accentColor.copy(alpha = (0.18f + 0.38f * smoothBass) * activeFactor.coerceAtLeast(0.2f)),
+                    radius = pulseRadius,
+                    center = center,
+                    style = Stroke(width = (1.5f + 2.5f * smoothBass).dp.toPx())
+                )
+            }
+            2 -> {
+                // Minimalist Spectrum Bars
+                val barCount = 28
+                val gap = size.width * 0.012f
+                val barWidth = ((size.width - gap * (barCount - 1)) / barCount).coerceAtLeast(2f)
+                val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
+                for (i in 0 until barCount) {
+                    val sample = if (hasRealSignal) {
+                        val idx = (i * visualizerData.size / barCount).coerceIn(0, visualizerData.lastIndex)
+                        ((visualizerData[idx] - 0.08f) / 0.85f).coerceIn(0f, 1f)
+                    } else {
+                        val centerWeight = 1f - abs((i - barCount / 2f) / (barCount / 2f)) * 0.55f
+                        val wave = (sin(phase * 1.6f + i * 0.55f) + 1f) * 0.5f
+                        val wave2 = (cos(phase * 0.9f - i * 0.32f) + 1f) * 0.5f
+                        activeFactor * centerWeight * (0.18f + 0.72f * (wave * 0.6f + wave2 * 0.4f))
+                    }
+                    val h = (size.height * (0.14f + 0.84f * sample)).coerceIn(3f, size.height)
+                    val x = i * (barWidth + gap)
+                    val colorMix = lerp(secondaryColor, accentColor, i.toFloat() / barCount)
+                    drawRoundRect(
+                        color = colorMix.copy(alpha = 0.55f + 0.40f * sample),
+                        topLeft = Offset(x, size.height - h),
+                        size = Size(barWidth, h),
+                        cornerRadius = corner
+                    )
+                }
+            }
+            3 -> {
+                // Smooth Ambient Dual Wave
+                val points = 40
+                val midY = size.height * 0.55f
+                val amp = size.height * 0.40f * (0.25f + 0.75f * smoothBass)
+                val path1 = Path()
+                val path2 = Path()
+                for (i in 0..points) {
+                    val t = i.toFloat() / points
+                    val x = t * size.width
+                    val env = sin(t * PI).toFloat()
+                    val dataBoost = if (hasRealSignal && visualizerData.isNotEmpty()) {
+                        val idx = (t * (visualizerData.size - 1)).toInt().coerceIn(0, visualizerData.lastIndex)
+                        0.5f + visualizerData[idx] * 0.8f
+                    } else 1f
+                    val y1 = midY + sin(t * 10f + phase * 1.4f) * amp * env * dataBoost
+                    val y2 = midY + cos(t * 7f - phase * 1.1f) * (amp * 0.7f) * env * dataBoost
+                    if (i == 0) {
+                        path1.moveTo(x, y1)
+                        path2.moveTo(x, y2)
+                    } else {
+                        path1.lineTo(x, y1)
+                        path2.lineTo(x, y2)
+                    }
+                }
+                drawPath(
+                    path = path2,
+                    color = secondaryColor.copy(alpha = 0.42f),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                )
+                drawPath(
+                    path = path1,
+                    color = accentColor.copy(alpha = 0.88f),
+                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Landscape / StandBy Desk Mode for ModernFullPlayer:
+ * Left pane: large cover art + live StandBy digital clock.
+ * Right pane: title/artist, progress bar, transport controls, and toggleable synced lyrics.
+ */
+@Composable
+private fun ModernLandscapeStandByLayout(
+    song: Song,
+    isPlaying: Boolean,
+    progress: Float,
+    onProgressChange: (Float) -> Unit,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onMinimize: () -> Unit,
+    playbackManager: PlaybackManager,
+    settingsManager: SettingsManager,
+    coverPalette: CoverPalette,
+    visualizerData: List<Float>,
+    visualizerStyle: Int,
+    activeAccent: Color,
+    playIconTint: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    skipIconTint: Color,
+    cardBg: Color,
+    isDarkTheme: Boolean,
+    useDarkVisuals: Boolean,
+    liveCoverShape: Int,
+    liveCoverRadius: androidx.compose.ui.unit.Dp,
+    liveCoverVinyl: Boolean,
+    liveCoverSpin: Boolean,
+    spinRotation: Float,
+    liveControlsIconStyle: Int,
+    liveIsControlsFilled: Boolean,
+    onShareCard: () -> Unit
+) {
+    val context = LocalContext.current
+    var showLyricsPane by remember { mutableStateOf(false) }
+    var clockText by remember {
+        mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()))
+    }
+    LaunchedEffect(Unit) {
+        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+        while (true) {
+            clockText = fmt.format(Date())
+            delay(15_000L)
+        }
+    }
+
+    val activeCoverShape = when (liveCoverShape) {
+        1 -> RoundedCornerShape(0.dp)
+        2 -> CircleShape
+        else -> RoundedCornerShape(liveCoverRadius)
+    }
+    val isVinylActive = liveCoverShape == 2 && liveCoverVinyl
+    val isSpinActive = liveCoverShape == 2 && liveCoverSpin && isPlaying
+
+    val coverRequest = remember(song.id, song.coverUrl, song.uri) {
+        ImageRequest.Builder(context)
+            .data(song.coverUrl ?: song.uri)
+            .size(1000)
+            .build()
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Left Pane: Large cover + live clock badge
+        Box(
+            modifier = Modifier
+                .weight(0.45f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center
+        ) {
+            if (visualizerStyle == 1) {
+                PlayerAudioVisualizer(
+                    style = 1,
+                    visualizerData = visualizerData,
+                    isPlaying = isPlaying,
+                    accentColor = activeAccent,
+                    secondaryColor = coverPalette.primary,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             Box(
                 modifier = Modifier
-                    .size(coverDimDp)
-                    .graphicsLayer { translationX = liveRubberX }
+                    .fillMaxHeight(0.84f)
+                    .aspectRatio(1f),
+                contentAlignment = Alignment.Center
             ) {
-                // Outgoing / current track cover (stable key prevents AsyncImage unmount/flicker!)
-                if (currentWidth > 1.dp) {
-                    key(currentSong.id) {
-                        Box(
-                            modifier = Modifier
-                                .align(currentAlignment)
-                                .width(currentWidth)
-                                .fillMaxHeight()
-                                .clipToBounds()
-                                .graphicsLayer { alpha = currentAlpha }
+                if (isVinylActive) {
+                    VinylRecordAsyncCover(
+                        model = coverRequest,
+                        rotation = if (isSpinActive) spinRotation else 0f,
+                        isPlaying = isPlaying,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Surface(
+                        shape = activeCoverShape,
+                        color = cardBg,
+                        shadowElevation = 12.dp,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .rotate(if (isSpinActive) spinRotation else 0f)
+                    ) {
+                        SongCoverImage(
+                            coverUrl = coverRequest,
+                            contentDescription = song.title,
+                            modifier = Modifier.fillMaxSize(),
+                            shape = activeCoverShape,
+                            iconScale = 0.6f
+                        )
+                    }
+                }
+            }
+
+            // StandBy Clock pill top-left
+            Surface(
+                shape = CircleShape,
+                color = cardBg.copy(alpha = 0.84f),
+                modifier = Modifier.align(Alignment.TopStart)
+            ) {
+                Text(
+                    text = clockText,
+                    color = textPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        // Right Pane: Top actions + Controls OR Synced Lyrics
+        Column(
+            modifier = Modifier
+                .weight(0.55f)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top bar: Minimize, Lyrics/Controls toggle, Share Card
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onMinimize,
+                    modifier = Modifier.size(38.dp).bounceClick()
+                ) {
+                    Icon(
+                        imageVector = SolarIcons.ChevronDown,
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = textPrimary,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        onClick = { showLyricsPane = !showLyricsPane },
+                        shape = CircleShape,
+                        color = if (showLyricsPane) activeAccent.copy(alpha = 0.22f) else cardBg,
+                        modifier = Modifier.bounceClick(0.95f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            coverContent(currentSong, true, Modifier.fillMaxSize())
+                            Icon(
+                                imageVector = if (showLyricsPane) SolarIcons.PlayCircle else SolarIcons.Lyrics,
+                                contentDescription = null,
+                                tint = if (showLyricsPane) activeAccent else textPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(if (showLyricsPane) R.string.landscape_show_controls else R.string.landscape_show_lyrics),
+                                color = if (showLyricsPane) activeAccent else textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onShareCard,
+                        shape = CircleShape,
+                        color = cardBg,
+                        modifier = Modifier.size(34.dp).bounceClick(0.95f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = SolarIcons.Reply,
+                                contentDescription = stringResource(R.string.share_quote_card),
+                                tint = textPrimary,
+                                modifier = Modifier.size(17.dp)
+                            )
                         }
                     }
                 }
+            }
 
-                // Incoming next track cover expanding from the right when swiping left
-                if (isSplittingNext && nextSong != null) {
-                    val nextWidth = availableDp * absP
-                    val inAlpha = (0.78f + 0.22f * absP).coerceIn(0.75f, 1f)
-                    if (nextWidth > 1.dp) {
-                        key(nextSong.id) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .width(nextWidth)
-                                    .fillMaxHeight()
-                                    .clipToBounds()
-                                    .graphicsLayer { alpha = inAlpha }
-                            ) {
-                                coverContent(nextSong, false, Modifier.fillMaxSize())
-                            }
-                        }
+            if (showLyricsPane) {
+                CoverLyricsView(
+                    song = song,
+                    playbackManager = playbackManager,
+                    isDarkTheme = isDarkTheme,
+                    hasBlurBackground = useDarkVisuals,
+                    isGradientEnabled = settingsManager.playerBackgroundMode == 1,
+                    isAmoled = settingsManager.useAmoledPitchBlack,
+                    activeAccent = activeAccent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = song.title,
+                        color = textPrimary,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee()
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = song.artist,
+                        color = textSecondary,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee()
+                    )
+                    if (visualizerStyle == 2 || visualizerStyle == 3) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        PlayerAudioVisualizer(
+                            style = visualizerStyle,
+                            visualizerData = visualizerData,
+                            isPlaying = isPlaying,
+                            accentColor = activeAccent,
+                            secondaryColor = coverPalette.primary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(28.dp)
+                        )
                     }
                 }
 
-                // Incoming previous track cover expanding from the left when swiping right
-                if (isSplittingPrev && previousSong != null) {
-                    val prevWidth = availableDp * absP
-                    val inAlpha = (0.78f + 0.22f * absP).coerceIn(0.75f, 1f)
-                    if (prevWidth > 1.dp) {
-                        key(previousSong.id) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .width(prevWidth)
-                                    .fillMaxHeight()
-                                    .clipToBounds()
-                                    .graphicsLayer { alpha = inAlpha }
-                            ) {
-                                coverContent(previousSong, false, Modifier.fillMaxSize())
-                            }
+                // Progress bar + timestamps
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TrackProgressBar(
+                        progress = progress,
+                        onProgressChange = onProgressChange,
+                        style = settingsManager.progressBarStyle,
+                        isPlaying = isPlaying,
+                        activeColor = activeAccent,
+                        trackColor = textPrimary.copy(alpha = 0.16f),
+                        songSeed = song.id,
+                        barHeight = 28.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        val elapsedMs = (song.duration * progress).toLong()
+                        Text(text = formatDuration(elapsedMs), color = textSecondary, fontSize = 12.sp)
+                        Text(text = formatDuration(song.duration), color = textSecondary, fontSize = 12.sp)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Transport controls
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { playbackManager.toggleShuffle() }, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            imageVector = SolarIcons.Shuffle,
+                            contentDescription = null,
+                            tint = if (playbackManager.isShuffle) activeAccent else textSecondary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    IconButton(onClick = onPrevious, modifier = Modifier.size(48.dp).bounceClick()) {
+                        ReusableSkipIcon(
+                            isNext = false,
+                            controlsIconStyle = liveControlsIconStyle,
+                            isControlsFilled = liveIsControlsFilled,
+                            tint = skipIconTint,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                    Surface(
+                        onClick = onTogglePlay,
+                        shape = CircleShape,
+                        color = activeAccent,
+                        modifier = Modifier.size(60.dp).bounceClick()
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isPlaying) SolarIcons.PauseBold else SolarIcons.PlayBold,
+                                contentDescription = stringResource(R.string.cd_play_pause),
+                                tint = playIconTint,
+                                modifier = Modifier.size(32.dp)
+                            )
                         }
+                    }
+                    IconButton(onClick = onNext, modifier = Modifier.size(48.dp).bounceClick()) {
+                        ReusableSkipIcon(
+                            isNext = true,
+                            controlsIconStyle = liveControlsIconStyle,
+                            isControlsFilled = liveIsControlsFilled,
+                            tint = skipIconTint,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                    IconButton(onClick = { playbackManager.toggleRepeatMode() }, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            imageVector = if (playbackManager.repeatMode == 1) SolarIcons.RepeatOne else SolarIcons.Repeat,
+                            contentDescription = null,
+                            tint = if (playbackManager.repeatMode > 0) activeAccent else textSecondary,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
             }

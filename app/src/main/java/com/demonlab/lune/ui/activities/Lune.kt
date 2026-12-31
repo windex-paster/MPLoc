@@ -551,9 +551,11 @@ class Lune : AppCompatActivity() {
                 }
             }
             // Sync Visualizer when permission or playback state changes
-            LaunchedEffect(isPlaying, isPlayerExpanded) {
+            val playerVisStyle = settingsManager.playerVisualizerStyle
+            LaunchedEffect(isPlaying, isPlayerExpanded, playerVisStyle) {
                 val hasAudioPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                val visualizerNeeded = playbackManager.isMiniPlayerVisualizerEnabled || (isPlayerExpanded && playbackManager.isFullPlayerVisualizerEnabled)
+                val visualizerNeeded = playbackManager.isMiniPlayerVisualizerEnabled ||
+                    (isPlayerExpanded && (playbackManager.isFullPlayerVisualizerEnabled || playerVisStyle > 0))
                 if (hasAudioPermission && isPlaying && visualizerNeeded) {
                     playbackManager.startVisualizer()
                 } else if (!isPlaying || !visualizerNeeded) {
@@ -2373,11 +2375,11 @@ fun MainScreen(
                                     if (isGridMode) {
                                         LazyVerticalGrid(
                                             state = pageMainGridState,
-                                            columns = GridCells.Fixed(2),
+                                            columns = GridCells.Fixed(settingsManager.gridColumns),
                                             modifier = Modifier.fillMaxSize(),
                                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPadding + 16.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(if (settingsManager.gridColumns >= 3) 10.dp else 16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(if (settingsManager.gridColumns >= 3) 12.dp else 16.dp)
                                         ) {
                                             itemsIndexed(
                                                 pageSortedSongs,
@@ -2753,14 +2755,37 @@ fun MainScreen(
         val isMiniPlayerVisible = expansionProgress < 1f || isPlayerDragging
         if (isMiniPlayerVisible) {
             val miniAlpha = (1f - (expansionProgress * 2.2f)).coerceIn(0f, 1f)
-            val dockShape = RoundedCornerShape(28.dp)
+            val isCapsuleMiniStyle = settingsManager.miniPlayerStyle == 1
+            var lastDisplayedSong by remember { mutableStateOf(currentSong) }
+            if (currentSong != null) {
+                lastDisplayedSong = currentSong
+            }
+            val backdropSong = currentSong ?: lastDisplayedSong
+            val miniCoverPalette = if (isCapsuleMiniStyle && backdropSong != null) {
+                com.demonlab.lune.ui.player.rememberCoverPalette(song = backdropSong, isDarkTheme = isDarkThemeMini)
+            } else null
+            val dockShape = if (isCapsuleMiniStyle) RoundedCornerShape(36.dp) else RoundedCornerShape(28.dp)
             val dockBgColor = when {
+                isCapsuleMiniStyle -> if (isDarkThemeMini) Color(0xFF101014).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.84f)
                 hasBlurBackgroundMini -> if (isDarkThemeMini) Color(0xFF141416).copy(alpha = 0.72f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
                 isDarkThemeMini -> Color(0xFF141416)
                 else -> MaterialTheme.colorScheme.surfaceContainerHigh
             }
-            val dockBorder = if (hasBlurBackgroundMini || isDarkThemeMini) {
-                BorderStroke(
+            val dockBorder = when {
+                isCapsuleMiniStyle -> {
+                    val glowTint = miniCoverPalette?.primary ?: MaterialTheme.colorScheme.primary
+                    BorderStroke(
+                        width = 1.2.dp,
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                glowTint.copy(alpha = if (isDarkThemeMini) 0.58f else 0.45f),
+                                Color.White.copy(alpha = if (isDarkThemeMini) 0.28f else 0.55f),
+                                (miniCoverPalette?.secondary ?: glowTint).copy(alpha = if (isDarkThemeMini) 0.52f else 0.40f)
+                            )
+                        )
+                    )
+                }
+                hasBlurBackgroundMini || isDarkThemeMini -> BorderStroke(
                     width = 1.dp,
                     brush = Brush.verticalGradient(
                         colors = listOf(
@@ -2769,8 +2794,7 @@ fun MainScreen(
                         )
                     )
                 )
-            } else {
-                BorderStroke(
+                else -> BorderStroke(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                 )
@@ -2780,18 +2804,17 @@ fun MainScreen(
             } else {
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
             }
-            var lastDisplayedSong by remember { mutableStateOf(currentSong) }
-            if (currentSong != null) {
-                lastDisplayedSong = currentSong
-            }
-            val backdropSong = currentSong ?: lastDisplayedSong
             val visualizerDataState = playbackManager.visualizerData.collectAsState()
 
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 8.dp)
+                    .padding(
+                        start = if (isCapsuleMiniStyle) 20.dp else 16.dp,
+                        end = if (isCapsuleMiniStyle) 20.dp else 16.dp,
+                        bottom = bottomInset + if (isCapsuleMiniStyle) 12.dp else 8.dp
+                    )
                     .graphicsLayer {
                         alpha = miniAlpha
                     }
@@ -2800,13 +2823,13 @@ fun MainScreen(
                     shape = dockShape,
                     color = dockBgColor,
                     border = dockBorder,
-                    shadowElevation = if (hasBlurBackgroundMini) 0.dp else 6.dp,
+                    shadowElevation = if (isCapsuleMiniStyle) 12.dp else if (hasBlurBackgroundMini) 0.dp else 6.dp,
                     tonalElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         // Shared backdrop across the entire unified dock
-                        if (hasBlurBackgroundMini && backdropSong != null) {
+                        if ((hasBlurBackgroundMini || isCapsuleMiniStyle) && backdropSong != null) {
                             Crossfade(
                                 targetState = backdropSong.toArtwork(),
                                 animationSpec = tween(durationMillis = 350, easing = LinearOutSlowInEasing),
@@ -2817,8 +2840,8 @@ fun MainScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .blur(60.dp)
-                                            .alpha(if (isDarkThemeMini) 0.28f else 0.35f)
+                                            .blur(if (isCapsuleMiniStyle) 48.dp else 60.dp)
+                                            .alpha(if (isDarkThemeMini) 0.30f else 0.28f)
                                     ) {
                                         val dockBlurRequest = remember(targetSong.id, targetSong.coverUrl) {
                                             ImageRequest.Builder(context)
@@ -2838,8 +2861,8 @@ fun MainScreen(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .background(
-                                                if (isDarkThemeMini) Color.Black.copy(alpha = 0.45f)
-                                                else Color.Black.copy(alpha = 0.22f)
+                                                if (isDarkThemeMini) Color.Black.copy(alpha = if (isCapsuleMiniStyle) 0.50f else 0.45f)
+                                                else Color.White.copy(alpha = if (isCapsuleMiniStyle) 0.42f else 0.18f)
                                             )
                                     )
                                 }
@@ -2892,7 +2915,7 @@ fun MainScreen(
                                             isControlsFilled = isControlsFilled,
                                             useCustomControlsColor = useCustomControlsColor,
                                             controlsColorPalette = controlsColorPalette,
-                                            hasBlurBackground = hasBlurBackgroundMini,
+                                            hasBlurBackground = hasBlurBackgroundMini || isCapsuleMiniStyle,
                                             isDarkTheme = isDarkThemeMini,
                                             onTogglePlay = {
                                                 if (settingsManager.isHapticVibrationEnabled) {
@@ -2954,6 +2977,38 @@ fun MainScreen(
                                 sTabPlaylists = sTabPlaylists,
                                 sTabFolders = sTabFolders
                             )
+                        }
+
+                        // Sleek glowing progress hairline along bottom edge in Glass Capsule mode
+                        if (isCapsuleMiniStyle && currentSong != null) {
+                            val glowAccent = miniCoverPalette?.primary ?: MaterialTheme.colorScheme.primary
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 28.dp)
+                                    .height(2.5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isDarkThemeMini) Color.White.copy(alpha = 0.12f)
+                                        else Color.Black.copy(alpha = 0.08f)
+                                    )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(playbackProgress.coerceIn(0f, 1f))
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    glowAccent,
+                                                    if (isDarkThemeMini) Color.White else glowAccent.copy(alpha = 0.85f)
+                                                )
+                                            )
+                                        )
+                                )
+                            }
                         }
                     }
                 }

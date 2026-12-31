@@ -381,3 +381,98 @@ fun PlayerGradientBackground(
         }
     }
 }
+
+/**
+ * Apple Music-style slow breathing 4-color mesh gradient driven by the track cover palette.
+ */
+@Composable
+fun BreathingMeshBackground(
+    colors: CoverPalette,
+    isDarkTheme: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val infinite = rememberInfiniteTransition(label = "BreathingMesh")
+    val orbit by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * kotlin.math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 18_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "MeshOrbit"
+    )
+    val breathe by infinite.animateFloat(
+        initialValue = 0.84f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7_500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "MeshBreathe"
+    )
+
+    val c1 by animateColorAsState(colors.primary, tween(900), label = "MeshC1")
+    val c2 by animateColorAsState(colors.secondary, tween(900), label = "MeshC2")
+    val c3 by animateColorAsState(colors.tertiary, tween(900), label = "MeshC3")
+    val c4 by animateColorAsState(colors.accent, tween(900), label = "MeshC4")
+
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val maxDim = maxOf(w, h)
+        val baseColor = if (isDarkTheme) Color(0xFF050508) else Color(0xFFF6F6FA)
+        drawRect(color = baseColor)
+
+        val blobAlpha = if (isDarkTheme) 0.52f else 0.36f
+        val p1 = Offset(
+            w * (0.28f + 0.22f * kotlin.math.cos(orbit)),
+            h * (0.24f + 0.16f * kotlin.math.sin(orbit))
+        )
+        val p2 = Offset(
+            w * (0.74f + 0.20f * kotlin.math.sin(orbit * 0.85f + 1.2f)),
+            h * (0.36f + 0.18f * kotlin.math.cos(orbit * 0.85f + 1.2f))
+        )
+        val p3 = Offset(
+            w * (0.30f + 0.24f * kotlin.math.sin(orbit * 0.7f + 2.6f)),
+            h * (0.72f + 0.16f * kotlin.math.cos(orbit * 0.7f + 2.6f))
+        )
+        val p4 = Offset(
+            w * (0.76f + 0.18f * kotlin.math.cos(orbit * 0.9f + 4.1f)),
+            h * (0.76f + 0.15f * kotlin.math.sin(orbit * 0.9f + 4.1f))
+        )
+
+        val rPrimary = maxDim * 0.72f * breathe
+        val rSecondary = maxDim * 0.66f * (2.02f - breathe)
+
+        drawCircle(
+            brush = Brush.radialGradient(listOf(c1.copy(alpha = blobAlpha), Color.Transparent), p1, rPrimary),
+            center = p1,
+            radius = rPrimary
+        )
+        drawCircle(
+            brush = Brush.radialGradient(listOf(c2.copy(alpha = blobAlpha * 0.92f), Color.Transparent), p2, rSecondary),
+            center = p2,
+            radius = rSecondary
+        )
+        drawCircle(
+            brush = Brush.radialGradient(listOf(c3.copy(alpha = blobAlpha * 0.88f), Color.Transparent), p3, rPrimary * 0.95f),
+            center = p3,
+            radius = rPrimary * 0.95f
+        )
+        drawCircle(
+            brush = Brush.radialGradient(listOf(c4.copy(alpha = blobAlpha * 0.78f), Color.Transparent), p4, rSecondary * 0.90f),
+            center = p4,
+            radius = rSecondary * 0.90f
+        )
+
+        // Subtle dark vignette for crisp text readability on AMOLED screens
+        drawRect(
+            brush = Brush.verticalGradient(
+                0.00f to (if (isDarkTheme) Color.Black.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.15f)),
+                0.45f to Color.Transparent,
+                1.00f to (if (isDarkTheme) Color.Black.copy(alpha = 0.64f) else Color.White.copy(alpha = 0.35f))
+            )
+        )
+    }
+}
+

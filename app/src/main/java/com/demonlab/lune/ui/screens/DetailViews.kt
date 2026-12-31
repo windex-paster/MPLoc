@@ -277,6 +277,9 @@ fun PlaylistDetailView(
                                     1.0f to Color.Transparent
                                 )
                             }
+                            val scrollPx = if (listState.firstVisibleItemIndex > 0) 600f else listState.firstVisibleItemScrollOffset.toFloat()
+                            val scrollFrac = (scrollPx / 520f).coerceIn(0f, 1f)
+                            val parallaxBlurDp = (scrollFrac * 18f).dp
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -284,8 +287,13 @@ fun PlaylistDetailView(
                                     .offset(y = (-50).dp)
                                     .graphicsLayer {
                                         alpha = headerAlpha
+                                        translationY = scrollPx * 0.42f
+                                        val zoom = 1f + scrollFrac * 0.08f
+                                        scaleX = zoom
+                                        scaleY = zoom
                                         compositingStrategy = CompositingStrategy.Offscreen
                                     }
+                                    .then(if (parallaxBlurDp > 0.5.dp) Modifier.blur(parallaxBlurDp) else Modifier)
                                     .drawWithContent {
                                         drawContent()
                                         drawRect(
@@ -953,6 +961,9 @@ fun AlbumDetailView(
                                     1.0f to Color.Transparent
                                 )
                             }
+                            val scrollPx = if (listState.firstVisibleItemIndex > 0) 600f else listState.firstVisibleItemScrollOffset.toFloat()
+                            val scrollFrac = (scrollPx / 520f).coerceIn(0f, 1f)
+                            val parallaxBlurDp = (scrollFrac * 18f).dp
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -960,8 +971,13 @@ fun AlbumDetailView(
                                     .offset(y = (-50).dp)
                                     .graphicsLayer {
                                         alpha = headerAlpha
+                                        translationY = scrollPx * 0.42f
+                                        val zoom = 1f + scrollFrac * 0.08f
+                                        scaleX = zoom
+                                        scaleY = zoom
                                         compositingStrategy = CompositingStrategy.Offscreen
                                     }
+                                    .then(if (parallaxBlurDp > 0.5.dp) Modifier.blur(parallaxBlurDp) else Modifier)
                                     .drawWithContent {
                                         drawContent()
                                         drawRect(

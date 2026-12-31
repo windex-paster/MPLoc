@@ -943,6 +943,86 @@ class SettingsManager(context: Context) {
             prefs.edit().putBoolean("lyrics_keep_screen_on", value).apply()
         }
 
+    private val _coverSwipeStyle = mutableIntStateOf(prefs.getInt("cover_swipe_style", 0))
+    /** 0 = Slide, 1 = 3D Coverflow, 2 = Card Stack, 3 = Depth Zoom */
+    var coverSwipeStyle: Int
+        get() = _coverSwipeStyle.intValue
+        set(value) {
+            _coverSwipeStyle.intValue = value
+            prefs.edit().putInt("cover_swipe_style", value).apply()
+        }
+
+    private val _playerVisualizerStyle = mutableIntStateOf(prefs.getInt("player_visualizer_style", 0))
+    /** 0 = Off, 1 = Cover Halo, 2 = Spectrum Bars, 3 = Ambient Wave */
+    var playerVisualizerStyle: Int
+        get() = _playerVisualizerStyle.intValue
+        set(value) {
+            _playerVisualizerStyle.intValue = value
+            prefs.edit().putInt("player_visualizer_style", value).apply()
+        }
+
+    private val _lyricsBlurInactive = mutableStateOf(prefs.getBoolean("lyrics_blur_inactive", true))
+    var lyricsBlurInactive: Boolean
+        get() = _lyricsBlurInactive.value
+        set(value) {
+            _lyricsBlurInactive.value = value
+            prefs.edit().putBoolean("lyrics_blur_inactive", value).apply()
+        }
+
+    private val _lyricsKaraokeFill = mutableStateOf(prefs.getBoolean("lyrics_karaoke_fill", true))
+    var lyricsKaraokeFill: Boolean
+        get() = _lyricsKaraokeFill.value
+        set(value) {
+            _lyricsKaraokeFill.value = value
+            prefs.edit().putBoolean("lyrics_karaoke_fill", value).apply()
+        }
+
+    private val _miniPlayerStyle = mutableIntStateOf(prefs.getInt("mini_player_style", 0))
+    /** 0 = Classic Dock, 1 = Floating Glass Capsule */
+    var miniPlayerStyle: Int
+        get() = _miniPlayerStyle.intValue
+        set(value) {
+            _miniPlayerStyle.intValue = value
+            prefs.edit().putInt("mini_player_style", value).apply()
+        }
+
+    private val _useDynamicCoverAccent = mutableStateOf(prefs.getBoolean("use_dynamic_cover_accent", false))
+    var useDynamicCoverAccent: Boolean
+        get() = _useDynamicCoverAccent.value
+        set(value) {
+            _useDynamicCoverAccent.value = value
+            prefs.edit().putBoolean("use_dynamic_cover_accent", value).apply()
+        }
+
+    private val _playlistCoverStyle = mutableIntStateOf(prefs.getInt("playlist_cover_style", 0))
+    /** 0 = Rotating Single Cover, 1 = 2x2 Mosaic */
+    var playlistCoverStyle: Int
+        get() = _playlistCoverStyle.intValue
+        set(value) {
+            _playlistCoverStyle.intValue = value
+            prefs.edit().putInt("playlist_cover_style", value).apply()
+        }
+
+    private val _gridColumns = mutableIntStateOf(prefs.getInt("grid_columns", 2))
+    /** 2 or 3 columns for Albums & Playlists grids */
+    var gridColumns: Int
+        get() = _gridColumns.intValue.coerceIn(2, 3)
+        set(value) {
+            val clamped = value.coerceIn(2, 3)
+            _gridColumns.intValue = clamped
+            prefs.edit().putInt("grid_columns", clamped).apply()
+        }
+
+    private val _listDensity = mutableIntStateOf(prefs.getInt("list_density", 1))
+    /** 0 = Compact, 1 = Standard, 2 = Large */
+    var listDensity: Int
+        get() = _listDensity.intValue.coerceIn(0, 2)
+        set(value) {
+            val clamped = value.coerceIn(0, 2)
+            _listDensity.intValue = clamped
+            prefs.edit().putInt("list_density", clamped).apply()
+        }
+
     private val _murglarTreeUris = mutableStateOf(
         prefs.getStringSet("murglar_tree_uris", emptySet())?.toSet() ?: emptySet()
     )
