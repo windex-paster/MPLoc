@@ -253,6 +253,11 @@
             android:label="@string/font_customization"
             android:theme="@style/Theme.Lune" />
         <activity
+            android:name=".ui.activities.LyricsServicesHealthActivity"
+            android:exported="false"
+            android:label="@string/lyrics_health_title"
+            android:theme="@style/Theme.Lune" />
+        <activity
             android:name=".ui.activities.EqualizerActivity"
             android:exported="false"
             android:label="@string/eq_title"

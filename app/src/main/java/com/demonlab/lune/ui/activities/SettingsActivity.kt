@@ -922,6 +922,15 @@ fun SettingsScreen(
                 onClick = { context.startActivity(Intent(context, PlayerCustomizationActivity::class.java)) }
             ),
             SearchableSetting(
+                id = "lyrics_services_health",
+                title = context.getString(R.string.lyrics_health_title),
+                description = context.getString(R.string.lyrics_health_desc),
+                section = audioSettingsSectionTitle,
+                icon = SolarIcons.Lyrics,
+                keywords = listOf("lyrics", "текст", "тексты", "сервисы", "проверка", "базы", "lrc", "health", "check", "deezer", "megalobiz", "lrclib", "apple", "qq", "netease", "kugou", "yandex"),
+                onClick = { context.startActivity(Intent(context, LyricsServicesHealthActivity::class.java)) }
+            ),
+            SearchableSetting(
                 id = "cover_shape",
                 title = context.getString(R.string.cover_shape_title),
                 description = when (coverShape) {
@@ -1838,6 +1847,14 @@ fun SettingsScreen(
                             icon = SolarIcons.Tune,
                             position = SectionPosition.FIRST,
                             onClick = { context.startActivity(Intent(context, AudioSettingsActivity::class.java)) }
+                        )
+
+                        SettingsPreferenceItem(
+                            headlineText = stringResource(R.string.lyrics_health_title),
+                            supportingText = stringResource(R.string.lyrics_health_desc),
+                            icon = SolarIcons.Lyrics,
+                            position = SectionPosition.MIDDLE,
+                            onClick = { context.startActivity(Intent(context, LyricsServicesHealthActivity::class.java)) }
                         )
 
                         SettingsPreferenceItem(

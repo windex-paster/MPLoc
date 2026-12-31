@@ -746,7 +746,7 @@
     <string name="crossfade_duration_label">Длительность</string>
     <string name="crossfade_hint">Плеер переключится в конце текущего трека. Следующий продолжится с позиции, проигранной за время перехода.</string>
     <string name="no_lyrics_found_title">Текст для этого трека не найден</string>
-    <string name="lyrics_sources_subtitle">Apple Music • BetterLyrics • LyricsPlus • NetEase • Kugou • QQ +7</string>
+    <string name="lyrics_sources_subtitle">Apple Music • BetterLyrics • Deezer • Megalobiz • NetEase • QQ +7</string>
     <string name="lyrics_searching">Поиск текста…</string>
     <string name="lyrics_retry_search">Повторить поиск</string>
     <string name="lyrics_search_web">Найти в интернете</string>
@@ -900,7 +900,7 @@
     <string name="lyrics_smart_auto_sync">Умная автосинхронизация (Сеть + Вокал)</string>
     <string name="lyrics_smart_auto_sync_desc">Сначала ищет точный LRC онлайн, затем анализирует вокал</string>
     <string name="lyrics_refresh_online">Обновить из онлайн-баз</string>
-    <string name="lyrics_refresh_online_desc">Поиск по 13 равным базам: Apple Music, BetterLyrics, LyricsPlus, NetEase, Kugou, QQ, Lrc.cx и др.</string>
+    <string name="lyrics_refresh_online_desc">Поиск по 13 равным базам: Apple Music, BetterLyrics, Deezer, Megalobiz, NetEase, Kugou, QQ и др.</string>
     <string name="lyrics_strip_to_plain">Сбросить тайминги</string>
     <string name="lyrics_strip_to_plain_desc">Вернуть обычный текст, чтобы синхронизировать заново</string>
     <string name="player_open_anim_title">Анимация открытия плеера</string>
@@ -925,4 +925,29 @@
     <string name="font_preview_default_title">Ночной ритм</string>
     <string name="font_preview_default_artist">MPLoc • Hi-Fi Audio</string>
     <string name="font_preview_scale_label">Масштаб</string>
+    <string name="lyrics_health_title">Проверка сервисов текстов</string>
+    <string name="lyrics_health_desc">Проверить доступность и отклик каждой базы текстов</string>
+    <string name="lyrics_health_subtitle">Проверка %1$d онлайн-баз текстов</string>
+    <string name="lyrics_health_check_all">Проверить все</string>
+    <string name="lyrics_health_checking">Проверка…</string>
+    <string name="lyrics_health_ready">Готово к проверке</string>
+    <string name="lyrics_health_summary_working">Работает %1$d из %2$d</string>
+    <string name="lyrics_health_avg_latency">Средний отклик: %1$d мс</string>
+    <string name="lyrics_health_test_query_hint">Нажми на сервис для повторной проверки или выбери трек</string>
+    <string name="lyrics_health_artist_label">Исполнитель</string>
+    <string name="lyrics_health_track_label">Трек</string>
+    <string name="lyrics_health_preset_current">Текущий трек</string>
+    <string name="lyrics_health_section_synced">Синхронизированные базы (%1$d)</string>
+    <string name="lyrics_health_section_plain">Базы обычного текста (%1$d)</string>
+    <string name="lyrics_health_status_idle">Ожидание…</string>
+    <string name="lyrics_health_type_word">По словам</string>
+    <string name="lyrics_health_type_synced">Синхр.</string>
+    <string name="lyrics_health_type_plain">Текст</string>
+    <string name="lyrics_health_status_working_fmt">Работает • %1$d мс • %2$s • %3$d стр.</string>
+    <string name="lyrics_health_status_not_found_fmt">Не найдено • %1$d мс • Сервер доступен</string>
+    <string name="lyrics_health_status_geo_fmt">Ограничение региона (HTTP 451) • %1$d мс</string>
+    <string name="lyrics_health_status_timeout_fmt">Таймаут • %1$d мс</string>
+    <string name="lyrics_health_status_error_fmt">Ошибка (%1$s) • %2$d мс</string>
+    <string name="lyrics_health_selected_badge">Выбран</string>
+    <string name="lyrics_health_recheck_one">Проверить сервис</string>
 </resources>
